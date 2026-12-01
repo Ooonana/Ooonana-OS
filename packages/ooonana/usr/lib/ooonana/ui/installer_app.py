@@ -99,6 +99,7 @@ def apply_installer_style(window, boot):
     .installer-header .title {{ color: {text}; }}
     .installer-brand {{ color: #f6f4f0; font-size: 17pt; font-weight: 600; }}
     .installer-title {{ color: {text}; font-size: 22pt; font-weight: 600; }}
+    .installer-compact .installer-title {{ font-size: 17pt; }}
     .installer-caption {{ color: {muted}; font-weight: 600; }}
     .installer-detail, .installer-step {{ color: {muted}; }}
     .installer-step {{ padding: 9px 11px; border-radius: 8px; }}
@@ -172,6 +173,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
         apply_installer_style(self, boot)
 
         frame = styled(vertical(), "installer-frame")
+        if self.compact:
+            styled(frame, "installer-compact")
         if boot:
             outer = vertical(24 if not self.compact else 10)
             outer.set_halign(Gtk.Align.CENTER)
@@ -593,20 +596,18 @@ class InstallerWindow(Gtk.ApplicationWindow):
         for child in self.review.get_children():
             self.review.remove(child)
         self.review.pack_start(label("Review installation", "installer-title"), False, False, 0)
-        self.review.pack_start(label("Verify destination and settings before installing.", "installer-detail"),
-                               False, False, 0)
         destination = f"{self.target.model}  ·  {self.target.capacity}\n{self.target.path}"
         swap_size = self.swap.get_value_as_int()
         values = [("Destination", destination), ("Install mode", "Erase disk" if self.mode == "disk" else "Custom partitions"),
                   ("Account", self.user.get_text().strip()), ("Hostname", self.hostname.get_text().strip())]
         if self.mode == "disk":
             values.append(("Disk swap", f"{swap_size / 1024:g} GiB" if swap_size else "Compressed swap only"))
-            warning = f"All data on {self.target.model} will be erased."
+            warning = f"All data on {self.target.model} ({self.target.path}) will be erased."
         else:
             for role, (path, should_format) in self.plan.items():
                 if path:
                     values.append((role.capitalize(), f"{path}  ·  {'Format' if should_format else 'Keep'}"))
-            warning = "Installation changes the listed partitions. Check each format choice."
+            warning = f"Review format choices before installing to {self.target.path}."
         values.extend((("Theme", THEMES[self.theme.get_active_id()]),
                        ("Package source", "Ooonana repository" if self.repo.get_text().strip() == DEFAULT_REPO
                         else self.repo.get_text().strip() or "Local only")))

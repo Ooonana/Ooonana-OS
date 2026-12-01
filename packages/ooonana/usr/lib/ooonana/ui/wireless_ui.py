@@ -3,6 +3,51 @@ from pathlib import Path
 
 from common import GLib, Gtk, Pango, fit_dialog, header, label
 from ui_preferences import transition_ms
+from wireless_utils import radio_age
+
+
+def wireless_tree(title, extra_title=None):
+    store = Gtk.TreeStore(str, str, str, str, int)
+    tree = Gtk.TreeView(model=store)
+    tree.set_show_expanders(False)
+    tree.get_selection().set_select_function(lambda _selection, model, path, *_args: bool(model[path][3]))
+    tree.set_tooltip_column(0)
+    headings = (title, "Signal") + ((extra_title,) if extra_title else ())
+    for index, heading in enumerate(headings):
+        renderer = Gtk.CellRendererText(ypad=5)
+        if index != 1:
+            renderer.set_property("ellipsize", Pango.EllipsizeMode.END)
+            renderer.set_property("max-width-chars", 25 if index == 0 else 16)
+        if index == 2:
+            renderer.set_property("width-chars", 14)
+        column = Gtk.TreeViewColumn(heading, renderer, text=index, weight=4)
+        column.set_resizable(True)
+        column.set_expand(index == 0)
+        tree.append_column(column)
+    return tree
+
+
+def selected_wireless_key(tree):
+    model, row = tree.get_selection().get_selected()
+    return model[row][3] if row else None
+
+
+def show_wireless_sections(tree, sections, selected_key):
+    store = tree.get_model()
+    store.clear()
+    selected = None
+    for title, rows in sections.items():
+        if not rows:
+            continue
+        parent = store.append(None, (title, "", "", "", Pango.Weight.BOLD))
+        for row in rows:
+            item = store.append(parent, (*row, Pango.Weight.NORMAL))
+            if row[3] == selected_key:
+                selected = item
+    tree.expand_all()
+    if selected is not None:
+        tree.get_selection().select_iter(selected)
+        tree.scroll_to_cell(store.get_path(selected), None, False, 0.0, 0.0)
 
 
 class WirelessWindowState:
@@ -12,6 +57,23 @@ class WirelessWindowState:
         self.dialog_open = False
         self.progress_source = 0
         self.services_ready = False
+        self.last_scan = None
+        self.scan_age_source = 0
+        self.scan_age_label = label("Last scan unavailable", "muted", wrap=False, xalign=1)
+
+    def show_scan_age(self):
+        age = radio_age(self.last_scan)
+        self.scan_age_label.set_text(f"Last scan · {age}" if age else "Last scan unavailable")
+        return not self.closed
+
+    def set_scan_time(self, timestamp):
+        self.last_scan = timestamp
+        self.show_scan_age()
+        if timestamp is not None and not self.scan_age_source:
+            self.scan_age_source = GLib.timeout_add_seconds(10, self.show_scan_age)
+        elif timestamp is None and self.scan_age_source:
+            GLib.source_remove(self.scan_age_source)
+            self.scan_age_source = 0
 
     def can_act(self):
         return not (self.closed or self.busy or self.dialog_open)
@@ -82,6 +144,9 @@ class WirelessWindowState:
 
     def on_destroy(self, *_args):
         self.closed = True
+        if self.scan_age_source:
+            GLib.source_remove(self.scan_age_source)
+            self.scan_age_source = 0
         if self.progress_source:
             GLib.source_remove(self.progress_source)
             self.progress_source = 0

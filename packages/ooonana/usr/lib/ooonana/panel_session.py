@@ -31,8 +31,8 @@ def palette_environment(composited=False):
     roles = ("BACKGROUND", "FOREGROUND", "ACCENT", "MUTED", "URGENT", "COOL", "BORDER")
     theme = resolved_theme() or DEFAULT_THEME
     if theme == "glass":
-        values = ("#a40d1015" if composited else "#282e40", "#f6f7fb", "#ffe9c4",
-                  "#e9edf4", "#442a39", "#e8f2ff", "#b8e8edf6" if composited else "#6e7993")
+        values = ("#b8181b28" if composited else "#282d3e", "#f6f7fb", "#ffe9c4",
+                  "#e9edf4", "#442a39", "#e8f2ff", "#75e8edf6" if composited else "#646d86")
     elif theme == "light":
         values = ("#ffffff", "#1b1f26", "#805600", "#55616e", "#fae9e7", "#0065a8", "#adb7c2")
     else:

@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 root = Path(__file__).resolve().parents[1]
 source = ast.parse((root / "packages/ooonana/usr/lib/ooonana/ui/dock_app.py").read_text())
-function = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == "fullscreen_on_monitor")
+names = {"fullscreen_on_monitor", "dock_position", "dialog_overlaps_dock"}
+functions = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in names]
 namespace = {}
-exec(compile(ast.Module(body=[function], type_ignores=[]), "dock-visibility-fixture", "exec"), namespace)
+exec(compile(ast.Module(body=functions, type_ignores=[]), "dock-visibility-fixture", "exec"), namespace)
 hidden = namespace["fullscreen_on_monitor"]
 area = SimpleNamespace(x=0, y=0, width=640, height=600)
 client = dict(id=10, type="con", fullscreen_mode=1, rect=dict(x=0, y=0, width=640, height=600))
@@ -58,4 +59,10 @@ scaled = SimpleNamespace(x=320, y=0, width=320, height=300)
 local = dict(type="con", fullscreen_mode=1, rect=dict(x=640, y=0, width=640, height=600))
 assert hidden(local, scaled, scale=2), "Offset logical monitor was not converted to device pixels"
 assert not hidden(local, SimpleNamespace(x=0, y=0, width=320, height=300), scale=2)
-print("DOCK_VISIBILITY_OK visible workspaces/tabs, output edges, scratchpad, floating and global fullscreen")
+overlaps = namespace["dialog_overlaps_dock"]
+dialog = dict(rect=dict(x=710, y=0, width=400, height=600))
+assert overlaps(dialog, scaled, 220, 54, scale=2), "Scaled dialog actions would sit under dock"
+assert not overlaps(dialog, area, 220, 54), "Dialog on another output hid dock"
+dialog["rect"]["height"] = 468
+assert not overlaps(dialog, scaled, 220, 54, scale=2), "Nonoverlapping Qt dialog hid dock"
+print("DOCK_VISIBILITY_OK visible workspaces/tabs, output edges, scratchpad, floating/global fullscreen and dialog overlap")

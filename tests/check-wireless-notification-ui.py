@@ -16,6 +16,7 @@ from common import Gdk, Gtk, Pango, apply_theme
 import wifi_app as wifi
 import bluetooth_app as bluetooth
 import notifications_app as notifications
+from wireless_utils import radio_time
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
@@ -93,7 +94,10 @@ wifi.host_radio_unavailable = bluetooth.host_radio_unavailable = lambda _kind: F
 network_name = "Nearby network with a long name"
 network = dict(ssid=network_name, signal=77, security_label="WPA2/WPA3 Personal",
                security_kind="personal", security="WPA2 PSK", connected=True,
-               ap_count=2, device="wlan0", bssid="00:11:22:33:44:55")
+               ap_count=2, device="wlan0", bssid="00:11:22:33:44:55", seen_at=radio_time() - 125)
+nearby = dict(network, ssid="Lab visitor", connected=False, signal=45, bssid="00:11:22:33:44:56")
+saved = dict(ssid="Saved while away", name="Saved while away", uuid="fixture-saved",
+             security_kind="personal", security_label="WPA2 Personal", timestamp=0)
 
 with tempfile.TemporaryDirectory(prefix="ooonana-wireless-ui-") as temporary:
     configuration = Path(temporary) / "i3.conf"
@@ -108,13 +112,24 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-ui-") as temporary:
         window = wifi.WifiWindow()
         window.show_all()
         window.apply_refresh_data(dict(wifi_devices=["wlan0"], ready_wifi_devices=["wlan0"],
-            device_states={"wlan0": "connected"}, access_points=[network], grouped=[network],
+            device_states={"wlan0": "connected"}, access_points=[network, nearby], grouped=[network, nearby],
+            profiles=[saved],
+            last_scan=radio_time() - 65,
             dbus_ok=True, daemon_ok=True, supplicant_ok=True, radio="enabled", scan_errors=[],
             snapshot=dict(addresses=["192.0.2.10/24"], connectivity="full", state=100), active_name=network_name))
-        window.tree.get_selection().select_path(0)
+        window.tree.get_selection().select_path("0:0")
+        check([row[0] for row in window.tree.get_model()] == ["Connected", "Saved", "Nearby"], "Wi-Fi groups missing")
+        check("Seen 2 min ago" in window.detail.get_text() and network["bssid"] in window.detail.get_text(),
+              "Wi-Fi details lost scan age or address")
+        check(window.scan_age_label.get_text() == "Last scan · 1 min ago" and window.scan_age_source,
+              "Wi-Fi last scan label missing or inactive")
+        window.tree.get_selection().select_path("2:0")
+        window.tree.row_activated(Gtk.TreePath.new_from_string("0"), window.tree.get_column(0))
+        check(not window.dialog_open and not jobs and not actions, "Wi-Fi group heading started a connection")
+        window.tree.get_selection().select_path("0:0")
         capture(window, "wifi-populated")
         check(window.tree.get_allocated_height() >= 90, "Wi-Fi list has insufficient room for three rows")
-        check(window.tree.get_column(1).get_width() >= 170, "Compact Wi-Fi hides distinguishing network names")
+        check(window.tree.get_column(0).get_width() >= 170, "Compact Wi-Fi hides distinguishing network names")
         exercise_more(window, {"Signal map", "CSI 3D", "Wi-Fi Aware", "Profiles", "Repair service", "Reset adapter"}, "wifi")
         window.set_busy(True, "Connecting to fixture")
         check(not window.connect_button.is_sensitive(), "Wi-Fi Connect still enabled while busy")
@@ -137,15 +152,40 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-ui-") as temporary:
         check(not dialog.identity.get_visible() and not dialog.password.get_visible(), "Open network retains credential fields")
         dialog.destroy()
         window.destroy()
+        check(not window.scan_age_source, "Wi-Fi last scan timer leaked after closing")
 
         window = bluetooth.BluetoothWindow()
         window.show_all()
         long_name = "Portable Bluetooth device · 긴 장치 이름 " * 5
         device = dict(address="00:11:22:33:44:66", name=long_name, signal=68, rssi=-50,
-                      connected=False, paired=False, trusted=False)
-        window.apply_refresh_data(dict(dbus_ok=True, daemon_ok=True, has_controller=True,
-            powered="yes", devices={device["address"]: device}, address="00:11:22:33:44:00", log=""))
-        window.tree.get_selection().select_path(0)
+                      connected=False, paired=False, trusted=False, seen_at=radio_time() - 125)
+        paired = dict(device, address="00:11:22:33:44:67", name="Saved headset", paired=True)
+        connected = dict(paired, address="00:11:22:33:44:68", name="Connected keyboard", connected=True)
+        bluetooth_data = dict(dbus_ok=True, daemon_ok=True, has_controller=True,
+            powered="yes", devices={row["address"]: row for row in (device, paired, connected)},
+            address="00:11:22:33:44:00", log="")
+        window.apply_refresh_data(bluetooth_data)
+        check([row[0] for row in window.tree.get_model()] == ["Connected", "Paired", "Nearby"], "Bluetooth groups missing")
+        window.tree.get_selection().select_path("2:0")
+        check("Seen 2 min ago" in window.detail.get_text() and device["address"] in window.detail.get_text(),
+              "Bluetooth details lost scan age or address")
+        window.pairing_target = device["address"]
+        window.apply_refresh_data(bluetooth_data)
+        check(window.retry_pair_button.get_visible() and window.retry_pair_button.get_sensitive(),
+              "Unconfirmed Bluetooth pairing lacks retry action")
+        check(window.selected_device()["address"] == device["address"], "Bluetooth refresh lost selection")
+        retrieved = []
+        window.ask_pair = lambda target: retrieved.append(target["address"])
+        window.tree.get_selection().select_path("0:0")
+        window.retry_pair_button.clicked()
+        check(retrieved == [device["address"]], "Bluetooth retry used a different device")
+        window.tree.get_selection().select_path("2:0")
+        window.refresh = lambda *_args: None
+        window.scan_devices(None)
+        _task, done = jobs.pop()
+        done(0, "")
+        check(window.scan_age_label.get_text().startswith("Last scan · ") and window.scan_age_source,
+              "Bluetooth successful scan left no timer or time")
         capture(window, "bluetooth-long-device")
         check(window.tree.get_allocated_height() >= 90, "Bluetooth list has insufficient room for three rows")
         check(window.tree.get_column(0).get_width() >= 170, "Compact Bluetooth hides distinguishing device names")
@@ -158,6 +198,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-ui-") as temporary:
               "Bluetooth pairing clearly names the passkey dialog provider")
         dialog.destroy()
         window.destroy()
+        check(not window.scan_age_source, "Bluetooth last scan timer leaked after closing")
 
         class State:
             def merge(self, records, remember):

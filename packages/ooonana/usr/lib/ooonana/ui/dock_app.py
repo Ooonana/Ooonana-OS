@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import i3_events
-from common import Gdk, GLib, Gtk, Pango, apply_theme, light_appearance, run_async, use_glass_surface
+from common import GLASS_MATERIAL_CSS, Gdk, GLib, Gtk, Pango, apply_theme, light_appearance, run_async, use_glass_surface
 from dock_model import PinStore, app_groups, click_target, stable_key, visible_groups
 from ui_preferences import config_path
 import window_menu
@@ -32,7 +32,7 @@ ICONS = {"apps": "ooonana-apps", "terminal": "ooonana-terminal", "browser": "ooo
 DOCK_RADIUS = 16
 CSS = b"""
 .ooonana-dock { background: #1b1f26; background-image: none; box-shadow: none; border: 1px solid #343b46; border-radius: 16px; }
-.ooonana-dock button { padding: 1px 8px; border: none; border-radius: 10px; background: #1b1f26; color: #f5f5f7; background-image: none; box-shadow: none; text-shadow: none; min-width: 28px; min-height: 48px; transition: background-color 140ms ease-out; }
+.ooonana-dock button { padding: 0 8px; border: none; border-radius: 10px; background: #1b1f26; color: #f5f5f7; background-image: none; box-shadow: none; text-shadow: none; min-width: 28px; min-height: 48px; transition: background-color 140ms ease-out; }
 .ooonana-dock button.active { background-color: #1b1f26; }
 .ooonana-dock button:hover, .ooonana-dock button.active:hover { background-color: #303640; }
 .ooonana-dock button:active, .ooonana-dock button.active:active { background-color: #22272f; }
@@ -44,12 +44,7 @@ tooltip { background: #1b1f26; color: #f5f5f7; border: 1px solid #414957; border
 .dock-preview-title { font-size: 10.5pt; font-weight: 700; color: #f5f5f7; }
 .dock-preview-caption { font-size: 9.5pt; color: #b4bdc8; }
 .ooonana-dock.glass-theme { background-color: #282d3e; border-color: #646d86; }
-.ooonana-dock.glass-theme.composited-surface {
-  background-color: transparent;
-  background-image: linear-gradient(to bottom, rgba(28, 30, 35, 0.40), rgba(8, 10, 14, 0.30));
-  border-color: rgba(232, 237, 246, 0.46);
-  border-top-color: rgba(247, 249, 255, 0.72);
-}
+.ooonana-dock.glass-theme label { color: #e9edf4; }
 .ooonana-dock.glass-theme button, .ooonana-dock.glass-theme button.active { background-color: transparent; }
 .ooonana-dock.glass-theme button:hover, .ooonana-dock.glass-theme button.active:hover { background-color: #414960; }
 .ooonana-dock.glass-theme button:active, .ooonana-dock.glass-theme button.active:active { background-color: #2a2f41; }
@@ -75,6 +70,19 @@ LIGHT_CSS = b"""
 tooltip { background: #ffffff; color: #1b1f26; border-color: #adb7c2; }
 .dock-preview-title { color: #1b1f26; }
 """
+
+
+def dock_position(area, width, height):
+    return area.x + max(0, (area.width - width) // 2), area.y + area.height - height - 12
+
+
+def dialog_overlaps_dock(node, area, width, height, scale=1):
+    x, y = dock_position(area, width, height)
+    rect = node.get("rect") or {}
+    left, top = rect.get("x", 0), rect.get("y", 0)
+    right, bottom = left + rect.get("width", 0), top + rect.get("height", 0)
+    return (left < (x + width) * scale and x * scale < right
+            and top < (y + height) * scale and y * scale < bottom)
 
 
 def fullscreen_on_monitor(tree, area, scale=1):
@@ -152,7 +160,7 @@ class Dock(Gtk.Window):
         self.refresh_theme()
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.theme_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         self.row = Gtk.Box(spacing=4)
-        self.row.set_border_width(5)
+        self.row.set_border_width(3)
         self.add(self.row)
         self.snapshot, self.items, self.nodes, self.buttons = {}, [], {}, {}
         self.pending, self.stopped, self.geometry_state = 0, False, None
@@ -190,7 +198,7 @@ class Dock(Gtk.Window):
             Gtk.main_quit()
 
     def refresh_theme(self, *_):
-        self.theme_provider.load_from_data(CSS + (LIGHT_CSS if light_appearance() else b""))
+        self.theme_provider.load_from_data(CSS + GLASS_MATERIAL_CSS + (LIGHT_CSS if light_appearance() else b""))
         self.queue_draw()
 
     def catalog_changed(self, *_):
@@ -262,12 +270,18 @@ class Dock(Gtk.Window):
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         return monitor.get_geometry()
 
+    def monitor_workarea(self):
+        display = self.get_display()
+        window = self.get_window()
+        monitor = display.get_monitor_at_window(window) if window else display.get_primary_monitor()
+        return (monitor or display.get_monitor(0)).get_workarea()
+
     def position(self, _widget=None, allocation=None):
         if not self.get_realized():
             return
         area = self.monitor_geometry()
         width, height = self.get_size()
-        self.move(area.x + max(0, (area.width - width) // 2), area.y + area.height - height - 12)
+        self.move(*dock_position(area, width, height))
         # Match the shaped outline on composited and solid desktops.
         radius = min(DOCK_RADIUS, height // 2, width // 2)
         shape = cairo.Region()
@@ -361,6 +375,7 @@ class Dock(Gtk.Window):
                 else:
                     previous_section = section
             self.button_state = state
+            self.row.show_all()
         for key, (control, dot, _image) in self.buttons.items():
             matches = self.matches(key)
             style = control.get_style_context()
@@ -375,7 +390,17 @@ class Dock(Gtk.Window):
             if key == "other":
                 status = f"{len(self.overflow)} apps · {len(matches)} windows"
             control.get_accessible().set_description(status)
-        if fullscreen_on_monitor(snapshot, area, self.get_scale_factor()):
+        scale = self.get_scale_factor()
+        focused_node = self.nodes.get(focused, {})
+        covers_dock = False
+        if focused_node.get("window_type") == "dialog":
+            _minimum, size = self.row.get_preferred_size()
+            border = self.get_style_context().get_border(self.get_state_flags())
+            covers_dock = dialog_overlaps_dock(focused_node, area, size.width + border.left + border.right,
+                                               size.height + border.top + border.bottom, scale)
+        if covers_dock or fullscreen_on_monitor(snapshot, area, scale):
+            if self.menu:
+                self.menu.popdown()
             self.hide()
         else:
             self.show_all()
@@ -386,7 +411,7 @@ class Dock(Gtk.Window):
         return [item for group in self.overflow for item in self.groups.get(group, [])] if key == "other" else self.groups.get(key, [])
 
     def tooltip_content(self, key):
-        budget = min(300, max(160, self.monitor_geometry().width - 24))
+        budget = max(1, min(300, self.monitor_workarea().width - 24))
         def bounded(label, width):
             char_width = max(1, label.create_pango_layout("M").get_pixel_size()[0])
             label.set_ellipsize(Pango.EllipsizeMode.END)
@@ -539,7 +564,7 @@ class Dock(Gtk.Window):
         label = Gtk.Label(label=text, xalign=0)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         char_width = max(1, label.create_pango_layout("M").get_pixel_size()[0])
-        label.set_max_width_chars(max(4, min(34, (self.monitor_geometry().width - 96) // char_width)))
+        label.set_max_width_chars(max(4, min(34, (self.monitor_workarea().width - 96) // char_width)))
         label.set_tooltip_text(text)
         return label
 

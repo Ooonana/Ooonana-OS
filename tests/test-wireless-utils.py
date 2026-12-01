@@ -15,7 +15,9 @@ from wireless_utils import (  # noqa: E402
     parse_ip_neighbors,
     parse_nmcli_wifi,
     security_kind,
+    signal_age,
     split_nmcli_terse,
+    wifi_profile_rows,
 )
 
 
@@ -110,8 +112,6 @@ korean = parse_bluetooth_info("Alias: \ud5e4\ub4dc\ud3f0\nConnected: yes\n")
 check(korean["alias"] == "\ud5e4\ub4dc\ud3f0", "Korean Bluetooth name preserved")
 check(clean_display_name("  \ud5e4\ub4dc\ud3f0\x00  ") == "\ud5e4\ub4dc\ud3f0", "control bytes removed from device name")
 
-print("ok wireless-utils")
-
 names = [" Cafe ", "Cafe", "Café", "Cafe\u0301", "  "]
 aps = parse_nmcli_wifi("\n".join(
     f":AA\\:BB\\:CC\\:DD\\:EE\\:01:{name}:80:WPA2:wlan0" for name in names
@@ -122,3 +122,24 @@ iw = parse_iw_wifi("BSS aa:bb:cc:dd:ee:01(on wlan0)\n\tSSID:  Cafe \n\tRSN:\n")
 check(iw[0]["ssid"] == " Cafe ", "iw preserves SSID spaces")
 iw = parse_iw_wifi("BSS aa:bb:cc:dd:ee:01(on wlan0)\n\tSSID: Caf\\xc3\\xa9\n")
 check(iw[0]["ssid"] == "Café", "iw decodes escaped UTF-8")
+
+secure = dict(ssid="Cafe", security_kind="personal", security_label="WPA2", signal=62, seen_at=10)
+open_ap = dict(ssid="Cafe", security_kind="open", security_label="Open", signal=95, seen_at=15)
+networks = group_wifi_access_points([open_ap, secure])
+check(networks[0]["security_kind"] == "personal", "Mixed SSIDs prefer the secured access point")
+check((networks[0]["signal"], networks[0]["seen_at"]) == (95, 15), "Scan age follows displayed strength")
+profiles = [
+    dict(secure, uuid="recent", name="Daily", timestamp=12),
+    dict(secure, uuid="older", name="Old", timestamp=9),
+    dict(open_ap, uuid="open", name="Open clone", timestamp=13),
+    dict(secure, ssid=" Cafe ", uuid="spaces", name="Different SSID", timestamp=5),
+]
+visible, incompatible, offline = wifi_profile_rows(networks, profiles)
+check(visible["profile"]["uuid"] == "recent", "Visible profile uses exact identity and latest matching profile")
+check(incompatible["row_key"] == "profile:open" and not incompatible["ap_count"],
+      "Mixed security never auto-selects the open profile")
+check(offline["row_key"] == "profile:spaces" and not offline["signal_known"], "Offline profile keeps exact SSID")
+check(signal_age(-1, 123) == "Signal age unknown" and signal_age(123, 122) == "Seen 0 s ago" and
+      signal_age(10, 135) == "Seen 2 min ago", "Signal age handles missing and stale samples")
+
+print("ok wireless-utils")

@@ -34,16 +34,84 @@ from common import (  # noqa: E402
     system_dbus_ready,
 )
 from signal_map import SignalMapWindow  # noqa: E402
-from wireless_ui import LocalFileButton, WirelessWindowState  # noqa: E402
+from wireless_ui import (  # noqa: E402
+    LocalFileButton, WirelessWindowState, selected_wireless_key, show_wireless_sections, wireless_tree,
+)
 from wireless_utils import (  # noqa: E402
     clean_display_name,
     group_wifi_access_points,
     parse_ip_neighbors,
     parse_iw_wifi,
     parse_nmcli_wifi,
+    radio_time,
     security_kind,
+    signal_age,
     split_nmcli_terse,
+    wifi_profile_rows,
 )
+
+
+def network_metadata():
+    """Read scan timestamps and saved profiles without requesting secrets."""
+    from gi.repository import Gio
+
+    nm = "org.freedesktop.NetworkManager"
+    no_start = Gio.DBusCallFlags.NO_AUTO_START
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        objects = bus.call_sync(
+            nm, "/org/freedesktop", "org.freedesktop.DBus.ObjectManager",
+            "GetManagedObjects", None, None, no_start, 1500, None,
+        ).unpack()[0]
+    except GLib.Error:
+        return {}, [], {}
+
+    readings = {}
+    scans = {}
+    for interfaces in objects.values():
+        interface = interfaces.get(nm + ".Device", {}).get("Interface")
+        wireless = interfaces.get(nm + ".Device.Wireless", {})
+        if interface and wireless.get("LastScan", -1) >= 0:
+            scans[interface] = wireless["LastScan"] / 1000  # CLOCK_BOOTTIME milliseconds.
+        for path in wireless.get("AccessPoints", []):
+            ap = objects.get(path, {}).get(nm + ".AccessPoint", {})
+            if interface and ap.get("HwAddress"):
+                readings[(interface, ap["HwAddress"].upper())] = ap.get("LastSeen")
+
+    profiles = []
+    profile_iface = nm + ".Settings.Connection"
+    deadline = time.monotonic() + 2
+    security = {
+        "": ("open", "Open"), "none": ("wep", "WEP"), "owe": ("owe", "Enhanced Open"),
+        "wpa-psk": ("personal", "WPA Personal"), "sae": ("personal", "WPA3 Personal"),
+        "wpa-eap": ("enterprise", "WPA Enterprise"),
+        "wpa-eap-suite-b-192": ("enterprise", "WPA3 Enterprise"),
+        "ieee8021x": ("enterprise", "802.1X"),
+    }
+    for path, interfaces in objects.items():
+        if profile_iface not in interfaces or interfaces[profile_iface].get("Unsaved"):
+            continue
+        remaining = int((deadline - time.monotonic()) * 1000)
+        if remaining <= 0:
+            break
+        try:
+            settings = bus.call_sync(nm, path, profile_iface, "GetSettings", None, None,
+                                     no_start, min(remaining, 750), None).unpack()[0]
+        except GLib.Error:
+            continue
+        wifi = settings.get("802-11-wireless", {})
+        connection = settings.get("connection", {})
+        if not wifi.get("ssid") or wifi.get("mode", "infrastructure") != "infrastructure" or not connection.get("uuid"):
+            continue
+        try:
+            ssid = bytes(wifi["ssid"]).decode("utf-8")
+        except UnicodeDecodeError:
+            ssid = None  # Use the profile ID for display and its exact UUID to connect.
+        key_mgmt = settings.get("802-11-wireless-security", {}).get("key-mgmt", "")
+        kind, security_label = security.get(key_mgmt, ("unknown", "Saved security"))
+        profiles.append(dict(ssid=ssid, uuid=connection["uuid"], name=connection.get("id") or ssid or "Wi-Fi profile",
+                             timestamp=connection.get("timestamp", 0), security_kind=kind, security_label=security_label))
+    return readings, profiles, scans
 
 
 SECURITY_OPTIONS = (
@@ -530,21 +598,11 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             self.manual_button, self.more_button,
         ], max_children=4, min_children=2)
         root.pack_start(self.toolbar, False, False, 0)
+        root.pack_start(self.scan_age_label, False, False, 0)
 
-        self.store = Gtk.ListStore(str, str, int, str, int, str, str, str, str)
-        self.tree = Gtk.TreeView(model=self.store)
-        for title, index in (("Connected", 0), ("Network", 1), ("Signal", 2), ("Security", 3), ("APs", 4), ("Device", 5)):
-            renderer = Gtk.CellRendererText()
-            if index == 1:
-                renderer.set_property("ellipsize", Pango.EllipsizeMode.END)
-                renderer.set_property("max-width-chars", 24)
-            column = Gtk.TreeViewColumn(title, renderer, text=index)
-            column.set_resizable(True)
-            column.set_expand(index == 1)
-            self.tree.append_column(column)
+        self.tree = wireless_tree("Network", "Security")
         self.tree.get_selection().connect("changed", self.on_selection_changed)
-        self.tree.set_tooltip_column(1)
-        self.tree.connect("row-activated", lambda *_: self.connect_selected())
+        self.tree.connect("row-activated", self.activate_network_row)
         scroll = Gtk.ScrolledWindow()
         scroll.set_min_content_height(90)
         scroll.add(self.tree)
@@ -562,21 +620,15 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
         self.progress = Gtk.ProgressBar()
         self.progress.set_no_show_all(True)
         root.pack_start(self.progress, False, False, 0)
-        self.detail = label("Select a network to connect.", "muted")
-        self.detail.set_lines(3)
+        self.detail = label("Select a network for connection details.", "muted")
+        self.detail.get_accessible().set_name("Network details")
+        self.detail.set_lines(4)
         self.detail.set_ellipsize(Pango.EllipsizeMode.END)
         self.detail.set_selectable(True)
         root.pack_start(self.detail, False, False, 0)
 
         self.connect("destroy", self.on_destroy)
-        self.connect("size-allocate", self.resized)
-        self.resized(self, self.get_default_size())
         self.initial_refresh()
-
-    def resized(self, _window, allocation):
-        # Keep network identity readable; adapter/AP detail remains below.
-        for index in (4, 5):
-            self.tree.get_column(index).set_visible(allocation.width >= 760)
 
     @staticmethod
     def nmcli(*args, timeout=12):
@@ -601,7 +653,8 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
         self.radio_button.set_sensitive(native and self.services_ready and bool(self.wifi_devices))
         self.scan_button.set_sensitive(ready)
         self.manual_button.set_sensitive(ready)
-        self.connect_button.set_sensitive(ready and self.selected_network() is not None)
+        selected = self.selected_network()
+        self.connect_button.set_sensitive(ready and selected is not None and not selected["connected"])
         self.disconnect_button.set_sensitive(native and self.services_ready and self.active_connection)
         self.repair_button.set_sensitive(native)
         self.hardware_reset_button.set_sensitive(native)
@@ -765,13 +818,19 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             if previous is None or item.get("signal", 0) > previous.get("signal", 0):
                 unique_access_points[key] = item
         access_points = list(unique_access_points.values())
+        seen, profiles, scans = network_metadata() if dbus_ok and daemon_rc == 0 else ({}, [], {})
         if not access_points:
             for device in wifi_devices:
                 iw_rc, iw_output = run(["iw", "dev", device, "scan"], admin=True, timeout=30)
                 if iw_rc == 0:
-                    access_points.extend(parse_iw_wifi(iw_output, device))
+                    observed = radio_time()
+                    scans[device] = observed
+                    access_points.extend(dict(item, seen_at=observed) for item in parse_iw_wifi(iw_output, device))
                 elif iw_output:
                     scan_errors.append(f"{device}: {iw_output.splitlines()[-1]}")
+        for item in access_points:
+            if "seen_at" not in item:
+                item["seen_at"] = seen.get((item.get("device"), item.get("bssid")))
         grouped = group_wifi_access_points(access_points)
         neighbors = []
         if connected_devices:
@@ -792,12 +851,14 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             "access_points": access_points,
             "neighbors": neighbors,
             "grouped": grouped,
+            "profiles": profiles,
+            "last_scan": max(scans.values(), default=None),
             "scan_errors": scan_errors,
             "list_rc": list_rc,
         }
 
     def apply_refresh_data(self, data):
-        selected = self.selected_network()
+        selected_key = selected_wireless_key(self.tree)
         self.wifi_devices = data["wifi_devices"]
         self.ready_wifi_devices = data["ready_wifi_devices"]
         self.device_states = data["device_states"]
@@ -845,22 +906,18 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             connection_state = "warn"
         self.set_state(self.active_label, connection_text, connection_state)
         self.radio_button.set_label("Wi-Fi off" if radio == "enabled" else "Wi-Fi on")
+        self.set_scan_time(data.get("last_scan") if radio == "enabled" else None)
 
-        grouped = data["grouped"]
-        self.networks = {network["ssid"]: network for network in grouped}
-        self.store.clear()
+        grouped = wifi_profile_rows(data["grouped"], data.get("profiles", []))
+        self.networks = {network["row_key"]: network for network in grouped}
+        sections = {"Connected": [], "Saved": [], "Nearby": []}
         for network in grouped:
-            self.store.append([
-                "yes" if network["connected"] else "",
-                network["ssid"], network["signal"], network["security_label"],
-                network["ap_count"], network.get("device", ""), network.get("bssid", ""),
-                network["security_kind"], network["ssid"],
-            ])
-        if selected:
-            for row in self.store:
-                if row[8] == selected["ssid"]:
-                    self.tree.get_selection().select_iter(row.iter)
-                    break
+            section = "Connected" if network["connected"] else "Saved" if network.get("profile") else "Nearby"
+            signal = ("Out of range" if not network["ap_count"] else
+                      f"{network['signal']}%" if network.get("signal_known", True) else "No reading")
+            sections[section].append((clean_display_name(network["ssid"]) or "Unnamed network",
+                                      signal, network["security_label"], network["row_key"]))
+        show_wireless_sections(self.tree, sections, selected_key)
         self.update_signal_map()
         scan_errors = data["scan_errors"]
         if not self.wifi_devices:
@@ -875,8 +932,10 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             if scan_errors:
                 detail += " " + " | ".join(dict.fromkeys(scan_errors))
             self.show_detail(detail)
+        elif self.selected_network():
+            self.on_selection_changed(self.tree.get_selection())
         else:
-            self.show_detail(f"{len(grouped)} network name(s), {len(self.access_points)} access point(s). Duplicate SSIDs are grouped.")
+            self.show_detail("Select a network for signal age, security, and access point details.")
         self.update_controls()
 
     @staticmethod
@@ -884,21 +943,30 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
         return [(item["ssid"], item["signal"], item["security"]) for item in parse_iw_wifi(output)]
 
     def selected_network(self):
-        model, tree_iter = self.tree.get_selection().get_selected()
-        return self.networks.get(model[tree_iter][8]) if tree_iter else None
+        return self.networks.get(selected_wireless_key(self.tree))
 
-    def on_selection_changed(self, selection):
+    def activate_network_row(self, tree, path, _column):
+        if tree.get_model()[path][3]:
+            self.connect_selected()
+
+    def on_selection_changed(self, _selection):
         if not self.can_act():
             return
-        _model, tree_iter = selection.get_selected()
         self.update_controls()
         network = self.selected_network()
         if network:
-            warning = " Mixed security is present; secured access points are preferred." if network.get("mixed_security") else ""
-            self.show_detail(
-                f"{network['ssid']} | signal {network['signal']}% | {network['security_label']} | "
-                f"{network['ap_count']} access point(s) | strongest {network.get('bssid') or 'unknown'}.{warning}"
-            )
+            parts = [f"{network['ssid']} · {network['security_label']}"]
+            if network["ap_count"]:
+                if network.get("signal_known", True):
+                    parts.append(f"Best signal {network['signal']}% · {signal_age(network.get('seen_at'))}")
+                parts.append(f"{network['ap_count']} access point(s) · Preferred BSSID {network.get('bssid') or 'unknown'}")
+            else:
+                parts.append("No matching access point in scan results.")
+            if network.get("profile"):
+                parts.append(f"Saved profile: {network['profile']['name']}")
+            if network.get("mixed_security"):
+                parts.append("Multiple security types. Secure access points preferred.")
+            self.show_detail("\n".join(parts))
 
     def toggle_radio(self, widget):
         if not self.can_act():
@@ -937,8 +1005,29 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
         if not self.can_act():
             return
         network = self.selected_network()
-        if network:
+        if not network or network["connected"]:
+            return
+        profile = network.get("profile")
+        if profile is None:
             self.connect_network(network)
+            return
+        self.set_busy(True, f"Connecting to {network['ssid']}")
+
+        def task():
+            return self.nmcli("--wait", str(WIFI_ACTIVATION_TIMEOUT), "connection", "up", "uuid", profile["uuid"],
+                              timeout=WIFI_ACTIVATION_TIMEOUT + 10)
+
+        def done(rc, output):
+            if self.closed:
+                return
+            self.set_busy(False)
+            if rc != 0:
+                message(self, "Saved connection failed",
+                        f"Try Connect again or edit the saved profile under More → Profiles.\n\n{output}",
+                        Gtk.MessageType.ERROR)
+            self.refresh()
+
+        run_async_task(task, done)
 
     def connect_network(self, network):
         if not self.can_act():
@@ -1587,6 +1676,7 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
             self.signal_window = SignalMapWindow("Wi-Fi signal map", "wireless")
             self.signal_window.set_transient_for(self)
             self.signal_window.set_destroy_with_parent(True)
+            fit_dialog(self.signal_window, 752, 428)
             self.signal_window.connect("destroy", lambda *_: setattr(self, "signal_window", None))
         self.update_signal_map()
         self.signal_window.show_all()
@@ -1601,19 +1691,21 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
                 "name": clean_display_name(item["ssid"]) or "Unnamed network",
                 "signal": item.get("signal"),
                 "signal_known": item.get("signal_known", True),
+                "seen_at": item.get("seen_at"),
+                "address": item.get("bssid"),
                 "category": "router",
                 "connected": item.get("connected", False),
                 "detail": " · ".join(part for part in (
                     "Connected" if item.get("connected") else "",
-                    item.get("bssid"),
                     item.get("device"),
                 ) if part),
             }
             for index, item in enumerate(self.access_points)
         ]
         items.extend(
-            {"key": f"lan:{item['address']}", "name": item["name"], "category": "device", "lan_peer": True}
-            for item in self.neighbors
+            {"key": f"lan:{item['address']}", "name": f"LAN peer {index}", "category": "device",
+             "lan_peer": True, "address": f"{item['name']} · {item['address']}"}
+            for index, item in enumerate(sorted(self.neighbors, key=lambda peer: peer["address"]), 1)
         )
         self.signal_window.update_items(items)
 

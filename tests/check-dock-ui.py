@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as temporary:
         dock.groups["terminal"] = saved
         image = dock.buttons['terminal'][2]
         size = dock.get_size()
-        assert 56 <= size.height <= 64, size
+        assert 54 <= size.height <= 58, size
         assert image.get_pixel_size() == 32
         assert button.get_allocated_width() >= 44 and button.get_allocated_height() >= 44
         centered_icons(dock)

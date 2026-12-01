@@ -182,20 +182,36 @@ separator { background: #adb7c2; }
 """
 
 
+GLASS_MATERIAL_CSS = b"""
+window.glass-surface.glass-theme.composited-surface {
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, rgba(24, 27, 40, 0.74), rgba(16, 19, 27, 0.70));
+  border-color: rgba(232, 237, 246, 0.46);
+  border-top-color: rgba(247, 249, 255, 0.64);
+}
+window.glass-surface.glass-theme.composited-surface decoration {
+  background-color: transparent;
+  border-color: rgba(232, 237, 246, 0.46);
+  border-top-color: rgba(247, 249, 255, 0.64);
+}
+"""
+
+
 GLASS_CSS = b"""
+@define-color placeholder_text_color #c4cada;
 window, dialog, .background, .settings-section {
   background-color: #181b28;
 }
 decoration {
   background-color: #181b28;
-  border-color: #555c71;
+  border-color: #646d86;
 }
 headerbar {
   background: linear-gradient(to bottom, #34394c, #262a39);
-  color: #ffcf82;
+  color: #ffe9c4;
   border-bottom-color: #4b5367;
 }
-headerbar .title { color: #ffcf82; }
+headerbar .title { color: #ffe9c4; }
 .sidebar, menu, tooltip, .card {
   background-color: #252938;
   border-color: #4b5367;
@@ -211,17 +227,6 @@ entry, list, treeview, textview, textview text {
 window.glass-surface {
   background-color: #282d3e;
   border-color: #646d86;
-}
-window.glass-surface.composited-surface {
-  background-color: transparent;
-  background-image: linear-gradient(to bottom, rgba(22, 24, 28, 0.66), rgba(8, 10, 14, 0.62));
-  border-color: rgba(232, 237, 246, 0.42);
-  border-top-color: rgba(247, 249, 255, 0.70);
-}
-window.glass-surface.composited-surface decoration {
-  background-color: transparent;
-  border-color: rgba(232, 237, 246, 0.42);
-  border-top-color: rgba(247, 249, 255, 0.70);
 }
 window.glass-surface.composited-surface headerbar {
   background: rgba(8, 10, 14, 0.12);
@@ -249,7 +254,7 @@ window.glass-surface scrollbar slider {
   border-radius: 8px;
   background-color: #6b7690;
 }
-"""
+""" + GLASS_MATERIAL_CSS
 
 
 def light_appearance():

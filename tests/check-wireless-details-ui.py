@@ -195,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-details-") as temporar
             initial(0, "")
             jobs.clear()
             complete_refresh(window, data)
-            window.tree.get_selection().select_path(0)
+            window.tree.get_selection().select_path("0:0")
             capture(window, title + "-populated")
             window.refresh()
             done = jobs[-1][1]
@@ -203,7 +203,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-details-") as temporar
             check(not window.toolbar.is_sensitive() and not window.actions.is_sensitive(), title + ": repeated refresh re-enables pending controls")
             done(0, data)
             jobs.clear()
-            window.tree.get_selection().select_path(0)
+            window.tree.get_selection().select_path("0:0")
             window.set_busy(True, "Fixture operation pending")
             pulse = window.progress_source
             check(bool(pulse), title + ": busy operation lacks sustained progress")
@@ -232,7 +232,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-details-") as temporar
             check(window.repair_button.is_sensitive(), title + ": service failure has no Repair recovery")
             check(window.detail.get_tooltip_text() == window.detail.get_text(), title + ": stale details tooltip")
             complete_refresh(window, data)
-            window.tree.get_selection().select_path(0)
+            window.tree.get_selection().select_path("0:0")
             if title == "bluetooth":
                 respond("bluetooth-remove-cancel", lambda remove: check(remove.get_default_widget() is remove.get_widget_for_response(Gtk.ResponseType.CANCEL), "Bluetooth Remove lacks default Cancel"))
                 window.device_action("remove")
@@ -244,7 +244,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-wireless-details-") as temporar
             check(not actions, title + ": Cancel submitted hardware reset")
             window.refresh_running = False
             complete_refresh(window, data)
-            window.tree.get_selection().select_path(0)
+            window.tree.get_selection().select_path("0:0")
             if title == "wifi":
                 window.toggle_radio(window.radio_button)
             else:

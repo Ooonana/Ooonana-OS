@@ -5,6 +5,7 @@ import math
 import cairo  # Registers PyGObject's cairo.Context converter.
 
 from common import Gdk, Gtk, Pango, chart_colors, header, label
+from wireless_utils import signal_age
 
 
 class SignalMapWindow(Gtk.Window):
@@ -65,13 +66,19 @@ class SignalMapWindow(Gtk.Window):
         self.list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.list.set_activate_on_single_click(False)
         self.list.get_accessible().set_name("Signal readings")
-        self.list.connect("row-selected", lambda *_: self.area.queue_draw())
         placeholder = label("No results", "muted", xalign=0.5)
         placeholder.set_margin_top(10)
         placeholder.show()
         self.list.set_placeholder(placeholder)
         scroll.add(self.list)
         readings.pack_start(scroll, True, True, 0)
+        self.reading_details = label("Select a reading for details.", "muted")
+        self.reading_details.get_accessible().set_name("Signal details")
+        self.reading_details.set_lines(3)
+        self.reading_details.set_ellipsize(Pango.EllipsizeMode.END)
+        self.reading_details.set_selectable(True)
+        readings.pack_start(self.reading_details, False, False, 0)
+        self.list.connect("row-selected", self.select_reading)
         self.connect("size-allocate", self.resize_layout)
         self.update_readings()
 
@@ -121,7 +128,16 @@ class SignalMapWindow(Gtk.Window):
     @classmethod
     def item_text(cls, item):
         name = item.get("name") or item.get("key") or "Device"
-        return " · ".join(part for part in (name, item.get("detail"), cls.signal_text(item)) if part)
+        age = signal_age(item.get("seen_at")) if cls.strength(item) is not None else ""
+        return " · ".join(part for part in (name, item.get("detail"), cls.signal_text(item), age,
+                                           item.get("address")) if part)
+
+    def select_reading(self, _list, selected):
+        item = next((item for item in self.items if selected and item["key"] == selected.key), None)
+        details = self.item_text(item) if item else "Select a reading for details."
+        self.reading_details.set_text(details)
+        self.reading_details.set_tooltip_text(details if item else None)
+        self.area.queue_draw()
 
     @classmethod
     def reading_order(cls, item):

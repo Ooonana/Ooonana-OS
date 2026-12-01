@@ -28,7 +28,7 @@ def append_actions(menu, hidden, callback, fullscreen=None):
 
 
 def popup(menu, widget=None, event=None, keyboard=False):
-    """GTK flips/clamps native menus at screen edges; no manual pixel offsets."""
+    """Anchor to the owning output and let GTK fit its work area."""
     if event is None:
         seat = Gdk.Display.get_default().get_default_seat()
         event = Gdk.Event.new(Gdk.EventType.KEY_PRESS if keyboard else Gdk.EventType.BUTTON_PRESS)
@@ -39,12 +39,15 @@ def popup(menu, widget=None, event=None, keyboard=False):
         else:
             event.button = 3
         event.time = Gdk.CURRENT_TIME
+    menu.set_property("anchor-hints", Gdk.AnchorHints.FLIP_Y | Gdk.AnchorHints.SLIDE | Gdk.AnchorHints.RESIZE)
     menu.show_all()
     if widget is not None:
+        menu.set_monitor(widget.get_screen().get_monitor_at_window(widget.get_window()))
         menu.popup_at_widget(widget, Gdk.Gravity.NORTH, Gdk.Gravity.SOUTH, event)
     else:
         pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
-        _screen, x, y = pointer.get_position()
+        screen, x, y = pointer.get_position()
+        menu.set_monitor(screen.get_monitor_at_point(x, y))
         anchor = Gdk.Rectangle()
         anchor.x, anchor.y, anchor.width, anchor.height = x, y, 1, 1
         menu.popup_at_rect(Gdk.get_default_root_window(), anchor, Gdk.Gravity.NORTH_WEST,

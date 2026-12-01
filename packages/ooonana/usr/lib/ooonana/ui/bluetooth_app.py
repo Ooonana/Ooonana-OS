@@ -13,6 +13,7 @@ from common import (  # noqa: E402
     Pango,
     apply_theme,
     button,
+    command_exists,
     flow_row,
     fit_dialog,
     header,
@@ -29,8 +30,8 @@ from common import (  # noqa: E402
     system_dbus_ready,
 )
 from signal_map import SignalMapWindow  # noqa: E402
-from wireless_ui import WirelessWindowState  # noqa: E402
-from wireless_utils import clean_display_name, parse_bluetooth_info, parse_bluetooth_scan  # noqa: E402
+from wireless_ui import WirelessWindowState, selected_wireless_key, show_wireless_sections, wireless_tree  # noqa: E402
+from wireless_utils import clean_display_name, parse_bluetooth_info, parse_bluetooth_scan, radio_time, signal_age  # noqa: E402
 
 
 SERVICE_START_TIMEOUT = 90
@@ -62,6 +63,8 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         self.set_position(Gtk.WindowPosition.CENTER)
         self.devices = {}
         self.scan_observations = {}
+        self.pairing_target = None
+        self.controller_address = None
         self.signal_window = None
         self.refresh_running = False
         self.refresh_pending = False
@@ -101,21 +104,11 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         ], "More Bluetooth tools and repair actions")
         self.toolbar = flow_row([self.power_button, self.scan_button, self.more_button], max_children=3)
         root.pack_start(self.toolbar, False, False, 0)
+        root.pack_start(self.scan_age_label, False, False, 0)
 
-        self.store = Gtk.ListStore(str, str, str, str, str, str)
-        self.tree = Gtk.TreeView(model=self.store)
-        for title, index in (("Device", 0), ("Address", 1), ("Signal", 2), ("Paired", 3), ("Trusted", 4), ("Connected", 5)):
-            renderer = Gtk.CellRendererText()
-            if index == 0:
-                renderer.set_property("ellipsize", Pango.EllipsizeMode.END)
-                renderer.set_property("max-width-chars", 24)
-            column = Gtk.TreeViewColumn(title, renderer, text=index)
-            column.set_resizable(True)
-            column.set_expand(index == 0)
-            self.tree.append_column(column)
+        self.tree = wireless_tree("Device")
         self.tree.get_selection().connect("changed", self.on_selection_changed)
-        self.tree.set_tooltip_column(0)
-        self.tree.connect("row-activated", lambda *_: self.activate_selected())
+        self.tree.connect("row-activated", self.activate_device_row)
         scroll = Gtk.ScrolledWindow()
         scroll.set_min_content_height(90)
         scroll.set_shadow_type(Gtk.ShadowType.IN)
@@ -139,20 +132,22 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         self.progress = Gtk.ProgressBar()
         self.progress.set_no_show_all(True)
         root.pack_start(self.progress, False, False, 0)
-        self.detail = label("Select a device to manage it.", "muted")
+        self.pairing_notice = label("", "status-warn")
+        self.pairing_notice.set_no_show_all(True)
+        root.pack_start(self.pairing_notice, False, False, 0)
+        self.retry_pair_button = button("Retry pairing", "view-refresh-symbolic", self.retry_pairing)
+        self.retry_pair_button.set_halign(Gtk.Align.START)
+        self.retry_pair_button.set_no_show_all(True)
+        root.pack_start(self.retry_pair_button, False, False, 0)
+        self.detail = label("Select a device for connection details.", "muted")
+        self.detail.get_accessible().set_name("Device details")
         self.detail.set_lines(3)
         self.detail.set_ellipsize(Pango.EllipsizeMode.END)
         self.detail.set_selectable(True)
         root.pack_start(self.detail, False, False, 0)
 
         self.connect("destroy", self.on_destroy)
-        self.connect("size-allocate", self.resized)
-        self.resized(self, self.get_default_size())
         self.initial_refresh()
-
-    def resized(self, _window, allocation):
-        # Address is available in selection details; preserve device-name room.
-        self.tree.get_column(1).set_visible(allocation.width >= 760)
 
     @staticmethod
     def btctl(*args, timeout=12):
@@ -185,6 +180,7 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         self.connect_button.set_sensitive(active and not device["connected"])
         self.disconnect_button.set_sensitive(active and device["connected"])
         self.remove_button.set_sensitive(active)
+        self.retry_pair_button.set_sensitive(ready and self.pairing_target in self.devices)
 
     def initial_refresh(self):
         if self.show_host_adapter_state():
@@ -288,6 +284,8 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
                 if values["rssi"] is None and observed.get("rssi") is not None:
                     values["rssi"] = observed["rssi"]
                     values["signal"] = observed["signal"]
+                if values["rssi"] is not None and values["rssi"] == observed.get("rssi"):
+                    values["seen_at"] = observed.get("seen_at")
                 values.update({
                     "address": mac,
                     "name": clean_display_name(values["alias"] or values["name"] or fallback_name) or mac,
@@ -313,14 +311,19 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         }
 
     def apply_refresh_data(self, data):
-        selected = self.selected_device()
-        self.store.clear()
+        selected_key = selected_wireless_key(self.tree)
         services_ready = data["dbus_ok"] and data["daemon_ok"]
         self.services_ready = services_ready
         self.has_controller = data["has_controller"]
         self.powered = data["powered"] == "yes"
-        if not self.powered:
+        address = data["address"]
+        if not self.powered or not services_ready or self.controller_address not in (None, address):
             self.scan_observations.clear()
+            self.set_scan_time(None)
+            self.pairing_target = None
+            self.pairing_notice.hide()
+            self.retry_pair_button.hide()
+        self.controller_address = address
         if services_ready:
             service_text = "Services: D-Bus + BlueZ"
         elif not data["dbus_ok"]:
@@ -336,43 +339,61 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         self.power_button.set_sensitive(has_controller)
         self.scan_button.set_sensitive(has_controller and powered == "yes")
 
-        discovered = data["devices"]
+        discovered = {}
+        for mac, values in data["devices"].items():
+            name = values["name"]
+            if name.upper().replace("-", ":") == mac.upper():
+                name = "Unnamed device"
+            discovered[mac] = dict(values, name=name)
         self.devices = discovered
-        for mac, values in sorted(discovered.items(), key=lambda item: (item[1]["connected"], item[1]["paired"], item[1]["signal"]), reverse=True):
-            self.store.append([
-                values["name"], mac, f"{values['rssi']} dBm" if values["rssi"] is not None else "—",
-                "yes" if values["paired"] else "no",
-                "yes" if values["trusted"] else "no",
-                "yes" if values["connected"] else "no",
-            ])
-        if selected:
-            for row in self.store:
-                if row[1] == selected["address"]:
-                    self.tree.get_selection().select_iter(row.iter)
-                    break
+        sections = {"Connected": [], "Paired": [], "Nearby": []}
+        for mac, values in sorted(discovered.items(), key=lambda item: (-item[1]["signal"], item[1]["name"].casefold())):
+            section = "Connected" if values["connected"] else "Paired" if values["paired"] else "Nearby"
+            signal = f"{values['rssi']} dBm" if self.powered and values["rssi"] is not None else "No reading"
+            sections[section].append((values["name"], signal, "", mac))
+        show_wireless_sections(self.tree, sections, selected_key)
+        if self.pairing_target:
+            paired = discovered.get(self.pairing_target, {}).get("paired")
+            self.set_state(
+                self.pairing_notice,
+                "Pairing confirmed." if paired else
+                "Pairing not confirmed. Put the device in pairing mode and retry." if self.pairing_target in discovered else
+                "Device unavailable. Put it in pairing mode and scan again.",
+                "good" if paired else "warn",
+            )
+            if paired:
+                self.pairing_target = None
+            self.retry_pair_button.set_visible(not paired)
         self.update_signal_map()
         if not has_controller:
             log = data["log"]
             self.show_detail("No controller found. Repair reloads Bluetooth modules, clears RFKill, restarts BlueZ, then retriggers udev.\n\n" + log[-1200:])
         elif not discovered:
-            self.show_detail(f"Adapter {data['address'] or 'ready'}. No known devices. Press Scan to discover nearby devices.")
+            self.show_detail("No known devices. Choose Scan to find nearby devices.")
+        elif self.selected_device():
+            self.on_selection_changed(self.tree.get_selection())
         else:
-            self.show_detail(f"{len(discovered)} device(s). Signal appears while devices advertise during a scan.")
+            self.show_detail("Select a device for signal age, address, and pairing details.")
         self.update_controls()
 
     def selected_device(self):
-        model, tree_iter = self.tree.get_selection().get_selected()
-        return self.devices.get(model[tree_iter][1]) if tree_iter else None
+        return self.devices.get(selected_wireless_key(self.tree))
 
-    def on_selection_changed(self, selection):
+    def activate_device_row(self, tree, path, _column):
+        if tree.get_model()[path][3]:
+            self.activate_selected()
+
+    def on_selection_changed(self, _selection):
         if not self.can_act():
             return
         self.update_controls()
         device = self.selected_device()
         if device:
+            signal = (f"{device['rssi']} dBm · {signal_age(device.get('seen_at'))}"
+                      if self.powered and device["rssi"] is not None else "No signal reading")
             self.show_detail(
-                f"{device['name']}\n{device['address']} | Signal: {device['signal']}%\n"
-                f"Paired: {'yes' if device['paired'] else 'no'}  Trusted: {'yes' if device['trusted'] else 'no'}  Connected: {'yes' if device['connected'] else 'no'}"
+                f"{device['name']} · {signal}\nAddress: {device['address']}\n"
+                f"Paired: {'yes' if device['paired'] else 'no'} · Trusted: {'yes' if device['trusted'] else 'no'}"
             )
 
     def toggle_power(self, widget):
@@ -394,8 +415,13 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
             if self.closed:
                 return
             self.set_busy(False)
-            self.scan_observations = parse_bluetooth_scan(output)
-            if rc != 0:
+            seen_at = radio_time()
+            self.scan_observations = {
+                address: dict(values, seen_at=seen_at) for address, values in parse_bluetooth_scan(output).items()
+            }
+            if rc == 0:
+                self.set_scan_time(seen_at)
+            else:
                 message(self, "Bluetooth scan failed", output or f"Exit status {rc}", Gtk.MessageType.ERROR)
             self.refresh()
 
@@ -432,6 +458,11 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
         else:
             self.ask_pair(device)
 
+    def retry_pairing(self, _widget):
+        device = self.devices.get(self.pairing_target)
+        if device and not device["paired"] and self.retry_pair_button.get_sensitive():
+            self.ask_pair(device)
+
     def ask_pair(self, device):
         if not self.can_act():
             return
@@ -444,9 +475,19 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
             # bluetoothctl's one-shot mode cannot answer interactive PIN or
             # passkey prompts. Blueman provides the graphical BlueZ agent.
             if launch(["blueman-manager"]):
-                self.show_detail("Finish pairing in Blueman, then refresh this window.")
+                self.pairing_target = device["address"]
+                self.retry_pair_button.hide()
+                self.set_state(self.pairing_notice, "Finish pairing in Blueman, then choose Refresh here.", "warn")
+                self.pairing_notice.show()
             else:
-                message(self, "Pairing unavailable", "Install Blueman with ooonana get blueman.", Gtk.MessageType.ERROR)
+                self.pairing_target = device["address"]
+                self.set_state(self.pairing_notice, "Could not open Blueman for pairing.", "warn")
+                self.pairing_notice.show()
+                self.retry_pair_button.show()
+                self.update_controls()
+                hint = ("Try Pair again or open Blueman from More." if command_exists("blueman-manager")
+                        else "Install Blueman with ooonana get blueman, then try Pair again.")
+                message(self, "Could not open Blueman for pairing", hint, Gtk.MessageType.ERROR)
 
     def connect_device(self, device):
         if not self.can_act():
@@ -526,6 +567,7 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
             self.signal_window = SignalMapWindow("Bluetooth signal map", "bluetooth")
             self.signal_window.set_transient_for(self)
             self.signal_window.set_destroy_with_parent(True)
+            fit_dialog(self.signal_window, 752, 428)
             self.signal_window.connect("destroy", lambda *_: setattr(self, "signal_window", None))
         self.update_signal_map()
         self.signal_window.show_all()
@@ -540,9 +582,11 @@ class BluetoothWindow(WirelessWindowState, Gtk.Window):
                 "name": values["name"],
                 "signal": values["signal"] if self.powered and values["rssi"] is not None else None,
                 "rssi": values["rssi"],
+                "seen_at": values.get("seen_at"),
+                "address": mac,
                 "category": "device",
                 "connected": values["connected"],
-                "detail": "Connected" if values["connected"] else "Paired" if values["paired"] else mac,
+                "detail": "Connected" if values["connected"] else "Paired" if values["paired"] else "",
             }
             for mac, values in self.devices.items()
         ])

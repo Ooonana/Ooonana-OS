@@ -24,6 +24,7 @@ for area in ((0, 0, 1280, 800), (-1280, -100, 1280, 800), (0, 0, 640, 480), (0, 
             assert area[0] <= x and x + width <= area[0] + area[2]
             assert area[1] <= y and y + height <= area[1] + area[3]
             assert min(width, height) > 0
+assert scope["anchor_geometry"]((-720, 0, 720, 450), (440, 260), "right", scale=2) == (-452, 33, 440, 260)
 
 parent = dict(id=1, window=10, name="Editor", focused=True, window_properties={"class": "Geany"})
 flyout = dict(id=2, window=20, name="Notifications", focused=True, window_properties={"class": "OoonanaFlyout"})

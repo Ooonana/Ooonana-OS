@@ -1,4 +1,4 @@
-"""Single-instance, opaque desktop flyouts. Full applications keep normal frames."""
+"""Single-instance desktop flyouts with native focus and dismissal."""
 import math
 from pathlib import Path
 import sys
@@ -20,9 +20,13 @@ SPECS = {
 }
 
 
-def anchor_geometry(area, size, anchor):
+def anchor_geometry(area, size, anchor, scale=1):
     x, y, width, height = area
-    margin, top, bottom = min(12, width // 4), min(56, height // 4), min(84, height // 4)
+    # The panel's 8 px offset and 34 px height are physical. Keep the
+    # clearance in logical units so large GTK scaling does not double both.
+    panel_bottom = (42 + scale - 1) // scale
+    margin = min(12, width // 4)
+    top, bottom = min(panel_bottom + 12, height // 4), min(80, height // 4)
     w = max(1, min(size[0], width - 2 * margin))
     h = max(1, min(size[1], height - top - bottom))
     left = x + margin if anchor == "left" else x + (width - w) // 2 if anchor == "bottom" else x + width - margin - w
@@ -77,7 +81,8 @@ class Flyout:
         width, height = SPECS[kind][1:3]
         if kind == "notifications":
             height = 260
-        geometry = anchor_geometry((area.x, area.y, area.width, area.height), (width, height), anchor)
+        geometry = anchor_geometry((area.x, area.y, area.width, area.height), (width, height),
+                                   anchor, self.monitor.get_scale_factor())
         window.set_size_request(-1, -1)
         window.set_default_size(*geometry[2:])
         window.set_resizable(False)
@@ -192,13 +197,12 @@ class Flyout:
                     chrome_height = self.window.get_allocated_height() - self.window.scroll.get_allocated_height()
                     height = max(height, chrome_height + content_height)
             size = (width, height)
-        x, y, w, h = anchor_geometry(workarea, size, self.anchor)
+        x, y, w, h = anchor_geometry(workarea, size, self.anchor, self.monitor.get_scale_factor())
         self.window.resize(w, h)
-        self.window.move(x, y)
         from gi.repository import GdkX11
         xid = GdkX11.X11Window.get_xid(self.window.get_window())
-        scale = self.window.get_scale_factor()
-        run(["i3-msg", f"[id={xid}] floating enable, border none, move absolute position {x * scale} px {y * scale} px"], timeout=2)
+        run(["i3-msg", f"[id={xid}] floating enable, border none"], timeout=2)
+        self.window.move(x, y)
         # Opaque rounded silhouette also works without a compositor.
         import cairo
         region = cairo.Region()

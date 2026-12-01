@@ -1,7 +1,31 @@
 #!/usr/bin/env python3
+"""Pure parsing and status helpers shared by the native wireless applications."""
+
 import re
+import time
 import unicodedata
-"""Pure parsing helpers shared by the native wireless applications."""
+
+
+def radio_time():
+    # NetworkManager's AP timestamps include time spent suspended.
+    clock = getattr(time, "CLOCK_BOOTTIME", None)
+    return time.monotonic() if clock is None else time.clock_gettime(clock)
+
+
+def radio_age(timestamp, now=None):
+    if timestamp is None or timestamp < 0:
+        return None
+    age = max(0, int((radio_time() if now is None else now) - timestamp))
+    if age < 60:
+        return f"{age} s ago"
+    if age < 3600:
+        return f"{age // 60} min ago"
+    return f"{age // 3600} h ago"
+
+
+def signal_age(seen_at, now=None):
+    age = radio_age(seen_at, now)
+    return f"Seen {age}" if age else "Signal age unknown"
 
 
 def clean_display_name(value):
@@ -190,13 +214,34 @@ def group_wifi_access_points(access_points):
         selected["access_points"] = ordered
         selected["ap_count"] = len(ordered)
         selected["connected"] = any(item.get("connected") for item in ordered)
-        selected["signal"] = max(item.get("signal", 0) for item in ordered)
+        strongest = max(ordered, key=lambda item: (item.get("signal_known", True), item.get("signal", 0)))
+        selected["signal"] = strongest.get("signal", 0)
+        selected["signal_known"] = strongest.get("signal_known", True)
+        selected["seen_at"] = strongest.get("seen_at")
         selected["mixed_security"] = len(kinds) > 1
         selected["security_label"] = (
             "Mixed: " + " / ".join(labels) if len(kinds) > 1 else labels[0]
         )
         result.append(selected)
     return sorted(result, key=lambda item: (item["connected"], item["signal"]), reverse=True)
+
+
+def wifi_profile_rows(networks, profiles):
+    """Match saved profiles to the advertised security before grouping them."""
+    visible = {item["ssid"]: dict(item, row_key="network:" + item["ssid"]) for item in networks}
+    offline = []
+    for profile in sorted(profiles, key=lambda item: (-item["timestamp"], item["name"].casefold(), item["uuid"])):
+        ssid = profile["ssid"]
+        network = visible.get(ssid)
+        if network is not None and network["security_kind"] == profile["security_kind"]:
+            if "profile" not in network:
+                network["profile"] = profile
+                network["row_key"] = "profile:" + profile["uuid"]
+        else:
+            offline.append(dict(ssid=ssid or profile["name"], profile=profile, row_key="profile:" + profile["uuid"],
+                                connected=False, ap_count=0, signal=0, signal_known=False,
+                                security_label=profile["security_label"]))
+    return [*visible.values(), *offline]
 
 
 def bluetooth_rssi(value):

@@ -122,6 +122,7 @@ wait_until(lambda: desktop.page == 3)
 assert "--swap-size-mib" in fixture.previews[-1] and "4096" in fixture.previews[-1]
 assert desktop.prepared == TOKEN and not fixture.installs
 assert desktop.review_warning.get_visible() and "erased" in desktop.review_warning_text.get_text()
+assert TARGET.path in desktop.review_warning_text.get_text()
 capture(desktop, "installer-review")
 desktop.back.clicked()
 assert desktop.page == 2 and desktop.prepared is None and not fixture.installs
@@ -147,6 +148,7 @@ wait_until(lambda: custom.page == 3)
 argv = custom.backend.previews[-1]
 assert argv[argv.index("--target-mode")+1] == "partition"
 assert "--keep-efi" in argv and "--swap-size-mib" not in argv
+assert ROOT_PART.path in custom.review_warning_text.get_text()
 assert not custom.backend.installs
 custom.next.clicked()
 wait_until(lambda: custom.page == 4 and not custom.pending)

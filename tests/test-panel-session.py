@@ -16,14 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SUPERVISOR = ROOT / "packages/ooonana/usr/lib/ooonana/panel_session.py"
 spec = importlib.util.spec_from_file_location("panel_palette", SUPERVISOR)
 palette = importlib.util.module_from_spec(spec); spec.loader.exec_module(palette)
-for theme, expected in (("dark", "#1b1f26"), ("light", "#ffffff"), ("glass", "#282e40")):
+for theme, expected in (("dark", "#1b1f26"), ("light", "#ffffff"), ("glass", "#282d3e")):
     with patch.object(palette, "resolved_theme", return_value=theme):
         colors = palette.palette_environment()
         composited = palette.palette_environment(composited=True)
     assert colors["OOONANA_BAR_BACKGROUND"] == expected
     assert colors["OOONANA_PANEL_WINDOW"] == "polybar-ooonana"
     if theme == "glass":
-        assert composited["OOONANA_BAR_BACKGROUND"] == "#a40d1015"
+        assert composited["OOONANA_BAR_BACKGROUND"] == "#b8181b28"
         assert composited["OOONANA_PANEL_WINDOW"] == "ooonana-glass-panel"
     else:
         assert colors == composited

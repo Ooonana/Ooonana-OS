@@ -317,11 +317,11 @@ load_theme() {
       OOONANA_FG="#f6f7fb"
       OOONANA_PANEL="#282e40"
       OOONANA_PANEL_ALT="#30364a"
-      OOONANA_BORDER="#555d73"
+      OOONANA_BORDER="#646d86"
       OOONANA_MUTED="#c4cada"
       OOONANA_ENTRY="#202434"
       OOONANA_HOVER="#414960"
-      OOONANA_TEXT_ACCENT="#ffcf82"
+      OOONANA_TEXT_ACCENT="#ffe9c4"
       OOONANA_GTK_THEME="Adwaita:dark"
       OOONANA_GTK_DARK="true"
       xsettings_theme=OoonanaGlass
@@ -2755,7 +2755,7 @@ border = ${env:OOONANA_BAR_BORDER:#46505c}
 [bar/ooonana]
 wm-name = ${env:OOONANA_PANEL_WINDOW:polybar-ooonana}
 width = 98%
-height = 36
+height = 34
 offset-x = 1%
 offset-y = 8
 radius = 12
@@ -2772,8 +2772,8 @@ separator-foreground = ${colors.muted}
 line-size = 0
 line-color = ${colors.accent}
 font-0 = "DejaVu Sans:size=10;2"
-font-1 = "Font Awesome 7 Free Solid:size=10;2"
-font-2 = "Font Awesome 7 Brands:size=10;2"
+font-1 = "Font Awesome 7 Free Solid:size=10;3"
+font-2 = "Font Awesome 7 Brands:size=10;3"
 font-3 = "Noto Sans CJK KR:size=10;2"
 modules-left = ${env:OOONANA_PANEL_LEFT:brand task-view media}
 modules-center = ai
@@ -2786,7 +2786,7 @@ enable-ipc = true
 [bar/ooonana-dock]
 wm-name = ${env:OOONANA_DOCK_WINDOW:polybar-ooonana-dock}
 width = ${env:OOONANA_DOCK_WIDTH:524}
-height = 58
+height = 56
 offset-x = ${env:OOONANA_DOCK_OFFSET:378}
 offset-y = 12
 bottom = true
