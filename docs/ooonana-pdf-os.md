@@ -13,7 +13,9 @@ Current 0.6 build is based on [ading2210/linuxpdf](https://github.com/ading2210/
 - Boot console prints `OOONANA_PDF_BOOT_OK` after Ooonana init starts.
 - Opaque graphite cards, orange monospaced terminal, rounded keyboard controls and a blank command input with Run / Enter; redundant input hints removed.
 - The upstream one-second input-reset interval is removed from embedded JavaScript, not merely the initial widget appearance. Input remains editable without periodic replacement.
-- Native deletion/tail replacement and middle-selection edits are forwarded to guest Linux. Virtual Backspace sends a DEL byte. Use the on-page **Run / Enter** button to submit in Chromium. [PDFium native edit handling](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/fpdfsdk/pwl/cpwl_edit.cpp).
+- Wait for the `ooonana#` prompt, then type in the command field. Enter at the caret submits, clears the field, and returns typing focus.
+- With text selected, use **Run / Enter** or collapse the selection before pressing Enter. PDFium reports Return and deletion with selected text through the same keystroke fields. [PDFium native edit handling](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/fpdfsdk/pwl/cpwl_edit.cpp).
+- Native deletion, tail replacement, and middle-selection edits reach the guest. Virtual Backspace removes the last character from the command field and sends one DEL byte after the field's edit is committed.
 - Kernel log stays visible during boot, then hands off to Ooonana shell.
 - Full boot logs and fixed 80x30 terminal geometry keep status readable.
 
@@ -105,19 +107,16 @@ Native configuration includes legacy SBI console, PLIC, virtio/9p, 100 Hz tick a
 
 Native runtime resolves SHMEM/tmpfs and sysctl dependencies. Temporary mounts use bounded RAM-backed tmpfs; BusyBox standalone/nofork avoids repeated applet ELF loading. `--reuse-runtime` verifies the existing binary manifest and every current fragment option rather than rebuilding kernels for PDF-only changes. New builds and `--reuse-kernel` use the same configuration gate: missing required features, enabled forbidden features and duplicate options refuse. The fragment records dependency-selected `RISCV_ALTERNATIVE=y` and `DEBUG_KERNEL=y`; these are architecture/menu requirements, not newly enabled debug instrumentation. Static PDF form/render checks are separate from runtime execution.
 
-## Chromium viewer check — December 1, 2026
+## Chromium viewer check — December 2, 2026
 
-- Local `ooonana.pdf` reached `OOONANA_PDF_BOOT_OK` at 199 seconds and showed the shell prompt by 212 seconds in headless Chrome 158.0.8127.37 on Windows.
-- Native typing and Backspace corrected `ooonana --versiox` to `ooonana --version`. Clicking **Run / Enter** showed `ooonana 0.10.0` in the first captured frame at 6.9 seconds after submission.
-- Virtual Backspace removed the trailing character from the guest command. The input field still showed the old character until submission. The corrected `echo` result appeared within 0.9 seconds of clicking **Run / Enter**.
-- Tab reached **Run / Enter**. Both Enter attempts, from the input field and focused button, left the command waiting. Mouse activation submitted it.
+- Headless Chrome 158.0.8127.37 on Windows showed the `ooonana#` prompt after 150 seconds in the final run.
+- Physical Backspace corrected `ooonana --versiox` to `ooonana --version`. Physical Enter ran it, cleared the field, and returned typing focus. The first frame showing `ooonana 0.10.0` was captured 5.3 seconds after Enter.
+- Virtual Backspace immediately updated the field from `echo KEYPASSx` to `echo KEYPASS`. Delete at the end and Backspace at the beginning preserved the draft. After refocusing the field, physical Enter produced `KEYPASS` in the guest.
+- Clicking **Run / Enter** returned the next `echo` result within 0.8 seconds.
 
-Kernel verification for the input follow-up: original Linux 6.18.37 binary/config
-hashes still match the manifest; resolved configuration retains 100 Hz, tmpfs/sysctl,
-no SMP/modules, and no debug symbols/sanitizers/ftrace. `EXPERT` selects the
-`DEBUG_KERNEL` menu flag in the local Linux source; that flag alone is not a debug
-instrumentation build. No new kernel compile or additional kernel trimming is
-claimed for this UI fix. Existing RAM caching, CPU batching and redraw limits remain.
+The rebuilt PDF reused the verified Linux 6.18.37 guest payload. Comparison
+confirmed identical page content, form field names and order, and embedded
+runtime outside the command input handlers.
 
 Chrome smoke:
 
@@ -125,4 +124,4 @@ Chrome smoke:
 powershell -ExecutionPolicy Bypass -File scripts/test-ooonana-pdf-chrome.ps1
 ```
 
-The screenshot output is `docs/ooonana-pdf-chrome-smoke.png`. Do not run this as a workaround when browser policy denies local PDF navigation. Current session's viewer check remains manual.
+The screenshot output is `docs/ooonana-pdf-chrome-smoke.png`. This helper captures the viewer. Keyboard and command latency checks need input in the running PDF.

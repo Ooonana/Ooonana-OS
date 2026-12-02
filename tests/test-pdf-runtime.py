@@ -76,19 +76,27 @@ calls = 0;
 globalThis._virt_machine_run = () => { calls++; clock += 5; return 1; };
 machine_tick(0);
 if (calls !== 3) throw Error("CPU wall-time bound failed");
-let input = {value: "echo abcX"};
-globalThis.getField = name => input;
+let edit = "echo abcX";
+let focus = "input";
+let input = {value: edit, setFocus() { focus = "input"; }};
+let run = {setFocus() { focus = "run"; input.value = edit; }};
+let enterTimers = [];
+globalThis.getField = name => name === "key_input" ? input : run;
+globalThis.app = {
+  setTimeOut(action) { enterTimers.push(action); return {}; },
+};
 if (input_timers.length) throw Error("Input-reset timer remains");
 pdf_key_input({willCommit: false, value: "echo abcX", change: "", selStart: 8, selEnd: 9});
 if (input_bytes !== "\\x7f") throw Error("Native Backspace ignored");
 input_bytes = "";
-pdf_key_input({willCommit: true, change: "duplicate", selStart: 0, selEnd: 9});
+pdf_key_input({willCommit: true, keyDown: true, change: "", selStart: 0, selEnd: 0});
 if (input_bytes) throw Error("Commit duplicated input");
 pdf_key_input({willCommit: false, value: "echo abcX", change: "Z", selStart: 7, selEnd: 9});
 if (input_bytes !== "\\x7f\\x7fZ") throw Error("Tail selection replacement failed");
 input_bytes = "";
-pdf_key_input({willCommit: false, value: "abc", change: "", selStart: 3, selEnd: 4});
-if (input_bytes) throw Error("Delete past end erased previous character");
+pdf_key_input({keyDown: true, value: "abc", change: "", selStart: 3, selEnd: 4});
+pdf_key_input({keyDown: true, value: "abc", change: "", selStart: -1, selEnd: 0});
+if (input_bytes || enterTimers.length) throw Error("Boundary delete/backspace changed or submitted input");
 pdf_key_input({willCommit: false, value: "aXbc", change: "", selStart: 1, selEnd: 2});
 if (input_bytes !== "\\x1b[F\\x1b[D\\x1b[D\\x7f\\x1b[F") throw Error("Middle edit positioning failed");
 input_bytes = "";
@@ -96,6 +104,18 @@ button_down("Backspace");
 if (input_bytes !== "\\x7f" || input.value !== "echo abc") throw Error("Virtual Backspace failed");
 button_down("Enter");
 if (input_bytes !== "\\x7f\\r" || input.value !== "") throw Error("Virtual Enter failed");
+input_bytes = "";
+pdf_key_input({keyDown: true, value: "echo", change: "", selStart: 4, selEnd: 4});
+if (input_bytes || enterTimers.length !== 1) throw Error("Return must wait for the native edit");
+edit = "echo";  // No newline committed. Never run the command.
+eval(enterTimers.shift());
+if (input_bytes || input.value !== "echo" || focus !== "input")
+  throw Error("False keyboard submission changed the draft");
+pdf_key_input({keyDown: true, value: "echo", change: "", selStart: 2, selEnd: 2});
+edit = "ec\\r\\nho";
+eval(enterTimers.shift());
+if (input_bytes !== "\\r" || input.value !== "" || focus !== "input")
+  throw Error("Native Return failed to submit, clear and restore focus");
 let ui = {speed_indicator: {value: ""}, key_status: {value: ""}};
 globalThis.getField = name => ui[name];
 clock = 5000; machine_tick(0);
@@ -108,6 +128,6 @@ vm_serial_seen = false;
 terminal_lines[1] = "Booting kernel... 13s";
 terminal_write("kernel warning", true);
 if (terminal_lines[1].includes("13s")) throw Error("Obsolete boot row remains");
-console.log("ok pdf-runtime: stable input, native/virtual Backspace, batched fields, 20Hz paint, CPU bounds, idempotence");
+console.log("ok pdf-runtime: stable input, Enter, Backspace, batched fields, 20Hz paint, CPU bounds, idempotence");
 '''
     subprocess.run(["node", "-e", first + checks], check=True)

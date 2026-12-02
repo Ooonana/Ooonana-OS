@@ -51,6 +51,7 @@ jobs:
           python3 -B tests/test-core-adoption.py
           python3 -B tests/test-installed-wsl-update.py
           python3 -B tests/test-pdf-runtime-reuse.py
+          python3 -B tests/test-pdf-runtime.py
           python3 -B tests/test-native-pdf-probe.py
           python3 -B tests/test-pdf-vm-harness.py
           python3 -B tests/test-pdf-time-csr.py

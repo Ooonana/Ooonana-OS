@@ -31,12 +31,25 @@ def optimize(path):
     if (next !== value) field.value = next;
   }
 }''')
-    input_handler = '''function pdf_key_input(event) {
+    input_handlers = {
+        "pdf_key_input": '''function pdf_key_input(event) {
   // Commit/blur events must not resend text or accidentally execute commands.
   if (event.willCommit) return;
   let value = String(event.value || "");
-  let start = Math.max(0, Math.min(value.length, Number(event.selStart) || 0));
-  let end = Math.max(start, Math.min(value.length, Number(event.selEnd) || 0));
+  let rawStart = Number(event.selStart);
+  let rawEnd = Number(event.selEnd);
+  // PDFium reports Return as an empty edit at the caret. Backspace and
+  // Delete change the raw range even at the beginning or end of the field.
+  if (event.keyDown && event.change === "" && Number.isInteger(rawStart) &&
+      rawStart === rawEnd && rawStart >= 0 && rawStart <= value.length) {
+    pdf_finish_input_enter.expected = value.slice(0, rawStart) + "\\r\\n" + value.slice(rawStart);
+    if (!pdf_finish_input_enter.timer)
+      pdf_finish_input_enter.timer = app.setTimeOut("pdf_finish_input_enter()", 1);
+    return;
+  }
+  let start = Math.max(0, Math.min(value.length, rawStart || 0));
+  let end = Math.max(start, Math.min(value.length, rawEnd || 0));
+  if (start === end && !event.change) return;
   let left = value.length - end;
   // Guest stays at end after native edits; move to selected range if needed.
   if (left) queue_console_text("\\x1b[F" + "\\x1b[D".repeat(left));
@@ -44,11 +57,24 @@ def optimize(path):
   if (removed) queue_console_text("\\x7f".repeat(removed));
   if (event.change) key_pressed(event.change);
   if (left) queue_console_text("\\x1b[F");
-}'''
-    if "function pdf_key_input(" in source:
-        source = replace_function(source, "pdf_key_input", input_handler)
-    else:
-        source += "\n" + input_handler + "\n"
+}''',
+        "pdf_finish_input_enter": '''function pdf_finish_input_enter() {
+  let expected = pdf_finish_input_enter.expected;
+  pdf_finish_input_enter.timer = null;
+  pdf_finish_input_enter.expected = null;
+  let field = globalThis.getField("key_input");
+  // Chromium keeps the live edit separate from the field value until blur.
+  // Let the native Return land, verify it, then clear and restore focus.
+  globalThis.getField("command_enter").setFocus();
+  if (field.value === expected) button_down("Enter");
+  field.setFocus();
+}''',
+    }
+    for name, handler in input_handlers.items():
+        if f"function {name}(" in source:
+            source = replace_function(source, name, handler)
+        else:
+            source += "\n" + handler + "\n"
     source = replace_function(source, "print_msg", '''function print_msg(msg) {
   // Diagnostics stay bounded in memory; no invisible AcroForm repaint IPC.
   lines.push("" + msg);
