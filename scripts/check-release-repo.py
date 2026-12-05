@@ -164,7 +164,8 @@ def validate_native_qt(repo, package):
                 raise ValueError("Native Qt bundled vendor source differs: " + name)
 
 
-def validate(repo, profile, key=None, expected_core=None, require_native_controls=False):
+def validate(repo, profile, key=None, expected_core=None, require_native_controls=False,
+             without_chromium=False):
     if (repo / "CURRENT").is_file():
         generation = (repo / "CURRENT").read_text().strip()
         if not re.fullmatch(r"[0-9a-f]{64}", generation):
@@ -247,18 +248,43 @@ def validate(repo, profile, key=None, expected_core=None, require_native_control
             if not IDENTIFIER.fullmatch(dependency):
                 raise ValueError(f"Invalid dependency: {name}")
             closure(dependency)
-    closure("full-i3")
+    targets = ["full-i3"]
+    omitted = set()
+    if without_chromium:
+        browser = {"chromium", "chromium-common"}
+        omitted = browser | {"i3", "full-i3"}
+        # Expand only the two metadata-only wrappers. Leave signed package
+        # records intact and let the package manager install normal dependencies.
+        for name in ("full-i3", "i3"):
+            if (packages[name].get("ARCHIVE") or packages[name].get("CONFLICTS")
+                    or any((repo / "hooks").glob(f"{name}.*"))):
+                raise ValueError(f"Slim ISO requires a metadata-only wrapper: {name}")
+        targets = []
+        for name in packages["full-i3"].get("DEPS", "").split():
+            if name == "i3":
+                targets.extend(dep for dep in packages["i3"].get("DEPS", "").split() if dep not in browser)
+            elif name not in browser:
+                targets.append(name)
+        targets = list(dict.fromkeys(targets))
+
+    for name in targets:
+        closure(name)
     for name in ("base", "branding", "i3", *required):
+        if name in omitted:
+            continue
         if name not in visited:
             raise ValueError(f"Full-i3 install closure missing: {name}")
     for target in ("ooonana-core", "openvino-chat"):
         closure(target)
+    if visited & omitted:
+        raise ValueError("Slim ISO has required dependencies on omitted packages: " +
+                         ", ".join(sorted(visited & omitted)))
     if require_native_controls:
         validate_native_controls(repo, packages.get("i3wm", {}))
         validate_native_lock(repo, packages.get("i3lock", {}))
         if "qt6-qtbase-x11" in packages:
             validate_native_qt(repo, packages["qt6-qtbase-x11"])
-    return repo, len(packages), len(visited)
+    return repo, len(packages), len(visited), targets
 
 
 if __name__ == "__main__":
@@ -268,9 +294,16 @@ if __name__ == "__main__":
     parser.add_argument("--public-key", type=Path)
     parser.add_argument("--core-version")
     parser.add_argument("--require-native-controls", action="store_true")
+    parser.add_argument("--without-chromium", action="store_true")
+    parser.add_argument("--print-install-targets", action="store_true")
     args = parser.parse_args()
     try:
-        repo, count, closure_count = validate(args.repo, args.profile, args.public_key, args.core_version, args.require_native_controls)
+        repo, count, closure_count, targets = validate(
+            args.repo, args.profile, args.public_key, args.core_version,
+            args.require_native_controls, args.without_chromium)
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"FAIL: release repository: {error}\n")
-    print(f"OOONANA_RELEASE_REPO_OK {count} packages; {closure_count} dependency nodes; {repo}")
+    if args.print_install_targets:
+        print("\n".join(targets))
+    else:
+        print(f"OOONANA_RELEASE_REPO_OK {count} packages; {closure_count} dependency nodes; {repo}")

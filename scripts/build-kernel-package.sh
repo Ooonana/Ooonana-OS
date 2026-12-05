@@ -11,6 +11,7 @@ KERNEL_SHA256="${OOONANA_KERNEL_SHA256:-}"
 VERSION="${OOONANA_KERNEL_VERSION:-6.18.37-3}"
 PKG_ID="ooonana-kernel"
 SUMMARY="Ooonana Linux kernel"
+VERSIONED=0
 DRY_RUN=0
 
 usage() {
@@ -25,6 +26,7 @@ Options:
   --sha256 SHA256       Require this SHA-256 for the kernel image
   --out-dir PATH        Repo output directory
   --version VERSION     Package version
+  --versioned           Install beside the existing boot kernel; version must be X.Y.Z
   --id NAME             Package id (default: ooonana-kernel)
   --summary TEXT        Package summary
   --dry-run             Print resolved package settings only
@@ -38,6 +40,7 @@ while [[ $# -gt 0 ]]; do
     --sha256) KERNEL_SHA256="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
+    --versioned) VERSIONED=1; shift ;;
     --id) PKG_ID="$2"; shift 2 ;;
     --summary) SUMMARY="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
@@ -91,6 +94,10 @@ main() {
   ooonana_require_linux
   ooonana_require_commands chmod cp gzip mkdir rm sed sha256sum tar
   [[ -n "$KERNEL" ]] || ooonana_die "missing --kernel"
+  if [[ "$VERSIONED" -eq 1 ]]; then
+    [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ooonana_die "versioned kernels need an X.Y.Z release"
+    PKG_ID="ooonana-kernel-$VERSION"
+  fi
   safe_pkg_id "$PKG_ID" || ooonana_die "bad package id: $PKG_ID"
   if [[ -n "$KERNEL_SHA256" && ! "$KERNEL_SHA256" =~ ^[0-9A-Fa-f]{64}$ ]]; then
     ooonana_die "bad kernel SHA-256"
@@ -118,18 +125,24 @@ main() {
   trap cleanup EXIT
 
   mkdir -p "$OUT_DIR/archives" "$work/root/boot"
-  fetch_kernel "$KERNEL" "$work/root/boot/vmlinuz"
+  local image="$work/root/boot/vmlinuz"
+  if [[ "$VERSIONED" -eq 1 ]]; then image="$image-ooonana-$VERSION"; fi
+  fetch_kernel "$KERNEL" "$image"
   if [[ -n "$KERNEL_SHA256" ]]; then
-    printf '%s  %s\n' "$KERNEL_SHA256" "$work/root/boot/vmlinuz" |
+    printf '%s  %s\n' "$KERNEL_SHA256" "$image" |
       sha256sum -c - >/dev/null || ooonana_die "kernel SHA-256 mismatch"
   fi
-  cp "$work/root/boot/vmlinuz" "$work/root/boot/vmlinuz-ooonana"
-  cat > "$work/root/boot/ooonana-kernel.env" <<EOF
+  if [[ "$VERSIONED" -eq 1 ]]; then
+    sha256sum "$image" | awk '{print $1}' >"$work/root/boot/ooonana-kernel-$VERSION.sha256"
+  else
+    ln "$image" "$work/root/boot/vmlinuz-ooonana"
+    cat > "$work/root/boot/ooonana-kernel.env" <<EOF
 OOONANA_KERNEL_PACKAGE="$PKG_ID"
 OOONANA_KERNEL_VERSION="$VERSION"
 OOONANA_KERNEL_PATH="/boot/vmlinuz"
 EOF
-  chmod 0644 "$work/root/boot/vmlinuz" "$work/root/boot/vmlinuz-ooonana" "$work/root/boot/ooonana-kernel.env"
+  fi
+  chmod 0644 "$work/root/boot/"*
 
   archive_rel="archives/$PKG_ID-$VERSION.tar.gz"
   archive_path="$OUT_DIR/$archive_rel"
@@ -156,7 +169,7 @@ OOONANA_PKG_DEPS=""
 OOONANA_PKG_ARCHIVE="$(shell_escape "$archive_rel")"
 OOONANA_PKG_SHA256="$(shell_escape "$archive_sha")"
 OOONANA_PKG_COMPONENTS="kernel x86_64 boot"
-OOONANA_PKG_NOTES="Installs /boot/vmlinuz for installed Ooonana systems"
+OOONANA_PKG_NOTES="Installs /boot/${image##*/} for installed Ooonana systems"
 EOF
 
   "$ROOT/packages/ooonana/usr/bin/ooonana" repo index "$OUT_DIR" >/dev/null

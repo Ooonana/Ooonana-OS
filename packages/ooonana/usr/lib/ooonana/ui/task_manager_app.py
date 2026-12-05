@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from common import Gdk, GLib, Gtk, Pango, apply_theme, button, chart_colors, header, label, message  # noqa: E402
+from common import Gdk, GLib, Gtk, Pango, apply_theme, button, chart_colors, header, label, message, run_async_task  # noqa: E402
 from gi.repository import GObject  # noqa: E402
 from process_control import ProcessChanged, parse_process_stat, terminate_owned_process  # noqa: E402
 from ui_preferences import transition_ms  # noqa: E402
@@ -260,6 +260,7 @@ class TaskManagerWindow(Gtk.Window):
         self.set_size_request(800, 500)
         header(self, "Task Manager", "Processes and performance", "utilities-system-monitor-symbolic")
         self.previous_cpu: tuple[int, int] | None = None
+        self.previous_process_cpu: tuple[int, int] | None = None
         self.previous_process_ticks: dict[tuple[int, int], int] = {}
         self.previous_disk: tuple[int, int, float] | None = None
         self.previous_network: tuple[str, int, int, float] | None = None
@@ -267,6 +268,7 @@ class TaskManagerWindow(Gtk.Window):
         self.closed = False
         self.confirming = False
         self.refresh_timer = 0
+        self.sampling = False
         self.layout_key = None
 
         root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -297,12 +299,16 @@ class TaskManagerWindow(Gtk.Window):
         self.stack.add_titled(self.build_processes(), "processes", "Processes")
         self.stack.add_titled(self.build_performance(), "performance", "Performance")
         self.stack.set_visible_child_name("processes")
-        self.stack.connect("notify::visible-child-name", lambda *_: self.page_picker.set_active_id(self.stack.get_visible_child_name()))
+        self.stack.connect("notify::visible-child-name", self.page_changed)
         self.connect("size-allocate", self.resized)
         self.resized(self, self.get_default_size())
         self.connect("destroy", self.on_destroy)
-        self.refresh()
+        self.connect("map", lambda *_: self.refresh())
         self.refresh_timer = GLib.timeout_add_seconds(2, self.refresh)
+
+    def page_changed(self, *_args) -> None:
+        self.page_picker.set_active_id(self.stack.get_visible_child_name())
+        self.refresh()
 
     def build_processes(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -574,24 +580,54 @@ class TaskManagerWindow(Gtk.Window):
         self.previous_process_ticks = next_ticks
         return rows
 
-    def refresh(self) -> bool:
-        if self.closed:
-            return False
-        now = time.monotonic()
-        temperature, fan = thermal_fan_snapshot()
+    def collect_sample(self, page):
         cpu = cpu_totals(read_text(Path("/proc/stat")))
-        total_delta = 0
-        if cpu and self.previous_cpu:
-            total_delta = max(0, cpu[0] - self.previous_cpu[0])
-            idle_delta = max(0, cpu[1] - self.previous_cpu[1])
-            cpu_percent = 100.0 * max(0, total_delta - idle_delta) / total_delta if total_delta else 0.0
-            self.metrics["cpu"].update(f"{cpu_percent:.0f}% total • {temperature} • {fan}", cpu_percent)
-        else:
-            self.metrics["cpu"].update("Sampling CPU..." if cpu else "CPU counter unavailable", None)
-        self.previous_cpu = cpu
+        if page == "processes":
+            previous = self.previous_process_cpu
+            self.previous_process_cpu = cpu
+            delta = max(0, cpu[0] - previous[0]) if cpu and previous else 0
+            return 0, self.process_rows(delta)
+        return 0, {
+            "time": time.monotonic(), "cpu": cpu, "thermal": thermal_fan_snapshot(),
+            "memory": meminfo_values(read_text(Path("/proc/meminfo"))),
+            "zram": zram_consumption(), "gpu": gpu_busy(), "disk": disk_bytes(),
+            "network": network_bytes(), "storage": root_storage(),
+        }
 
+    def visible_page(self):
+        if self.closed or not self.get_mapped():
+            return None
+        window = self.get_window()
+        if window is None or window.get_state() & Gdk.WindowState.ICONIFIED:
+            return None
+        return self.stack.get_visible_child_name()
+
+    def refresh(self) -> bool:
+        page = self.visible_page()
+        if page is None or self.sampling:
+            return not self.closed
+        self.sampling = True
+
+        def finish(status, sample):
+            self.sampling = False
+            visible = self.visible_page()
+            if visible is None:
+                return False
+            if visible != page:
+                self.refresh()
+            elif status:
+                print(f"Task Manager sampling failed: {sample}", file=sys.stderr)
+            elif page == "processes":
+                self.update_processes(sample)
+            else:
+                self.update_performance(sample)
+            return False
+
+        run_async_task(lambda: self.collect_sample(page), finish)
+        return True
+
+    def update_processes(self, rows) -> None:
         selected = self.selected_identity()
-        rows = self.process_rows(total_delta)
         existing = {(row[1], row[7]): row.iter for row in self.store}
         for row in rows:
             row_iter = existing.pop((row[1], row[7]), None)
@@ -606,22 +642,35 @@ class TaskManagerWindow(Gtk.Window):
         self.selection_changed(self.tree.get_selection())
         self.update_summary()
 
-        memory = meminfo_values(read_text(Path("/proc/meminfo")))
+    def update_performance(self, sample) -> None:
+        now = sample["time"]
+        cpu = sample["cpu"]
+        temperature, fan = sample["thermal"]
+        if cpu and self.previous_cpu:
+            total_delta = max(0, cpu[0] - self.previous_cpu[0])
+            idle_delta = max(0, cpu[1] - self.previous_cpu[1])
+            cpu_percent = 100.0 * max(0, total_delta - idle_delta) / total_delta if total_delta else 0.0
+            self.metrics["cpu"].update(f"{cpu_percent:.0f}% total • {temperature} • {fan}", cpu_percent)
+        else:
+            self.metrics["cpu"].update("Sampling CPU..." if cpu else "CPU counter unavailable", None)
+        self.previous_cpu = cpu
+
+        memory = sample["memory"]
         total = memory.get("MemTotal", 0)
         available = memory.get("MemAvailable", memory.get("MemFree", 0))
         if total > 0:
             percent = 100.0 * max(0, total - available) / total
             swap_total = memory.get("SwapTotal", 0)
             swap_used = max(0, swap_total - memory.get("SwapFree", 0))
-            original, _compressed, physical = zram_consumption()
+            original, _compressed, physical = sample["zram"]
             zram = f" • zram physical {physical / 1048576:.0f} MiB ({original / physical:.1f}x effective)" if physical else ""
             self.metrics["ram"].update(f"{percent:.0f}% used • {available / 1048576:.1f} GiB available • swap {swap_used / 1048576:.1f}/{swap_total / 1048576:.1f} GiB" + zram, percent)
         else:
             self.metrics["ram"].update("RAM counter unavailable", None)
-        gpu_name, busy = gpu_busy()
+        gpu_name, busy = sample["gpu"]
         self.metrics["gpu"].update(f"{gpu_name}: {busy:.0f}%" if busy is not None else f"{gpu_name}: counter unavailable", busy)
 
-        disk = disk_bytes()
+        disk = sample["disk"]
         if disk and self.previous_disk:
             read_bytes, write_bytes = disk
             prior_read, prior_write, prior_time = self.previous_disk
@@ -633,7 +682,7 @@ class TaskManagerWindow(Gtk.Window):
             self.metrics["disk"].update("Sampling disk..." if disk else "Disk counters unavailable", None)
         self.previous_disk = (*disk, now) if disk else None
 
-        network = network_bytes()
+        network = sample["network"]
         if network:
             interface, rx, tx = network
             if self.previous_network and self.previous_network[0] == interface:
@@ -649,14 +698,13 @@ class TaskManagerWindow(Gtk.Window):
             self.metrics["network"].update("No active interface counter", None)
             self.previous_network = None
 
-        storage = root_storage()
+        storage = sample["storage"]
         if storage and storage[0] > 0:
             capacity, free = storage
             percent = 100.0 * max(0, capacity - free) / capacity
             self.metrics["storage"].update(f"{percent:.0f}% used • {free / (1024 ** 3):.1f} GiB available", percent)
         else:
             self.metrics["storage"].update("Storage counter unavailable", None)
-        return True
 
     def on_destroy(self, *_args) -> None:
         self.closed = True

@@ -116,7 +116,8 @@ assert_contains "$(<"$rootfs/sbin/init")" 'export OOONANA_CACHE_DIR=/run/ooonana
 assert_contains "$(<"$rootfs/sbin/init")" 'PDF Minimal 0.6 | pkg $OOONANA_PDF_PACKAGE_MANAGER'
 assert_contains "$(<"$rootfs/sbin/init")" "exec </dev/hvc0 >/dev/hvc0 2>&1"
 assert_contains "$(<"$rootfs/sbin/init")" "--- Ooonana userspace ready ---"
-assert_contains "$(<"$rootfs/sbin/init")" "su -p -s /run/ooonana/bin/sh ooonana"
+assert_contains "$(<"$rootfs/sbin/init")" 'guest_shell=/run/ooonana/bin/sh'
+assert_contains "$(<"$rootfs/sbin/init")" 'su -p -s "$guest_shell" ooonana'
 grep -qx 'ooonana:x:1000:1000:Ooonana Live User:/home/ooonana:/bin/sh' "$rootfs/etc/passwd" ||
   fail 'PDF guest profile missing'
 [[ "$(stat -c %a "$rootfs/etc/shadow")" == 600 ]] || fail 'PDF shadow mode incorrect'
@@ -128,6 +129,53 @@ assert_contains "$(<"$rootfs/etc/os-release")" 'VERSION_ID="0.6-pdf"'
 core_version="$(sh "$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
 assert_contains "$(<"$rootfs/etc/ooonana/pdf-release")" "OOONANA_PDF_PACKAGE_MANAGER=\"$core_version\""
 assert_contains "$(<"$rootfs/etc/ooonana/pdf-release")" 'OOONANA_PDF_VERSION="0.6"'
+
+native="$tmp/initramfs-root"
+cp -a "$rootfs" "$native"
+printf '%s\n' 'OOONANA_REPO_URI="file:///user-repo"' >"$native/etc/ooonana/sources.d/custom.repo"
+bash "$INJECTOR" "$native" --initramfs >/dev/null
+[[ -f "$native/etc/ooonana/pdf-initramfs" ]] || fail "native initramfs layout was not selected"
+[[ ! -e "$native/usr/share/ooonana/pdf-seed.tar" ]] || fail "native initramfs duplicates the shell and packages"
+[[ ! -e "$native/etc/ooonana/sources.d/extras1.repo" ]] || fail "desktop package source leaked into PDF"
+[[ -f "$native/etc/ooonana/sources.d/custom.repo" ]] || fail "explicit PDF package source was dropped"
+cmp "$rootfs/bin/busybox" "$native/bin/busybox" || fail "native shell bytes changed"
+cmp "$rootfs/usr/bin/ooonana-pkg" "$native/usr/bin/ooonana-pkg" || fail "native package backend changed"
+cmp "$rootfs/usr/lib/ooonana/repo/SHA256SUMS" "$native/usr/lib/ooonana/repo/SHA256SUMS" ||
+  fail "native repository trust inputs changed"
+for metadata in index.tsv SHA256SUMS; do
+  [[ "$(stat -c %a "$rootfs/usr/lib/ooonana/repo/$metadata")" == 644 &&
+     "$(stat -c %a "$native/usr/lib/ooonana/repo/$metadata")" == 644 ]] ||
+    fail "guest cannot read root-owned catalog file: $metadata"
+done
+[[ -f "$rootfs/usr/share/ooonana/pdf-seed.tar" ]] || fail "legacy boot seed was removed"
+
+# Translate fixed guest paths into the fixture and detect normal CLI fallback.
+mkdir -p "$native/run/ooonana/"{cache,sources.d,state/installed}
+cp "$native/usr/lib/ooonana/repo/base.pkg" "$native/run/ooonana/state/installed/"
+printf '#!/bin/sh\nprintf "full backend\\n"\n' >"$tmp/pdf-full-backend"
+sed -e "s|/run/ooonana|$native/run/ooonana|g" \
+    -e "s|/etc/ooonana/pdf-initramfs|$native/etc/ooonana/pdf-initramfs|g" \
+    -e "s|/usr/lib/ooonana/repo|$native/usr/lib/ooonana/repo|g" \
+    -e "s|/usr/bin/ooonana-pkg|$tmp/pdf-full-backend|g" \
+    "$native/usr/bin/ooonana" >"$tmp/pdf-cli"
+pdf_list() {
+  OOONANA_ROOT="$native/run/ooonana/session" \
+  OOONANA_REPO_DIR="$native/usr/lib/ooonana/repo" \
+  OOONANA_CACHE_DIR="$native/run/ooonana/cache" \
+  OOONANA_STATE_DIR="$native/run/ooonana/state" \
+  OOONANA_SOURCES_DIR="$native/run/ooonana/sources.d" sh "$tmp/pdf-cli" list
+}
+expected="$(printf '%-14s %-8s %-10s %s' base 0.1.0 installed 'Ooonana scratch base system')"
+[[ "$(pdf_list)" == "$expected" ]] || fail "standalone PDF list does not use the embedded catalog"
+cp "$native/etc/ooonana/sources.d/custom.repo" "$native/run/ooonana/sources.d/"
+[[ "$(pdf_list)" == 'full backend' ]] || fail "PDF list ignored configured source"
+rm "$native/run/ooonana/sources.d/custom.repo"
+[[ "$(OOONANA_REQUIRE_SIGNED_REPOS=1 pdf_list)" == 'full backend' ]] || fail "PDF list ignored signature policy"
+touch "$native/run/ooonana/cache/index.tsv"
+[[ "$(pdf_list)" == 'full backend' ]] || fail "PDF list ignored refreshed catalog"
+rm "$native/run/ooonana/cache/index.tsv"
+printf '# modified\n' >>"$native/usr/lib/ooonana/repo/base.pkg"
+[[ "$(pdf_list)" == 'full backend' ]] || fail "PDF list trusted modified metadata"
 
 if [[ -f "$PDF" ]]; then
   head="$(LC_ALL=C head -c 5 "$PDF")"

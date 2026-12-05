@@ -12,6 +12,8 @@ TARBALL="$WORK_DIR/ooonana-full-i3-rootfs.tar.gz"
 REPO="$WORK_DIR/full-i3-repo"
 STAGED_REPO=""
 PACKAGE_PROFILE="$ROOT/configs/packages/full-i3.list"
+WITHOUT_CHROMIUM=0
+INSTALL_TARGETS=(full-i3)
 OS_VERSION="${OOONANA_OS_VERSION:-$(sh "$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')}"
 FORCE=0
 
@@ -30,6 +32,7 @@ Options:
   --repo PATH           Ooonana repo containing branding/i3/full-i3 package metadata
   --package-profile PATH
                         Required full-edition package list
+  --without-chromium    Leave Chromium available for installation from the repo
   --force               Delete existing rootfs and tarball first
   -h, --help            Show help
 USAGE
@@ -43,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --tarball) TARBALL="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --package-profile) PACKAGE_PROFILE="$2"; shift 2 ;;
+    --without-chromium) WITHOUT_CHROMIUM=1; shift ;;
     --force) FORCE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) ooonana_die "unknown option: $1" ;;
@@ -1302,6 +1306,20 @@ wait_for_wifi_device() {
   return 1
 }
 
+prepare_wifi_devices() {
+  local interface
+  for interface in /sys/class/net/wl*; do
+    [ -d "$interface" ] || continue
+    interface="${interface##*/}"
+    wait_for_wifi_device "$interface" || return 1
+    if command -v iw >/dev/null 2>&1; then
+      run_limited 4 iw dev "$interface" set power_save off >>"$LOG" 2>&1 || true
+    fi
+    run_limited 15 nmcli device wifi rescan ifname "$interface" >>"$LOG" 2>&1 || true
+  done
+  return 0
+}
+
 start_network_manager() {
   nm_daemon="$(network_manager_daemon || true)"
   [ -n "$nm_daemon" ] || {
@@ -1319,31 +1337,20 @@ start_network_manager() {
       >/var/log/NetworkManager.log 2>&1 &
     echo "$!" >/run/NetworkManager/ooonana.pid
   fi
-  if ! wait_for NetworkManager network_manager_ready; then
+  if ! time_boot_step networkmanager wait_for NetworkManager network_manager_ready; then
     log "NetworkManager failed readiness check"
     tail -80 /var/log/NetworkManager.log >>"$LOG" 2>/dev/null || true
     return 1
   fi
   # NetworkManager owns supplicant. Trigger its packaged D-Bus service only
   # after NetworkManager is alive; never race it with a separately spawned daemon.
-  start_wpa_supplicant || {
+  time_boot_step wifi-auth start_wpa_supplicant || {
     tail -120 /var/log/NetworkManager.log >>"$LOG" 2>/dev/null || true
     return 1
   }
-  run_limited 4 nmcli networking on >>"$LOG" 2>&1 || true
-  run_limited 4 nmcli radio wifi on >>"$LOG" 2>&1 || true
-  for interface in /sys/class/net/wl*; do
-    [ -d "$interface" ] || continue
-    interface="${interface##*/}"
-    if ! wait_for_wifi_device "$interface"; then
-      return 1
-    fi
-    if command -v iw >/dev/null 2>&1; then
-      run_limited 4 iw dev "$interface" set power_save off >>"$LOG" 2>&1 || true
-    fi
-    run_limited 15 nmcli device wifi rescan ifname "$interface" >>"$LOG" 2>&1 || true
-  done
-  return 0
+  time_boot_step networking-enabled run_limited 4 nmcli networking on >>"$LOG" 2>&1 || true
+  time_boot_step wifi-radio run_limited 4 nmcli radio wifi on >>"$LOG" 2>&1 || true
+  [ "$BOOT_START" -eq 1 ] || prepare_wifi_devices
 }
 
 bluez_ready() {
@@ -1389,13 +1396,31 @@ start_bluetooth() {
   return 0
 }
 
+report_missing_radios() {
+  if ! find /sys/class/net -maxdepth 1 -name 'wl*' 2>/dev/null | grep -q . ||
+     ! find /sys/class/bluetooth -maxdepth 1 -name 'hci*' 2>/dev/null | grep -q .; then
+    command -v ooonana-wireless-diagnose >/dev/null 2>&1 &&
+      run_limited 20 ooonana-wireless-diagnose >>"$LOG" 2>&1 || true
+  fi
+}
+
+time_boot_step() { shift; "$@"; }
+
 MODE="${1:-all}"
+BOOT_START=0
 FORCE_WIFI=0
 FORCE_BLUETOOTH=0
 REPROBE_WIFI=0
 REPROBE_BLUETOOTH=0
 case "$MODE" in
   boot|all) MODE=all ;;
+  boot-start)
+    MODE=all
+    BOOT_START=1
+    if [ -r /usr/lib/ooonana/boot_timing.sh ]; then
+      . /usr/lib/ooonana/boot_timing.sh
+    fi
+    ;;
   wifi) MODE=wifi ;;
   bluetooth) MODE=bluetooth ;;
   force|--force) MODE=all; FORCE_WIFI=1; FORCE_BLUETOOTH=1 ;;
@@ -1418,7 +1443,7 @@ mkdir -p /run/ooonana /run/lock /etc/NetworkManager/conf.d /etc/wpa_supplicant
 log "service repair mode=$MODE force_wifi=$FORCE_WIFI force_bluetooth=$FORCE_BLUETOOTH reprobe_wifi=$REPROBE_WIFI reprobe_bluetooth=$REPROBE_BLUETOOTH"
 ensure_identity
 start_device_manager
-if ! start_dbus; then
+if ! time_boot_step dbus start_dbus; then
   echo "ooonana: system D-Bus failed; see $LOG" >&2
   exit 1
 fi
@@ -1438,23 +1463,32 @@ fi
 unblock_rfkill "$MODE"
 
 result=0
+wifi_started=0
 case "$MODE" in
   wifi)
     start_network_manager || result=1
     ;;
   bluetooth)
-    start_bluetooth || result=1
+    time_boot_step bluetooth start_bluetooth || result=1
     ;;
   all)
-    start_network_manager || result=1
-    start_bluetooth || result=1
+    if start_network_manager; then wifi_started=1; else result=1; fi
+    time_boot_step bluetooth start_bluetooth || result=1
     ;;
 esac
 
-if ! find /sys/class/net -maxdepth 1 -name 'wl*' 2>/dev/null | grep -q . ||
-  ! find /sys/class/bluetooth -maxdepth 1 -name 'hci*' 2>/dev/null | grep -q .; then
-  command -v ooonana-wireless-diagnose >/dev/null 2>&1 &&
-    run_limited 20 ooonana-wireless-diagnose >>"$LOG" 2>&1 || true
+if [ "$BOOT_START" -eq 1 ]; then
+  # Daemon startup has finished. Adapter settling, a forced scan and
+  # diagnostic reads can continue while init prepares the login session.
+  (
+    if [ "$wifi_started" -eq 1 ]; then
+      time_boot_step wifi-device-preparation prepare_wifi_devices ||
+        log "boot Wi-Fi preparation failed; check NetworkManager and firmware"
+    fi
+    time_boot_step wireless-diagnostics report_missing_radios
+  ) </dev/null >/dev/null 2>&1 &
+else
+  report_missing_radios
 fi
 
 if [ "$result" -ne 0 ]; then
@@ -1539,7 +1573,7 @@ network_manager_ready() {
 
 bluez_ready() {
   running bluetoothd || return 1
-  dbus_ready || return 1
+  # GetNameOwner already checks the current bus after any Wi-Fi repair.
   command -v dbus-send >/dev/null 2>&1 || return 1
   owner_reply="$(run_limited 3 dbus-send --system --print-reply --reply-timeout=1500 \
     --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetNameOwner \
@@ -1798,6 +1832,9 @@ EOF
 set -eu
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
+if [ "${1:-}" = --watch ]; then
+  exec python3 -B /usr/lib/ooonana/panel_status.py wifi "$0"
+fi
 if [ -n "${WSL_DISTRO_NAME:-}" ] && ! ls -d /sys/class/net/*/wireless >/dev/null 2>&1; then
   printf '\357\207\253 host\n'
   exit 0
@@ -1993,6 +2030,9 @@ EOF
 set -eu
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
+if [ "${1:-}" = --watch ]; then
+  exec python3 -B /usr/lib/ooonana/panel_status.py audio "$0"
+fi
 if command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then
   sink="$(pactl get-default-sink 2>/dev/null || true)"
   case "$sink" in
@@ -3004,8 +3044,9 @@ click-left = ooonana-processes
 
 [module/wifi]
 type = custom/script
-exec = ooonana-wifi-status
-interval = 5
+exec = ooonana-wifi-status --watch
+tail = true
+interval = 15
 label = %output%
 label-maxlen = ${env:OOONANA_WIFI_MAX_CHARS:14}
 label-ellipsis = true
@@ -3039,8 +3080,9 @@ label-disconnected-padding = 2
 
 [module/audio]
 type = custom/script
-exec = ooonana-audio-status | sed '/ --$/d'
-interval = 5
+exec = ooonana-audio-status --watch
+tail = true
+interval = 15
 label = %output%
 label-foreground = ${colors.foreground}
 label-background = ${colors.background-alt}
@@ -4248,11 +4290,20 @@ mkdir -p /dev/shm
 mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm 2>/dev/null || true
 mount -t tmpfs tmpfs /run 2>/dev/null || true
 mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp 2>/dev/null || true
-mkdir -p /run/dbus /var
+mkdir -p /run/dbus /run/ooonana /var
 if [ ! -L /var/run ]; then
   rm -rf /var/run
   ln -s /run /var/run
 fi
+
+if [ -r /usr/lib/ooonana/boot_timing.sh ]; then
+  . /usr/lib/ooonana/boot_timing.sh
+else
+  record_boot_stage() { :; }
+  time_boot_step() { shift; "$@"; }
+fi
+
+record_boot_stage mounts
 
 start_persistence() {
   persistence_requested=0
@@ -4288,6 +4339,7 @@ start_device_manager() {
 }
 
 start_device_manager
+record_boot_stage devices
 start_persistence
 
 start_installed_mounts() {
@@ -4306,6 +4358,7 @@ start_installed_mounts() {
 }
 
 start_installed_mounts || exit 1
+record_boot_stage storage
 
 if command -v ooonana-memory >/dev/null 2>&1; then
   ooonana-memory start >/var/log/ooonana-memory.log 2>&1 || true
@@ -4326,30 +4379,35 @@ capture_audio_boot_state() {
 capture_audio_boot_state
 
 configure_cpu_scaling() {
-  for policy in /sys/devices/system/cpu/cpufreq/policy*; do
-    [ -d "$policy" ] || continue
-    [ -w "$policy/scaling_governor" ] || continue
-    governors="$(cat "$policy/scaling_available_governors" 2>/dev/null || true)"
-    case " $governors " in
-      *" schedutil "*) governor="schedutil" ;;
-      *" ondemand "*) governor="ondemand" ;;
-      *) continue ;;
-    esac
-    printf '%s\n' "$governor" >"$policy/scaling_governor" 2>/dev/null || true
-  done
+  if command -v python3 >/dev/null 2>&1 && [ -f /usr/lib/ooonana/power_profile.py ]; then
+    python3 -B /usr/lib/ooonana/power_profile.py --restore >/var/log/ooonana-power-profile.log 2>&1 || true
+  else
+    for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+      [ -d "$policy" ] || continue
+      [ -w "$policy/scaling_governor" ] || continue
+      governors="$(cat "$policy/scaling_available_governors" 2>/dev/null || true)"
+      case " $governors " in
+        *" schedutil "*) governor="schedutil" ;;
+        *" ondemand "*) governor="ondemand" ;;
+        *) continue ;;
+      esac
+      printf '%s\n' "$governor" >"$policy/scaling_governor" 2>/dev/null || true
+    done
+  fi
   if [ -w /proc/sys/kernel/sched_autogroup_enabled ]; then
     printf '1\n' >/proc/sys/kernel/sched_autogroup_enabled 2>/dev/null || true
   fi
 }
 
 configure_cpu_scaling
+record_boot_stage memory-and-power
 
 start_system_services() {
   command -v ooonana-service-repair >/dev/null 2>&1 || {
     printf '%s\n' 'ooonana-service-repair missing' >/var/log/ooonana-service-repair.log
     return 1
   }
-  ooonana-service-repair boot >/var/log/ooonana-service-repair.log 2>&1 && return 0
+  ooonana-service-repair boot-start >/var/log/ooonana-service-repair.log 2>&1 && return 0
   printf '%s\n' 'automatic service start failed; preserving hardware state for diagnostics' \
     >>/var/log/ooonana-service-repair.log
   return 1
@@ -4358,8 +4416,9 @@ start_system_services() {
 start_system_services || true
 
 if command -v ooonana-session-services >/dev/null 2>&1; then
-  timeout 25 ooonana-session-services start >/var/log/ooonana-session-services.log 2>&1 || true
+  time_boot_step session-services timeout 25 ooonana-session-services start >/var/log/ooonana-session-services.log 2>&1 || true
 fi
+record_boot_stage services
 
 start_service_watchdog() {
   command -v ooonana-service-watchdog >/dev/null 2>&1 || return 0
@@ -4415,7 +4474,8 @@ start_network_fallback() {
   fi
 }
 
-start_network_fallback
+time_boot_step network-fallback start_network_fallback
+record_boot_stage network
 
 ensure_glib_schemas() {
   if command -v glib-compile-schemas >/dev/null 2>&1 &&
@@ -4485,6 +4545,7 @@ refresh_font_caches() {
 ensure_glib_schemas
 refresh_font_caches
 refresh_gtk_caches
+record_boot_stage desktop-caches
 
 host="ooonana"
 if [ -f /etc/hostname ]; then
@@ -4535,6 +4596,7 @@ if grep -q 'ooonana.smoke=1' /proc/cmdline 2>/dev/null; then
   reboot -f
 fi
 
+record_boot_stage login-handoff
 if [ "$(cat /etc/ooonana/system-mode 2>/dev/null)" = installed ]; then
   if [ -x /usr/bin/ooonana-graphical-login ]; then
     /usr/bin/ooonana-graphical-login </dev/null >/var/log/ooonana-graphical-login.log 2>&1 &
@@ -4640,7 +4702,7 @@ install_current_backend_checks() {
   install -D -m 0644 "$ROOT/packages/ooonana/usr/share/ooonana/input-method-profile" \
     "$ROOTFS/usr/share/ooonana/input-method-profile"
   install -D -m 0755 "$ROOT/packages/ooonana/usr/sbin/ooonana-install" "$ROOTFS/usr/sbin/ooonana-install"
-  for file in xsettings_session.py legacy_gtk_style.py lock_screen.py lock_readiness.py session_control.py session_services.py input_method.py tray_model.py tray_service.py legacy_tray.py package_progress.py; do
+  for file in xsettings_session.py legacy_gtk_style.py lock_screen.py lock_readiness.py session_control.py session_services.py input_method.py tray_model.py tray_service.py legacy_tray.py package_progress.py power_profile.py panel_status.py boot_timing.sh; do
     install -D -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/$file" \
       "$ROOTFS/usr/lib/ooonana/$file"
   done
@@ -4651,7 +4713,7 @@ install_current_backend_checks() {
   install -D -m 0755 "$ROOT/packages/ooonana/usr/bin/ooonana" "$ROOTFS/usr/bin/ooonana"
   install -D -m 0644 "$ROOT/packages/ooonana/etc/profile.d/ooonana-terminal.sh" \
     "$ROOTFS/etc/profile.d/ooonana-terminal.sh"
-  for file in ooonana-window-list ooonana-panel-start ooonana-media-status ooonana-notification-status ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-notifications ooonana-nemo-wallpaper ooonana-shutdown-cleanup; do
+  for file in ooonana-window-list ooonana-panel-start ooonana-media-status ooonana-notification-status ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-notifications ooonana-nemo-wallpaper ooonana-shutdown-cleanup ooonana-health ooonana-memory; do
     install -D -m 0755 "$ROOT/packages/ooonana/usr/bin/$file" "$ROOTFS/usr/bin/$file"
   done
   [[ -f "$app/APP-MANIFEST.sha256" ]] || return 0
@@ -4687,7 +4749,7 @@ install_full_i3_packages() {
     OOONANA_SOURCES_DIR="$sources_dir" \
     OOONANA_STATE_DIR="$ROOTFS/var/lib/ooonana/packages" \
     OOONANA_CACHE_DIR="$ROOTFS/var/cache/ooonana" \
-    "$ROOT/packages/ooonana/usr/bin/ooonana" get full-i3 >/dev/null
+    "$ROOT/packages/ooonana/usr/bin/ooonana" get "${INSTALL_TARGETS[@]}" >/dev/null
   # Older local repositories may not yet include this native app in full-i3.pkg.
   if [[ "$PACKAGE_PROFILE" == "$ROOT/configs/packages/full-i3.list" ]]; then
     OOONANA_ROOT="$ROOTFS" \
@@ -4700,13 +4762,24 @@ install_full_i3_packages() {
 }
 
 verify_full_i3_repo() {
-  local package work i3_deps target targets="full-i3"
+  local package work i3_deps plan
+  local -a key_args=() targets
   [[ -f "$REPO/base.pkg" ]] || ooonana_die "full-i3 repo missing base.pkg"
   [[ -f "$REPO/full-i3.pkg" ]] || ooonana_die "full-i3 repo missing full-i3.pkg"
   [[ -f "$REPO/i3.pkg" ]] || ooonana_die "full-i3 repo missing i3.pkg"
+  if [[ "$WITHOUT_CHROMIUM" -eq 1 ]]; then
+    ooonana_require_commands python3
+    if [[ -f "$REPO/SHA256SUMS.sig" ]]; then
+      key_args=(--public-key "${OOONANA_BUILTIN_REPO_KEY:-${OOONANA_REPO_VERIFY_KEY:-$ROOT/packages/ooonana/etc/ooonana/trusted-keys/repository-20261002.pub}}")
+    fi
+    plan="$(python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" --profile "$PACKAGE_PROFILE" \
+      "${key_args[@]}" --without-chromium --print-install-targets)"
+    mapfile -t INSTALL_TARGETS <<< "$plan"
+  fi
+  targets=("${INSTALL_TARGETS[@]}")
   if [[ "$PACKAGE_PROFILE" == "$ROOT/configs/packages/full-i3.list" ]]; then
     [[ -f "$REPO/openvino-chat.pkg" ]] || ooonana_die "full-i3 repo missing preinstalled OpenVINO Chat"
-    targets="$targets openvino-chat"
+    targets+=(openvino-chat)
   fi
   i3_deps="$(awk -F'"' '$1 == "OOONANA_PKG_DEPS=" { print $2; exit }' "$REPO/i3.pkg")"
   while IFS= read -r package; do
@@ -4722,17 +4795,15 @@ verify_full_i3_repo() {
   done < <(ooonana_read_package_profile "$PACKAGE_PROFILE")
   work="$(mktemp -d)"
   mkdir -p "$work/sources" "$work/state" "$work/cache"
-  for target in $targets; do
   if ! OOONANA_ROOT="$work/root" \
     OOONANA_REPO_DIR="$STAGED_REPO" \
     OOONANA_SOURCES_DIR="$work/sources" \
     OOONANA_STATE_DIR="$work/state" \
     OOONANA_CACHE_DIR="$work/cache" \
-    "$ROOT/packages/ooonana/usr/bin/ooonana" get "$target" --dry-run >/dev/null; then
+    "$ROOT/packages/ooonana/usr/bin/ooonana" get "${targets[@]}" --dry-run >/dev/null; then
     rm -rf "$work"
     ooonana_die "full-i3 repo dependency closure is incomplete"
   fi
-  done
   rm -rf "$work"
 }
 
@@ -5096,6 +5167,10 @@ main() {
   printf '127.0.0.1 localhost ooonana\n' > "$ROOTFS/etc/hosts"
   printf 'full-i3\n' > "$ROOTFS/etc/ooonana/edition"
   install_full_i3_packages
+  if [[ "$WITHOUT_CHROMIUM" -eq 1 ]]; then
+    [[ ! -e "$ROOTFS/usr/bin/chromium" && ! -e "$ROOTFS/usr/lib/chromium" ]] ||
+      ooonana_die "Chromium payload found in slim rootfs"
+  fi
   install_current_backend_checks
   case "${OOONANA_SKIP_INTEL_FIRMWARE:-0}" in
     0)

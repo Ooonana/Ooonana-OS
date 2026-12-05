@@ -8,6 +8,7 @@ ISO="$ROOT/../release-current/ooonana-full-i3.iso"
 WORK="${TMPDIR:-/var/tmp}/ooonana-qemu-service-smoke.$$"
 ALPINE="https://dl-cdn.alpinelinux.org/alpine/v3.20"
 USE_ISO_RUNTIME=0
+WITHOUT_CHROMIUM=0
 QEMU_TIMEOUT="${OOONANA_QEMU_SERVICE_TIMEOUT:-1800}"
 QEMU_ACCEL="${OOONANA_QEMU_ACCEL:-}"
 QEMU_MEMORY="${OOONANA_QEMU_MEMORY:-1536}"
@@ -16,8 +17,9 @@ QEMU_PID=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --iso-runtime) USE_ISO_RUNTIME=1; shift ;;
+    --without-chromium) WITHOUT_CHROMIUM=1; shift ;;
     -h|--help)
-      echo "usage: tests/qemu-service-smoke.sh [--iso-runtime] [ISO]"
+      echo "usage: tests/qemu-service-smoke.sh [--iso-runtime] [--without-chromium] [ISO]"
       exit 0
       ;;
     -*) echo "FAIL: unknown option: $1" >&2; exit 1 ;;
@@ -173,8 +175,9 @@ awk '
 mv "$WORK/patch/init.new" "$WORK/patch/init"
 chmod 0755 "$WORK/patch/init"
 
-cat >"$WORK/patch/ooonana-service-smoke" <<'SMOKE'
-#!/bin/sh
+{
+  printf '#!/bin/sh\nWITHOUT_CHROMIUM=%s\n' "$WITHOUT_CHROMIUM"
+  cat <<'SMOKE'
 set -u
 exec </dev/ttyS0 >/dev/ttyS0 2>&1
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -215,7 +218,7 @@ esac
 for command in \
   dbus-daemon dbus-run-session NetworkManager nmcli bluetoothctl ooonana-service-watchdog \
   doas sudo su aplay pulseaudio pactl ooonana-audio-start mpd mpc \
-  ooonana-media-control ooonana-media-status chromium \
+  ooonana-media-control ooonana-media-status ooonana-browser \
   python3 Xorg startx i3 rofi polybar alacritty xterm nemo; do
   command -v "$command" >/dev/null 2>&1 || fail "missing $command"
 done
@@ -444,16 +447,22 @@ while ! /bin/su -s /bin/sh -c \
 done
 
 step chromium
-printf '%s\n' '<!doctype html><title>Ooonana</title><p>chromium-ok</p>' >/tmp/ooonana-chromium-input.html
-chown 1000:1000 /tmp/ooonana-chromium-input.html
-/bin/su -s /bin/sh -c 'HOME=/home/ooonana XDG_RUNTIME_DIR=/run/user/1000 NO_AT_BRIDGE=1 /bin/busybox timeout 90 chromium --headless=new --no-sandbox --no-first-run --disable-default-apps --disable-dev-shm-usage --disable-gpu --disable-notifications --disable-background-networking --disable-features=Vulkan --user-data-dir=/tmp/ooonana-chromium-smoke --dump-dom file:///tmp/ooonana-chromium-input.html' ooonana >/tmp/ooonana-chromium-smoke.html 2>/tmp/ooonana-chromium-smoke.log ||
-  fail "Chromium headless launch: $(tail -20 /tmp/ooonana-chromium-smoke.log 2>/dev/null)"
-if ! grep -q 'chromium-ok' /tmp/ooonana-chromium-smoke.html; then
-  echo '--- chromium output ---'
-  cat /tmp/ooonana-chromium-smoke.html 2>/dev/null || true
-  echo '--- chromium log ---'
-  tail -100 /tmp/ooonana-chromium-smoke.log 2>/dev/null || true
-  fail "Chromium rendered output"
+if [ "$WITHOUT_CHROMIUM" -eq 1 ]; then
+  ! command -v chromium >/dev/null 2>&1 && [ ! -e /usr/lib/chromium ] ||
+    fail "Chromium payload found in slim ISO"
+else
+  command -v chromium >/dev/null 2>&1 || fail "missing chromium"
+  printf '%s\n' '<!doctype html><title>Ooonana</title><p>chromium-ok</p>' >/tmp/ooonana-chromium-input.html
+  chown 1000:1000 /tmp/ooonana-chromium-input.html
+  /bin/su -s /bin/sh -c 'HOME=/home/ooonana XDG_RUNTIME_DIR=/run/user/1000 NO_AT_BRIDGE=1 /bin/busybox timeout 90 chromium --headless=new --no-sandbox --no-first-run --disable-default-apps --disable-dev-shm-usage --disable-gpu --disable-notifications --disable-background-networking --disable-features=Vulkan --user-data-dir=/tmp/ooonana-chromium-smoke --dump-dom file:///tmp/ooonana-chromium-input.html' ooonana >/tmp/ooonana-chromium-smoke.html 2>/tmp/ooonana-chromium-smoke.log ||
+    fail "Chromium headless launch: $(tail -20 /tmp/ooonana-chromium-smoke.log 2>/dev/null)"
+  if ! grep -q 'chromium-ok' /tmp/ooonana-chromium-smoke.html; then
+    echo '--- chromium output ---'
+    cat /tmp/ooonana-chromium-smoke.html 2>/dev/null || true
+    echo '--- chromium log ---'
+    tail -100 /tmp/ooonana-chromium-smoke.log 2>/dev/null || true
+    fail "Chromium rendered output"
+  fi
 fi
 
 step desktop-runtime
@@ -479,6 +488,9 @@ Xorg -version >/tmp/ooonana-xorg-version.log 2>&1 ||
   fail "Xorg runtime: $(tail -40 /tmp/ooonana-xorg-version.log)"
 for binary in /usr/bin/Xorg /usr/bin/i3 /usr/bin/rofi /usr/bin/polybar \
   /usr/bin/alacritty /usr/bin/xterm /usr/bin/nemo /usr/bin/chromium; do
+  if [ "$binary" = /usr/bin/chromium ] && [ "$WITHOUT_CHROMIUM" -eq 1 ]; then
+    continue
+  fi
   magic="$(/bin/busybox od -An -tx1 -N4 "$binary" 2>/dev/null | tr -d ' \n')"
   [ "$magic" = 7f454c46 ] || continue
   "$loader" --list "$binary" >/tmp/ooonana-loader.log 2>&1 ||
@@ -511,6 +523,7 @@ while [ "$shutdown_wait" -lt 30 ]; do
 done
 fail "bunana shutdown timed out"
 SMOKE
+} >"$WORK/patch/ooonana-service-smoke"
 chmod 0755 "$WORK/patch/ooonana-service-smoke"
 
 echo "[qemu-service] preparing smoke initramfs"

@@ -79,6 +79,7 @@ mkdir -p "$OUT_DIR/archives"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 cp -a "$ROOT/packages/ooonana/." "$staging/"
+sed -i "s/^VERSION=.*/VERSION=\"$VERSION\"/" "$staging/usr/bin/ooonana"
 find "$staging" -type d -name __pycache__ -prune -exec rm -rf -- {} +
 find "$staging" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 find "$staging" -type d -exec chmod 0755 {} +

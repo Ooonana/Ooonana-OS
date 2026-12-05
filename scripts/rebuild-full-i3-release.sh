@@ -11,10 +11,12 @@ REPO_OVERRIDE="${OOONANA_RELEASE_REPO:-}"
 RELEASE_DIR="${OOONANA_RELEASE_DIR:-/mnt/winf/Ooonana/ooonana-os/release-current}"
 STAGE_DIR="${OOONANA_STAGE_DIR:-/var/tmp/ooonana-release-stage}"
 KERNEL_WORK_DIR="${OOONANA_KERNEL_WORK_DIR:-/var/tmp/ooonana-kernel-work}"
-KERNEL_SOURCE_VERSION="${OOONANA_KERNEL_SOURCE_VERSION:-6.18.37}"
+KERNEL_SOURCE_VERSION="${OOONANA_KERNEL_SOURCE_VERSION:-6.18.66}"
 KERNEL_JOBS="${OOONANA_RELEASE_KERNEL_JOBS:-${OOONANA_KERNEL_JOBS:-2}}"
 AUTO_REBUILD_KERNEL="${OOONANA_AUTO_REBUILD_KERNEL:-1}"
 RUN_BOOT_MATRIX=1
+ISO_NAME=ooonana-full-i3.iso
+browser_options=()
 PREFLIGHT_ONLY=0
 RESUME_AFTER_ROOTFS=0
 RESUME_AFTER_ISO=0
@@ -36,6 +38,7 @@ Options:
   --build-dir PATH       Build/cache directory
   --repo PATH            Signed package repository (default: BUILD_DIR/full-i3-repo)
   --release-dir PATH     Release output directory
+  --without-chromium    Build ooonana-full-i3-slim.iso; default includes Chromium
   --skip-boot-matrix     Skip direct BIOS and UEFI QEMU boots
   --preflight-only       Verify inputs and source without building
   --resume-after-rootfs  Reuse completed scratch and full rootfs
@@ -47,7 +50,7 @@ Options:
 Environment:
   OOONANA_AUTO_REBUILD_KERNEL=0  Refuse stale kernel cache instead of rebuilding
   OOONANA_KERNEL_WORK_DIR=PATH   Native Linux kernel source/build cache
-  OOONANA_KERNEL_SOURCE_VERSION  Kernel source version (default: 6.18.37)
+  OOONANA_KERNEL_SOURCE_VERSION  Kernel source version (default: 6.18.66)
   OOONANA_RELEASE_KERNEL_JOBS=N  Kernel compile jobs (default: 2)
   OOONANA_RELEASE_REPO=PATH      Separate candidate repository; --repo takes priority
 USAGE
@@ -63,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --build-dir) BUILD_DIR="$2"; shift 2 ;;
     --repo) REPO_OVERRIDE="$2"; shift 2 ;;
     --release-dir) RELEASE_DIR="$2"; shift 2 ;;
+    --without-chromium) ISO_NAME=ooonana-full-i3-slim.iso; browser_options=(--without-chromium); shift ;;
     --skip-boot-matrix) RUN_BOOT_MATRIX=0; shift ;;
     --preflight-only) PREFLIGHT_ONLY=1; shift ;;
     --resume-after-rootfs) RESUME_AFTER_ROOTFS=1; shift ;;
@@ -83,6 +87,7 @@ case "$AUTO_REBUILD_KERNEL" in
 esac
 [[ "$KERNEL_JOBS" =~ ^[1-9][0-9]*$ ]] ||
   die "OOONANA_RELEASE_KERNEL_JOBS must be a positive integer"
+[[ "$KERNEL_SOURCE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+[-._+a-zA-Z0-9]*$ ]] || die 'invalid Linux source version'
 
 ensure_default_build_mount() {
   case "$BUILD_DIR" in
@@ -143,8 +148,13 @@ check_stage_space() {
     die "need at least 20 GiB free for stage (including reusable scratch): $STAGE_DIR"
 }
 
-KERNEL="$BUILD_DIR/ooonana-kernel/vmlinuz-ooonana"
-KERNEL_CONFIG="$BUILD_DIR/ooonana-kernel/config-ooonana"
+KERNEL_CACHE_DIR="$BUILD_DIR/ooonana-kernel-$KERNEL_SOURCE_VERSION"
+if [[ ! -e "$KERNEL_CACHE_DIR" && -s "$BUILD_DIR/ooonana-kernel/kernel.env" ]] &&
+   grep -Fxq "OOONANA_KERNEL_VERSION=$KERNEL_SOURCE_VERSION" "$BUILD_DIR/ooonana-kernel/kernel.env"; then
+  KERNEL_CACHE_DIR="$BUILD_DIR/ooonana-kernel"
+fi
+KERNEL="$KERNEL_CACHE_DIR/vmlinuz-ooonana"
+KERNEL_CONFIG="$KERNEL_CACHE_DIR/config-ooonana"
 KERNEL_FRAGMENT="$ROOT/configs/kernel/ooonana-minimal-x86_64.fragment"
 KERNEL_CACHE_ERROR=""
 REPO="${REPO_OVERRIDE:-$BUILD_DIR/full-i3-repo}"
@@ -154,9 +164,9 @@ if [[ -f "$REPO/CURRENT" ]]; then
   [[ "$repo_generation" =~ ^[0-9a-f]{64}$ ]] || die "invalid repository generation"
   REPO="$REPO/generations/$repo_generation"
 fi
-NEW_ISO="$RELEASE_DIR/ooonana-full-i3.iso.new"
-ISO="$RELEASE_DIR/ooonana-full-i3.iso"
-STAGED_ISO="$STAGE_DIR/ooonana-full-i3.iso.new"
+NEW_ISO="$RELEASE_DIR/$ISO_NAME.new"
+ISO="$RELEASE_DIR/$ISO_NAME"
+STAGED_ISO="$STAGE_DIR/$ISO_NAME.new"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/ooonana-release-check.XXXXXX")"
 VERIFY_ISO="$STAGED_ISO"
 OVMF_VARS=""
@@ -185,7 +195,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 kernel_cache_matches_fragment() {
-  local kernel_option cached_version
+  local kernel_option cached_version manifest field record digest target
   KERNEL_CACHE_ERROR=""
 
   if [[ ! -s "$KERNEL" ]]; then
@@ -196,11 +206,25 @@ kernel_cache_matches_fragment() {
     KERNEL_CACHE_ERROR="cached kernel has no resolved config: $KERNEL_CONFIG"
     return 1
   fi
-  cached_version="$(awk -F= '$1 == "OOONANA_KERNEL_VERSION" { print $2 }' "$(dirname "$KERNEL")/kernel.env" 2>/dev/null || true)"
+  manifest="$(dirname "$KERNEL")/kernel.env"
+  cached_version="$(awk -F= '$1 == "OOONANA_KERNEL_VERSION" { print $2 }' "$manifest" 2>/dev/null || true)"
   if [[ "$cached_version" != "$KERNEL_SOURCE_VERSION" ]]; then
     KERNEL_CACHE_ERROR="cached kernel version unknown or differs from requested $KERNEL_SOURCE_VERSION"
     return 1
   fi
+  for field in CONFIG_SHA256 SHA256; do
+    record="$(awk -F= -v key="OOONANA_KERNEL_$field" '$1 == key { print }' "$manifest")" || return 1
+    # Older verified build outputs may predate the image checksum field.
+    [[ -n "$record" ]] || continue
+    digest="${record#*=}"
+    target="$KERNEL"
+    [[ "$field" != CONFIG_SHA256 ]] || target="$KERNEL_CONFIG"
+    if [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]] ||
+       ! printf '%s  %s\n' "$digest" "$target" | sha256sum -c - >/dev/null 2>&1; then
+      KERNEL_CACHE_ERROR="cached kernel checksum mismatch: $target"
+      return 1
+    fi
+  done
   while IFS= read -r kernel_option; do
     [[ -n "$kernel_option" ]] || continue
     if ! grep -Fqx "$kernel_option" "$KERNEL_CONFIG"; then
@@ -257,6 +281,7 @@ refresh_cached_kernel() {
 
 release_input_fingerprint() {
   {
+    printf 'iso-name=%s\n' "$ISO_NAME"
     if [[ -n "${OOONANA_PERSONAL_CURSOR_DIR:-}" ]]; then
       find "$OOONANA_PERSONAL_CURSOR_DIR" -type f -print0 | sort -z | xargs -0 sha256sum
       local cursor_size="${OOONANA_PERSONAL_CURSOR_SIZE:-}"
@@ -269,6 +294,7 @@ release_input_fingerprint() {
       "$ROOT/branding" \
       "$ROOT/packages/ooonana" \
       "$ROOT/configs/packages/full-i3.list" \
+      "$ROOT/scripts/check-release-repo.py" \
       "$ROOT/scripts/build-scratch-rootfs.sh" \
       "$ROOT/scripts/build-scratch-initramfs.sh" \
       "$ROOT/scripts/build-full-i3-rootfs.sh" \
@@ -324,6 +350,7 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   source_core_version="$("$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
+    "${browser_options[@]}" \
     --public-key "$ROOT/packages/ooonana/etc/ooonana/trusted-keys/repository-20261002.pub"
 
   FIRMWARE_SCRIPT="$ROOT/scripts/install-intel-wireless-firmware.sh"
@@ -348,6 +375,7 @@ else
   source_core_version="$("$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
+    "${browser_options[@]}" \
     --public-key "$ROOT/packages/ooonana/etc/ooonana/trusted-keys/repository-20261002.pub"
   if [[ -s "$STAGED_ISO" ]]; then
     VERIFY_ISO="$STAGED_ISO"
@@ -452,10 +480,12 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
 
     printf '[3/7] Full rootfs\n'
     check_f_build_budget || die "F: backing space changed"
-    bash "$ROOT/scripts/build-full-i3-rootfs.sh" \
+    # Bash loads the whole sourced script before the long package install.
+    bash -c 'source "$0" "$@"' "$ROOT/scripts/build-full-i3-rootfs.sh" \
       --work-dir "$STAGE_DIR" \
       --repo "$STAGE_DIR/full-i3-repo" \
-      --force
+      "${browser_options[@]}" \
+      --force </dev/null
   else
     printf 'Reusing completed scratch and full rootfs\n'
     [[ -s "$STAGE_DIR/ooonana-scratch-initramfs.cpio.gz" ]] ||
@@ -463,7 +493,7 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   fi
 
   ROOTFS="$STAGE_DIR/full-i3-rootfs"
-  for command_name in python3 ooonana chromium nmcli bluetoothctl sudo su; do
+  for command_name in python3 ooonana nmcli bluetoothctl sudo su; do
     if [[ ! -x "$ROOTFS/usr/bin/$command_name" &&
           ! -x "$ROOTFS/bin/$command_name" &&
           ! -x "$ROOTFS/usr/sbin/$command_name" ]]; then
@@ -514,11 +544,11 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   require_rootfs_text etc/init.d/rcS 'governor="schedutil"'
   require_rootfs_text etc/init.d/rcS '/mnt/ooonana-live/persistence-mode'
   require_rootfs_text etc/init.d/rcS 'mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp'
-  python3 "$ROOT/tests/audit-full-i3-runtime.py" "$ROOTFS" --kernel-config "$KERNEL_CONFIG"
+  python3 "$ROOT/tests/audit-full-i3-runtime.py" "$ROOTFS" --kernel-config "$KERNEL_CONFIG" "${browser_options[@]}"
   : >"$STAGE_DIR/.ooonana-rootfs-complete"
   if [[ -s "$STAGE_DIR/ooonana-full-i3-rootfs.tar.gz" ]]; then
     rootfs_tar="$STAGE_DIR/ooonana-full-i3-rootfs.tar.gz"
-    rootfs_cache="$BUILD_DIR/ooonana-full-i3-rootfs.tar.gz"
+    rootfs_cache="$BUILD_DIR/${ISO_NAME%.iso}-rootfs.tar.gz"
     rootfs_cache_part="$rootfs_cache.part"
     export_rootfs_tarball="${OOONANA_EXPORT_ROOTFS_TARBALL:-auto}"
     build_fstype="$(findmnt -n -o FSTYPE --target "$BUILD_DIR" 2>/dev/null || true)"
@@ -585,7 +615,7 @@ if [[ "$VERIFY_ISO" != "$DISK_MEDIA_ISO" &&
   sync "$VERIFY_ISO"
 fi
 bash "$ROOT/scripts/verify-rufus-iso.sh" --iso "$VERIFY_ISO" --edition full-i3
-bash "$ROOT/tests/qemu-service-smoke.sh" --iso-runtime "$VERIFY_ISO"
+bash "$ROOT/tests/qemu-service-smoke.sh" --iso-runtime "${browser_options[@]}" "$VERIFY_ISO"
 
 boot_check() {
   local name="$1"
@@ -676,9 +706,9 @@ cleanup_ram_media || die "verification media still busy; refusing promotion"
 cleanup_disk_media || die "disk verification media cleanup failed; refusing promotion"
 check_stage_space
 mv -f "$NEW_ISO" "$ISO"
-printf '%s  ooonana-full-i3.iso\n' "$iso_sha256" >"$RELEASE_DIR/ooonana-full-i3.iso.sha256"
+printf '%s  %s\n' "$iso_sha256" "$ISO_NAME" >"$ISO.sha256"
 sync
 rm -rf "$STAGE_DIR"
 printf 'ISO: %s (%s bytes)\n' "$ISO" "$iso_size"
-cat "$RELEASE_DIR/ooonana-full-i3.iso.sha256"
+cat "$ISO.sha256"
 printf 'OOONANA_REBUILD_COMPLETE\n'

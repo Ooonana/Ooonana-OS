@@ -38,9 +38,10 @@ assert_contains "$source_text" 'install -m 0755 "$KERNEL" "$STAGE_DIR/ooonana-ke
 assert_contains "$source_text" 'die "resume stage missing kernel; rerun without --resume-after-rootfs"'
 assert_contains "$source_text" 'die "resume stage missing package repo; rerun without --resume-after-rootfs"'
 assert_contains "$source_text" 'die "resume stage missing full rootfs; rerun without --resume-after-rootfs"'
-assert_contains "$source_text" 'bash "$ROOT/scripts/build-full-i3-rootfs.sh"'
+assert_contains "$source_text" 'bash -c '\''source "$0" "$@"'\'' "$ROOT/scripts/build-full-i3-rootfs.sh"'
+assert_contains "$source_text" '--force </dev/null'
 assert_contains "$source_text" '--work-dir "$STAGE_DIR"'
-assert_contains "$source_text" 'STAGED_ISO="$STAGE_DIR/ooonana-full-i3.iso.new"'
+assert_contains "$source_text" 'STAGED_ISO="$STAGE_DIR/$ISO_NAME.new"'
 assert_contains "$source_text" '--iso "$STAGED_ISO"'
 assert_contains "$source_text" 'Building in WSL-native storage'
 assert_contains "$source_text" 'VERIFY_ISO="$WORK/ooonana-full-i3.iso"'
@@ -50,7 +51,9 @@ assert_contains "$source_text" '-cdrom "$VERIFY_ISO"'
 assert_contains "$source_text" 'iso_sha256="$(sha256sum "$VERIFY_ISO"'
 assert_contains "$source_text" 'Copying verified ISO to release storage'
 assert_contains "$source_text" 'release ISO copy is incomplete'
-assert_contains "$source_text" "printf '%s  ooonana-full-i3.iso"
+assert_contains "$help" "--without-chromium"
+assert_contains "$source_text" 'ISO_NAME=ooonana-full-i3-slim.iso'
+assert_contains "$source_text" '"$iso_sha256" "$ISO_NAME" >"$ISO.sha256"'
 assert_contains "$source_text" 'rm -rf "$STAGE_DIR"'
 assert_contains "$source_text" 'findmnt mount mountpoint'
 assert_contains "$source_text" 'install mv python3 qemu-system-x86_64 realpath'
@@ -59,7 +62,7 @@ assert_contains "$source_text" 'check-release-repo.py'
 assert_contains "$source_text" '--require-native-controls'
 assert_contains "$source_text" '--core-version "$source_core_version"'
 assert_contains "$source_text" 'KERNEL_WORK_DIR="${OOONANA_KERNEL_WORK_DIR:-/var/tmp/ooonana-kernel-work}"'
-assert_contains "$source_text" 'KERNEL_SOURCE_VERSION="${OOONANA_KERNEL_SOURCE_VERSION:-6.18.37}"'
+assert_contains "$source_text" 'KERNEL_SOURCE_VERSION="${OOONANA_KERNEL_SOURCE_VERSION:-6.18.66}"'
 assert_contains "$source_text" 'KERNEL_JOBS="${OOONANA_RELEASE_KERNEL_JOBS:-${OOONANA_KERNEL_JOBS:-2}}"'
 assert_contains "$source_text" 'AUTO_REBUILD_KERNEL="${OOONANA_AUTO_REBUILD_KERNEL:-1}"'
 assert_contains "$source_text" 'kernel_cache_matches_fragment()'
@@ -155,11 +158,12 @@ REPO="$fingerprint_work/repo"
 KERNEL="$fingerprint_work/kernel"
 KERNEL_CONFIG="$fingerprint_work/kernel-config"
 mkdir -p "$ROOT/branding" "$ROOT/packages/ooonana" "$REPO"
-for input in configs/packages/full-i3.list scripts/build-scratch-rootfs.sh scripts/build-scratch-initramfs.sh scripts/build-full-i3-rootfs.sh scripts/build-full-i3-live-initramfs.sh scripts/lib/live-boot-storage.sh scripts/lib/live-persistence-file.sh scripts/lib/live-shutdown.sh scripts/build-full-i3-disk.sh scripts/build-full-i3-iso.sh scripts/install-intel-wireless-firmware.sh; do
+for input in configs/packages/full-i3.list scripts/check-release-repo.py scripts/build-scratch-rootfs.sh scripts/build-scratch-initramfs.sh scripts/build-full-i3-rootfs.sh scripts/build-full-i3-live-initramfs.sh scripts/lib/live-boot-storage.sh scripts/lib/live-persistence-file.sh scripts/lib/live-shutdown.sh scripts/build-full-i3-disk.sh scripts/build-full-i3-iso.sh scripts/install-intel-wireless-firmware.sh; do
   install -D -m 0644 /dev/null "$ROOT/$input"
 done
 touch "$KERNEL" "$KERNEL_CONFIG" "$REPO/SHA256SUMS" "$REPO/i3.pkg"
 unset OOONANA_PERSONAL_CURSOR_DIR OOONANA_PERSONAL_CURSOR_SIZE
+ISO_NAME=ooonana-full-i3.iso
 eval "$(sed -n '/^release_input_fingerprint() {$/,/^}$/p' "$SCRIPT")"
 fingerprint_before="$(release_input_fingerprint)"
 mkdir -p "$ROOT/packages/ooonana/usr/lib/ooonana/ui/__pycache__"
@@ -190,6 +194,9 @@ mkdir "$STAGE_DIR"
 release_input_fingerprint >"$STAGE_DIR/.release-inputs.sha256"
 : >"$STAGE_DIR/.ooonana-rootfs-complete"
 verify_iso_resume_inputs
+if (ISO_NAME=ooonana-full-i3-slim.iso; verify_iso_resume_inputs) >/dev/null 2>&1; then
+  fail 'full ISO resume accepted for slim build'
+fi
 if (fixture_kernel_current=0; verify_iso_resume_inputs) >/dev/null 2>&1; then fail 'stale requested kernel accepted'; fi
 printf 'changed kernel\n' >"$KERNEL"
 if (verify_iso_resume_inputs) >/dev/null 2>&1; then fail 'stale ISO resume accepted'; fi

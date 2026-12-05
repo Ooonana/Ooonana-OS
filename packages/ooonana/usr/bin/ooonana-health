@@ -2,35 +2,145 @@
 """Read-only, on-demand diagnostics. No playback, radio changes or disk writes."""
 import argparse
 import json
-import os
 from pathlib import Path
 import platform
 import shutil
 import sys
+import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib/ooonana"))
 from service_status import check_services
 
 
-def report():
+def read_memory(path):
     memory = {}
     try:
-        for line in Path("/proc/meminfo").read_text().splitlines():
+        for line in path.read_text().splitlines():
             name, value = line.split(":", 1)
             if name in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
                 memory[name] = int(value.split()[0]) * 1024
     except (OSError, ValueError):
         pass
-    devices = {}
-    for name, pattern in (("network", "/sys/class/net"), ("audio", "/sys/class/sound"), ("bluetooth", "/sys/class/bluetooth"), ("gpu", "/sys/class/drm")):
-        directory = Path(pattern)
-        devices[name] = sorted(item.name for item in directory.iterdir()) if directory.is_dir() else []
+    return memory
+
+
+def read_zram(blocks):
     zram = []
-    for block in Path("/sys/block").glob("zram*"):
+    for block in blocks.glob("zram*"):
         try:
             values = list(map(int, (block / "mm_stat").read_text().split()))
             zram.append(dict(device=block.name, logical_capacity=int((block / "disksize").read_text()), original_data=values[0], compressed_data=values[1], physical_consumption=values[2]))
         except (OSError, ValueError, IndexError):
             continue
+    return zram
+
+
+def performance_counters(proc=Path("/proc"), blocks=Path("/sys/block")):
+    cpu = None
+    try:
+        fields = (proc / "stat").read_text().splitlines()[0].split()
+        ticks = list(map(int, fields[1:9]))
+        if fields[0] == "cpu" and len(ticks) >= 4 and min(ticks) >= 0:
+            cpu = sum(ticks), sum(ticks[3:5])
+    except (OSError, IndexError, ValueError):
+        pass
+    pressure = {}
+    for resource in ("cpu", "memory", "io"):
+        try:
+            lines = (proc / "pressure" / resource).read_text().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            if fields and fields[0] in ("some", "full"):
+                total = next((part[6:] for part in fields[1:] if part.startswith("total=")), "")
+                if total.isdigit():
+                    pressure.setdefault(resource, {})[fields[0]] = int(total)
+    writes = {}
+    for block in blocks.glob("*"):
+        if block.name.startswith(("loop", "ram", "zram", "dm-")):
+            continue
+        try:
+            sectors = int((block / "stat").read_text().split()[6])
+        except (OSError, ValueError, IndexError):
+            continue
+        if sectors >= 0:
+            writes[block.name] = sectors * 512
+    return {
+        "cpu": cpu, "pressure": pressure, "disk_writes": writes,
+        "memory": read_memory(proc / "meminfo"), "zram": read_zram(blocks),
+    }
+
+
+def performance_interval(before, after, elapsed):
+    busy = None
+    if before["cpu"] and after["cpu"]:
+        total = after["cpu"][0] - before["cpu"][0]
+        idle = after["cpu"][1] - before["cpu"][1]
+        if total > 0 and 0 <= idle <= total:
+            busy = round(100 * (total - idle) / total, 2)
+    stalls = {}
+    for resource, counters in after["pressure"].items():
+        for kind, value in counters.items():
+            previous = before["pressure"].get(resource, {}).get(kind)
+            if previous is not None and value >= previous:
+                stalls.setdefault(resource, {})[kind] = round(min(100, (value - previous) / elapsed / 10000), 3)
+    writes = {
+        device: value - before["disk_writes"][device]
+        for device, value in after["disk_writes"].items()
+        if device in before["disk_writes"] and value >= before["disk_writes"][device]
+    }
+    return {
+        "sample_seconds": round(elapsed, 3), "cpu_busy_percent": busy,
+        "memory_available_start_bytes": before["memory"].get("MemAvailable"),
+        "memory_available_end_bytes": after["memory"].get("MemAvailable"),
+        "zram": after["zram"], "pressure_stall_percent": stalls, "disk_write_bytes": writes,
+    }
+
+
+def sample_performance(seconds):
+    before = performance_counters()
+    start = time.monotonic()
+    time.sleep(seconds)
+    after = performance_counters()
+    result = performance_interval(before, after, time.monotonic() - start)
+    result["wsl"] = "microsoft" in platform.release().lower()
+    stages = read_boot_stages()
+    result["boot_stages_seconds"] = stages
+    result["boot_step_durations_seconds"] = boot_step_durations(stages)
+    return result
+
+
+def read_boot_stages(path=Path("/run/ooonana/boot-timing.tsv")):
+    stages = {}
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return stages
+    for line in lines:
+        name, separator, seconds = line.partition("\t")
+        if separator and seconds.replace(".", "", 1).isdigit():
+            stages[name] = float(seconds)
+    return stages
+
+
+def boot_step_durations(stages):
+    durations = {}
+    for marker, end in stages.items():
+        if marker.endswith("-end"):
+            step = marker.removesuffix("-end")
+            start = stages.get(f"{step}-start")
+            if start is not None and end >= start:
+                durations[step] = round(end - start, 3)
+    return durations
+
+
+def report():
+    memory = read_memory(Path("/proc/meminfo"))
+    zram = read_zram(Path("/sys/block"))
+    devices = {}
+    for name, pattern in (("network", "/sys/class/net"), ("audio", "/sys/class/sound"), ("bluetooth", "/sys/class/bluetooth"), ("gpu", "/sys/class/drm")):
+        directory = Path(pattern)
+        devices[name] = sorted(item.name for item in directory.iterdir()) if directory.is_dir() else []
     mode = Path("/etc/ooonana/system-mode")
     return dict(kernel=platform.release(), architecture=platform.machine(), mode=mode.read_text().strip() if mode.is_file() else "live / developer", wsl="microsoft" in platform.release().lower(), memory_bytes=memory, zram=zram, compressed_swap_is_extra_ram=False, devices=devices, services=check_services(), helpers={name: bool(shutil.which(name)) for name in ("i3", "NetworkManager", "bluetoothd", "pipewire", "wireplumber", "openvino", "sudo", "ooonana")}, reboot_required=Path("/run/ooonana/reboot-required").is_file(), audio_playback_tested=False, hardware_functionality_tested=False)
 
@@ -38,11 +148,14 @@ def report():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--sample", type=int, metavar="SECONDS", help="Measure CPU, memory pressure and disk writes for 1–300 seconds")
     args = parser.parse_args()
-    result = report()
+    if args.sample is not None and not 1 <= args.sample <= 300:
+        parser.error("--sample must be between 1 and 300 seconds")
+    result = sample_performance(args.sample) if args.sample is not None else report()
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print("Ooonana Health - read-only snapshot")
+        print("Ooonana Health - performance sample" if args.sample is not None else "Ooonana Health - read-only snapshot")
         for key, value in result.items():
             print(f"{key}: {json.dumps(value)}")

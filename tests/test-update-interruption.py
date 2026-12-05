@@ -143,6 +143,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-interrupted-update-") as tempor
 
     class CutTransfer(SimpleHTTPRequestHandler):
         broken = True
+        metadata_downloads = 0
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(repo), **kwargs)
@@ -151,6 +152,8 @@ with tempfile.TemporaryDirectory(prefix="ooonana-interrupted-update-") as tempor
             pass
 
         def do_GET(self):
+            if self.path.endswith("/fixture.pkg"):
+                type(self).metadata_downloads += 1
             if self.broken and self.path.endswith("/fixture.tar.gz"):
                 data = (repo / "fixture.tar.gz").read_bytes()
                 self.send_response(200)
@@ -184,8 +187,12 @@ with tempfile.TemporaryDirectory(prefix="ooonana-interrupted-update-") as tempor
         assert (work / "state/installed/fixture.pkg").read_bytes() == installed
         assert not list((work / "state").glob(".replace-*"))
         assert not list((work / "cache").rglob(".fetch.*"))
+        assert CutTransfer.metadata_downloads == 1
+        cached = next((work / "cache").rglob("fixture.pkg"))
+        cached.write_bytes(b"damaged cache\n")
         CutTransfer.broken = False
         run(remote_env, "upgrade", "fixture")
+        assert CutTransfer.metadata_downloads == 2
         assert (root / "usr/share/fixture/version").read_text() == "2"
         assert config.read_text() == "custom=yes"
         print("ok update-interruption truncated-download and successful retry")

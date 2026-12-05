@@ -29,9 +29,9 @@ with tempfile.TemporaryDirectory() as temporary:
     package("ooonana-core-runtime", "openssl", "0.9.8")
     def index():
         subprocess.run([sys.executable, str(root / "scripts/index-repo-fast.py"), "--repo", str(repo)], check=True, capture_output=True)
-    def reject(needle, key=None, core="0.9.8"):
+    def reject(needle, key=None, core="0.9.8", without_chromium=False):
         try:
-            gate.validate(repo, profile, key=key, expected_core=core)
+            gate.validate(repo, profile, key=key, expected_core=core, without_chromium=without_chromium)
         except ValueError as error:
             assert needle in str(error), str(error)
         else:
@@ -97,4 +97,20 @@ with tempfile.TemporaryDirectory() as temporary:
     package("i3", "openssl rofi rofi-x11-wayland")
     index()
     gate.validate(repo, profile, expected_core="0.10.0")
+    package("chromium", "chromium-common")
+    package("chromium-common")
+    package("i3", "openssl rofi rofi-x11-wayland chromium")
+    profile.write_text(profile.read_text() + "chromium\n")
+    index()
+    _, _, normal_count, normal = gate.validate(repo, profile)
+    _, _, slim_count, slim = gate.validate(repo, profile, without_chromium=True)
+    assert normal == ["full-i3"] and normal_count - slim_count == 4
+    assert slim == ["base", "branding", "openssl", "rofi", "rofi-x11-wayland", "openvino-chat"]
+    package("rofi", "chromium")
+    index()
+    reject("required dependencies on omitted packages: chromium", core="0.10.0", without_chromium=True)
+    (repo / "hooks").mkdir()
+    (repo / "hooks/i3.install").touch()
+    index()
+    reject("metadata-only wrapper: i3", core="0.10.0", without_chromium=True)
 print("ok release-repo: bundle/install closure, metadata/index, generation/signature guards")

@@ -509,7 +509,7 @@ full-i3 install menu   live GUI installer session, VGA-first fallback, safe grap
 rufus usb              ISO mode, BIOS/UEFI, Secure Boot off
 rufus persistence      second GRUB entry; first-boot storage-file setup, or OOONANA_PERSIST partition
 full-i3 VM RAM         2048 MB boot smoke only; local AI needs more physical RAM
-live kernel            Linux 6.18.37 with Ooonana responsiveness and Galaxy Book support
+live kernel build      Linux 6.18.66 LTS with Ooonana responsiveness and Galaxy Book support
 ```
 
 Release files:
@@ -578,9 +578,9 @@ Source core 0.9.9 includes nested WSL i3, native hover-preview dock, responsive 
 
 Core 0.9.8 fixes BusyBox builds that advertise version sorting but cannot perform it. Package-index selection and upgrades now have portable natural-version comparison, preserving first-source ties. ISO preflight rejects a missing signature when a trust key is supplied and checks that required desktop packages are actually reachable from the install profile. The core meta-package health hook preserves the empty legacy ownership manifest after migration, so runtime file checks remain valid.
 
-The bootable `docs/ooonana.pdf` has opaque graphite terminal/keyboard cards and a blank command input with Run / Enter. The upstream one-second input-reset timer is removed, so the redundant hint cannot return during execution. Native Backspace/deletion ranges are forwarded to the real guest; virtual Backspace deletes once and updates the capture field. Its PDF-only payload excludes unsupported desktop/Python/AI files and bundles base metadata only, with consistent indexes/checksums. The unchanged real package backend, help, repository inputs and public trust keys are seeded into bounded tmpfs. Dirty rows repaint at most 20 Hz; hidden loader widgets are removed.
+The bootable `docs/ooonana.pdf` has graphite terminal and keyboard cards and a blank command input with Run / Enter. Native and virtual Backspace edit the draft and forward the deletion to the guest. The package manager and built-in repository run inside a disposable RISC-V session. Dirty terminal rows repaint at most 20 Hz.
 
-Boot progress now continues after kernel warnings instead of freezing at the first serial byte. Early console messages identify mount/seed/session stages; one sequential archive loads metadata and the interactive BusyBox shell into RAM. Actual shipped JavaScript passed boot/input/Backspace/version/package sync; a 500k-instruction/second Node fixture reached the prompt in 83 seconds. These are not Chromium viewer timings. Keep the PDF tab visible and wait for `ooonana#`; package list/sync can still take minutes. [Current PDF evidence and limits](docs/ooonana-pdf-os.md).
+Boot progress stays visible through early kernel and session setup. The native PDF boots from one RAM archive containing the BusyBox shell and built-in repository. Keep the PDF tab visible and wait for `ooonana#`. Package commands run inside the emulated guest. [Current PDF measurements](docs/ooonana-pdf-os.md).
 
 Latest October 8 Node VM pass: package list about 130 -> 45 seconds, sync about 86 -> 57 seconds, bare command 2.4 seconds. Cold builtin listing verifies one metadata snapshot rather than repeatedly resolving package versions; checksum/signature/version refusal remains tested. Private cache hardening exposed missing emulator `time` CSR support; reads now use the same clock as CLINT, with privilege gates intact. Final shipped boot/stable-input/native-and-virtual-Backspace/middle-edit/version/package-sync suite passed in 87 seconds. Benchmarks are host Node timings, not browser promises; package operations remain comparatively slow. All 116 canonical widgets/actions and final rendering were checked; Chromium PDF interaction remains manual. Docs-only guide now reflects October 9 evidence and explicit pending gates; bootable PDF unchanged by this guide refresh.
 
@@ -1214,6 +1214,10 @@ Mod+Shift+U  ranger file manager
 
 Ooonana Task Manager shows searchable/sortable processes and CPU, GPU, RAM, disk, network, storage, temperature, and fan readings. GPU and fan counters say unavailable when drivers or hardware do not expose them. End Task requires confirmation and can terminate only your own process. Native GTK apps have close, minimize-to-scratchpad, and fullscreen buttons; titlebar controls and dock window actions cover third-party windows.
 
+Task Manager samples the visible tab off the UI thread and pauses while minimized. Run `ooonana-health --sample 5 --json` for CPU usage, memory pressure, zram use and disk writes. On full-i3, the sample includes boot milestones and durations for completed service steps. Wi-Fi adapter preparation and radio diagnostics can finish after login handoff.
+
+On native Linux, preview supported CPU settings with `python3 /usr/lib/ooonana/power_profile.py --dry-run balanced`. Apply and save with `sudo python3 /usr/lib/ooonana/power_profile.py balanced`. Available profiles are `battery-saver`, `balanced` and `performance`.
+
 Persistent live USB:
 
 ```text
@@ -1418,9 +1422,19 @@ Normal Live has writable RAM-backed storage for files and packages. Its
 changes disappear on reboot. `ooonana-persistence status` shows the active mode.
 
 Live boots the kernel and shutdown initramfs from the flashed image. Use a
-fresh ISO for changes to those files or GRUB. On an installed disk, use
-`ooonana upgrade ooonana-kernel` when a verified newer package is available, or
-`ooonana get ooonana-kernel` for first install, then reboot.
+fresh ISO for changes to those files or GRUB. Windows manages the WSL kernel.
+
+On installed Ooonana systems, versioned packages keep the factory kernel as a
+GRUB recovery choice. After the signed repo carries your chosen version, run:
+
+```sh
+ooonana update && ooonana get ooonana-kernel-6.18.66
+ooonana kernel list
+ooonana kernel select 6.18.66
+```
+
+Choose **Start Ooonana** in GRUB to boot the factory kernel. Use
+`ooonana kernel select factory` to restore it as the default.
 
 Core 0.10 candidates use a dedicated signed update feed. New 0.10 images
 include it. Add the feed once on an older 0.10 image using its installed
@@ -1578,6 +1592,9 @@ if ($LASTEXITCODE -eq 0) {
 ```
 
 Output: `F:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso`.
+Chromium is preinstalled by default. Add `--without-chromium` to both commands
+for `ooonana-full-i3-slim.iso`. To add Chromium after booting or installing the
+slim edition, run `ooonana update && ooonana get chromium` with network access.
 The launcher defaults to OoonanaTailless. Add `--personal-cursor` to both
 commands to select the local Windows cursor for personal use.
 `--public-cursor` explicitly selects OoonanaTailless, including when
@@ -1655,7 +1672,7 @@ bash scripts/install-wsl-deps.sh
 Build kernel:
 
 ```bash
-# default source is Linux 6.18.37
+# default x86-64 source is Linux 6.18.66
 bash scripts/fetch-kernel-source.sh --force
 bash scripts/build-kernel.sh \
   --config-fragment configs/kernel/ooonana-minimal-x86_64.fragment \

@@ -64,7 +64,10 @@ resolve_repo_generation() {
   fi
 }
 REPO_BASE_DIR="${OOONANA_REPO_DIR:-$(root_join /usr/lib/ooonana/repo)}"
-REPO_DIR="$(resolve_repo_generation "$REPO_BASE_DIR")"
+REPO_DIR="$REPO_BASE_DIR"
+if [ "${1:-}" != kernel ]; then
+  REPO_DIR="$(resolve_repo_generation "$REPO_BASE_DIR")"
+fi
 SOURCES_DIR="${OOONANA_SOURCES_DIR:-$(root_join /etc/ooonana/sources.d)}"
 STATE_DIR="${OOONANA_STATE_DIR:-$(root_join /var/lib/ooonana/packages)}"
 CACHE_DIR="${OOONANA_CACHE_DIR:-$(root_join /var/cache/ooonana)}"
@@ -121,6 +124,7 @@ Most used commands:
   purge - remove packages and Ooonana config
   update - update list of available packages
   upgrade - upgrade installed packages
+  kernel - list installed kernels and choose the GRUB default
   fix - repair missing or damaged package files
   recover - restore interrupted package replacement checkpoints
   verify - verify installed package files
@@ -792,8 +796,9 @@ finish_package_progress() {
 
 draw_package_progress() {
   local phase completed total size rows cols percent status cells filled bar position solid empty color reset
-  phase="$1"; completed="$2"; total="$3"
-  [ "$total" -gt 0 ] && [ -t 1 ] && package_progress_enabled || return 0
+  phase="$1"; completed="${2:-}"; total="${3:-0}"
+  [ -t 1 ] && package_progress_enabled || return 0
+  [ -z "$completed" ] || [ "$total" -gt 0 ] || return 0
   case "${TERM:-}" in
     xterm*|screen*|tmux*|rxvt*|linux|foot*|alacritty*|wezterm*) ;;
     *) return 0 ;;
@@ -810,6 +815,12 @@ draw_package_progress() {
     # Keep one row below normal output, including the live transfer meter.
     printf '\n\033[1A\0337\033[1;%sr\0338' "$((rows - 1))" >&2
     PKG_PROGRESS_ROWS="$rows"
+  fi
+  color="$(terminal_orange)"; reset=""
+  [ -z "$color" ] || reset="$(printf '\033[0m')"
+  if [ -z "$completed" ]; then
+    printf '\0337\033[%s;1H\033[2K%s%s%s\0338' "$rows" "$color" "$phase" "$reset" >&2
+    return 0
   fi
   percent="$((completed * 100 / total))"
   [ "$percent" -le 100 ] || percent=100
@@ -830,8 +841,6 @@ draw_package_progress() {
     if [ "$position" -lt "$filled" ]; then bar="$bar$solid"; else bar="$bar$empty"; fi
     position="$((position + 1))"
   done
-  color="$(terminal_orange)"; reset=""
-  [ -z "$color" ] || reset="$(printf '\033[0m')"
   printf '\0337\033[%s;1H\033[2K%s%s  %s%s\0338' "$rows" "$color" "$status" "$bar" "$reset" >&2
 }
 
@@ -878,9 +887,10 @@ apply_package_changes() {
     walk_package_changes "$action" 1 "$targets" "$force"
     return
   fi
-  if [ -t 1 ] && [ -t 2 ] && { [ -t 0 ] || package_progress_enabled; }; then
+  if { [ -t 0 ] && [ -t 2 ]; } || { [ -t 1 ] && package_progress_enabled; }; then
     # The existing dry run includes dependencies and uses the same policy checks.
     plan="$(walk_package_changes "$action" 1 "$targets" "$force")"
+    finish_package_progress
     changes="$(printf '%s\n' "$plan" | awk '
       $1 == "would" && ($2 == "install" || $2 == "upgrade" ||
       (($2 == "remove" || $2 == "purge") && NF == 3)) {
@@ -1055,6 +1065,12 @@ remote_repo_cache_file() {
   [ -n "$cache_dir" ] || cache_dir="$(remote_repo_cached_dir "$repo_name" "$repo_uri")"
   if [ -f "$cache_dir/ORIGIN" ]; then repo_uri="$(cat "$cache_dir/ORIGIN")"; fi
   target="$cache_dir/$rel"
+  expected="$(repo_checksum_expected "$cache_dir/SHA256SUMS" "$rel" || true)"
+  if [ -n "$expected" ] && [ -f "$target" ] &&
+     [ "$(sha256_file "$target")" = "$expected" ]; then
+    printf '%s\n' "$target"
+    return 0
+  fi
   mkdir -p "$cache_dir" "$(dirname "$target")"
   staged="$(mktemp "$cache_dir/.fetch.XXXXXX")" || return 1
   if ! with_package_progress "${5:-}" "$staged" \
@@ -1062,7 +1078,6 @@ remote_repo_cache_file() {
     rm -f "$staged"
     return 1
   fi
-  expected="$(repo_checksum_expected "$cache_dir/SHA256SUMS" "$rel" || true)"
   if [ -n "$expected" ] && [ "$(sha256_file "$staged")" != "$expected" ]; then
     printf 'ooonana: sha256 mismatch: %s\n' "$rel" >&2
     rm -f "$staged"
@@ -1287,9 +1302,9 @@ cache_verified_pkg_candidate() {
   fi
   mkdir -p "$CHECKSUM_CACHE_DIR"
   if [ ! -f "$cache_file" ]; then
-    verify_repo_checksum "$repo_dir" "$rel_path" "$repo_key"
-    cp "$pkg_file" "$cache_file.tmp"
-    mv "$cache_file.tmp" "$cache_file"
+    cp "$pkg_file" "$cache_file.tmp" || return 1
+    verify_repo_checksum "$repo_dir" "$rel_path" "$repo_key" "$cache_file.tmp"
+    mv "$cache_file.tmp" "$cache_file" || return 1
   fi
   printf '%s\n' "$cache_file"
 }
@@ -1312,11 +1327,17 @@ use_pkg_candidate() {
   return 0
 }
 
+upgrade_source_unavailable() {
+  local skipped
+  skipped="$CHECKSUM_CACHE_DIR/upgrade/unavailable.tsv"
+  [ -f "$skipped" ] && grep -Fqx -- "$(printf '%s\t%s' "$1" "$2")" "$skipped"
+}
+
 find_pkg_file() {
   id="$1"
   target_version="$(available_pkg_version "$id" || true)"
   [ -n "$target_version" ] || return 1
-  candidate_version="$(available_pkg_version_from_repo "$REPO_DIR" "$id" 2>/dev/null || true)"
+  candidate_version="$(available_pkg_version_from_repo "$REPO_DIR" "$id" "${OOONANA_BUILTIN_REPO_KEY:-}" 2>/dev/null || true)"
   if [ "$candidate_version" = "$target_version" ] && [ -f "$REPO_DIR/$id.pkg" ]; then
     use_pkg_candidate "$REPO_DIR/$id.pkg" "$REPO_DIR" "builtin" "" "${OOONANA_BUILTIN_REPO_KEY:-}" && return 0
   fi
@@ -1325,23 +1346,24 @@ find_pkg_file() {
   for source_file in "$SOURCES_DIR"/*.repo; do
     [ -f "$source_file" ] || continue
     load_repo_source_file "$source_file"
+    upgrade_source_unavailable "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" && continue
     if repo_is_tarball "$OOONANA_REPO_URI"; then
       remote_dir="$(tarball_repo_cached_dir "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI")"
-      candidate_version="$(available_pkg_version_from_repo "$remote_dir" "$id" 2>/dev/null || true)"
+      candidate_version="$(available_pkg_version_from_repo "$remote_dir" "$id" "$OOONANA_REPO_KEY" 2>/dev/null || true)"
       if [ "$candidate_version" = "$target_version" ]; then
         [ -f "$remote_dir/$id.pkg" ] || die "missing repo file: $id.pkg"
         use_pkg_candidate "$remote_dir/$id.pkg" "$remote_dir" "$OOONANA_REPO_NAME" "" "$OOONANA_REPO_KEY" && return 0
       fi
     elif repo_is_remote "$OOONANA_REPO_URI"; then
       remote_dir="$(remote_repo_cached_dir "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI")"
-      candidate_version="$(available_pkg_version_from_repo "$remote_dir" "$id" 2>/dev/null || true)"
+      candidate_version="$(available_pkg_version_from_repo "$remote_dir" "$id" "$OOONANA_REPO_KEY" 2>/dev/null || true)"
       if [ "$candidate_version" = "$target_version" ]; then
         remote_repo_cache_file "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" "$id.pkg" "$remote_dir" >/dev/null
         use_pkg_candidate "$remote_dir/$id.pkg" "$remote_dir" "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" "$OOONANA_REPO_KEY" && return 0
       fi
     else
       [ -d "$OOONANA_REPO_URI" ] || die "missing repo source: $OOONANA_REPO_NAME $OOONANA_REPO_URI"
-      candidate_version="$(available_pkg_version_from_repo "$OOONANA_REPO_URI" "$id" 2>/dev/null || true)"
+      candidate_version="$(available_pkg_version_from_repo "$OOONANA_REPO_URI" "$id" "$OOONANA_REPO_KEY" 2>/dev/null || true)"
       if [ "$candidate_version" = "$target_version" ] && [ -f "$OOONANA_REPO_URI/$id.pkg" ]; then
         use_pkg_candidate "$OOONANA_REPO_URI/$id.pkg" "$OOONANA_REPO_URI" "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" "$OOONANA_REPO_KEY" && return 0
       fi
@@ -1495,7 +1517,7 @@ verify_repo_checksum() {
   VERIFIED_REPO_SHA256=""
   [ -f "$sums_file" ] || return 0
   verify_repo_signature "$repo_path" "$repo_key"
-  target="$repo_path/$rel_path"
+  target="${4:-$repo_path/$rel_path}"
   [ -f "$target" ] || die "missing repo file: $rel_path"
   expected="$(repo_checksum_expected "$sums_file" "$rel_path" || true)"
   [ -n "$expected" ] || die "missing checksum: $rel_path"
@@ -1794,6 +1816,7 @@ pkg_file_version() (
 )
 
 available_pkg_version_from_repo() {
+  local repo_path id version metadata
   repo_path="$1"
   id="$2"
   version=""
@@ -1804,23 +1827,25 @@ available_pkg_version_from_repo() {
   fi
   if [ -f "$repo_path/$id.pkg" ]; then
     repo_checksum_entry_missing "$repo_path" "$id.pkg" && return 1
-    pkg_file_version "$repo_path/$id.pkg" "$id"
-    return 0
+    metadata="$(cache_verified_pkg_candidate "$repo_path/$id.pkg" "$repo_path" "${3:-}")" || return 1
+    pkg_file_version "$metadata" "$id"
+    return $?
   fi
   return 1
 }
 
 available_pkg_version() {
-  local id repo_paths source_file repo_path best candidate
+  local id repo_paths source_file repo_path repo_key best candidate
   id="$1"
   if [ "$#" -eq 2 ]; then
-    # A refresh supplies only verified directories it could actually read.
+    # Refresh and upgrade discovery can supply already resolved paths and keys.
     repo_paths="$2"
   else
-    repo_paths="$REPO_DIR"
+    repo_paths="$REPO_DIR	${OOONANA_BUILTIN_REPO_KEY:-}"
     for source_file in "$SOURCES_DIR"/*.repo; do
       [ -f "$source_file" ] || continue
       load_repo_source_file "$source_file"
+      upgrade_source_unavailable "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" && continue
       if repo_is_tarball "$OOONANA_REPO_URI"; then
         repo_path="$(tarball_repo_cached_dir "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI")"
       elif repo_is_remote "$OOONANA_REPO_URI"; then
@@ -1830,13 +1855,13 @@ available_pkg_version() {
         [ -d "$repo_path" ] || die "missing repo source: $OOONANA_REPO_NAME $OOONANA_REPO_URI"
       fi
       repo_paths="$repo_paths
-$repo_path"
+$repo_path	$OOONANA_REPO_KEY"
     done
   fi
   best=""
-  while IFS= read -r repo_path; do
+  while IFS='	' read -r repo_path repo_key; do
     [ -n "$repo_path" ] || continue
-    candidate="$(available_pkg_version_from_repo "$repo_path" "$id" 2>/dev/null || true)"
+    candidate="$(available_pkg_version_from_repo "$repo_path" "$id" "$repo_key" 2>/dev/null || true)"
     if [ -n "$candidate" ] && { [ -z "$best" ] || version_is_newer "$best" "$candidate"; }; then
       best="$candidate"
     fi
@@ -2212,6 +2237,125 @@ is_wsl() {
   return 1
 }
 
+select_grub_kernel() (
+  local version boot grub selection include_line image checksum args stage
+  version="$1"
+  boot="$(root_join /boot)"
+  grub="$boot/grub/grub.cfg"
+  selection="$boot/grub/ooonana-kernels.cfg"
+  [ -s "$boot/vmlinuz" ] && [ -s "$grub" ] && [ ! -L "$grub" ] &&
+    [ ! -L "$boot" ] && [ ! -L "$boot/grub" ] && [ ! -L "$selection" ] ||
+    die 'kernel selection requires an installed Ooonana GRUB menu and factory kernel'
+  if [ "$version" = factory ]; then
+    rm -f "$selection"
+    sync -f "$boot/grub"
+    printf 'Next boot: factory kernel\n'
+    return
+  fi
+  printf '%s\n' "$version" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die 'expected a kernel release X.Y.Z'
+  image="$boot/vmlinuz-ooonana-$version"
+  checksum="$boot/ooonana-kernel-$version.sha256"
+  pkg_installed "ooonana-kernel-$version" && [ -s "$image" ] && [ ! -L "$image" ] &&
+    [ -f "$checksum" ] && [ ! -L "$checksum" ] || die "kernel package is missing or incomplete: $version"
+  [ "$(sha256_file "$image")" = "$(cat "$checksum")" ] || die "kernel checksum mismatch: $version"
+
+  # Reuse the installed menu's root and console arguments. Refuse unexpected
+  # layouts or shell syntax rather than guess how a custom installation boots.
+  args="$(awk -v title="menuentry 'Start Ooonana'" '
+    index($0, title " ") == 1 { entry = 1; menus++; next }
+    entry && /^}/ { entry = 0 }
+    entry && $1 == "linux" && $2 == "/boot/vmlinuz" {
+      paths++
+      if ($3 !~ /^root=(PARTUUID|UUID)=[0-9A-Fa-f-]+$/) next
+      sub(/^[ \t]*linux[ \t]+\/boot\/vmlinuz[ \t]+/, "")
+      if ($0 ~ /^[A-Za-z0-9_./:=,+%@[:blank:]-]+$/) args = $0
+    }
+    END { if (menus != 1 || paths != 1 || args == "") exit 1; print args }
+  ' "$grub")" || die 'cannot determine the Ooonana GRUB kernel arguments'
+  include_line='  source /boot/grub/ooonana-kernels.cfg'
+  stage="$(mktemp -d "$boot/grub/.kernel-select.XXXXXXXX")"
+  trap 'rm -rf "$stage"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  cat >"$stage/selection" <<EOF
+# Selected Ooonana kernel: $version
+if [ -f /boot/vmlinuz-ooonana-$version ]; then
+  menuentry 'Linux $version' --id ooonana-linux-$version --class=ooonana-live {
+    linux /boot/vmlinuz-ooonana-$version $args
+  }
+  set fallback=0
+  set default=ooonana-linux-$version
+fi
+EOF
+  if ! grep -Fxq "$include_line" "$grub"; then
+    cp -p "$grub" "$stage/grub.cfg"
+    printf '\n%s\n%s\n%s\n' 'if [ -f /boot/grub/ooonana-kernels.cfg ]; then' "$include_line" fi >>"$stage/grub.cfg"
+  fi
+  if have grub-script-check; then
+    grub-script-check "$stage/selection" || die 'invalid kernel selection menu'
+    [ ! -f "$stage/grub.cfg" ] || grub-script-check "$stage/grub.cfg" || die 'invalid installed GRUB menu'
+  fi
+  sync "$stage/selection"
+  if [ -f "$stage/grub.cfg" ]; then
+    sync "$stage/grub.cfg"
+    mv "$stage/grub.cfg" "$grub"
+  fi
+  mv "$stage/selection" "$selection"
+  sync -f "$boot/grub"
+  printf 'Next boot: Linux %s. GRUB fallback: Start Ooonana.\n' "$version"
+)
+
+cmd_kernel() {
+  local action boot selection file version selected
+  action="${1:-list}"
+  boot="$(root_join /boot)"
+  selection="$boot/grub/ooonana-kernels.cfg"
+  case "$action" in
+    list|status)
+      [ "$#" -le 1 ] || die 'usage: ooonana kernel list'
+      printf 'Running kernel: %s\n' "$(uname -r)"
+      if [ "$OOONANA_ROOT" = / ] && is_wsl; then
+        printf 'Boot source: Windows WSL\n'
+      elif [ "$(live_package_mode)" != installed ]; then
+        printf 'Boot source: Live USB image\n'
+      else
+        selected="$(sed -n 's/^# Selected Ooonana kernel: //p' "$selection" 2>/dev/null || true)"
+        if [ -n "$selected" ] && [ ! -s "$boot/vmlinuz-ooonana-$selected" ]; then
+          printf 'GRUB choice: factory (Linux %s missing)\n' "$selected"
+        else
+          printf 'GRUB choice: %s\n' "${selected:-factory}"
+        fi
+        [ ! -s "$boot/vmlinuz" ] || printf 'Factory kernel: /boot/vmlinuz\n'
+        for file in "$boot"/ooonana-kernel-*.sha256; do
+          [ -f "$file" ] || continue
+          version="${file##*/ooonana-kernel-}"
+          version="${version%.sha256}"
+          [ -s "$boot/vmlinuz-ooonana-$version" ] || continue
+          printf 'Installed kernel: %s\n' "$version"
+        done
+      fi
+      ;;
+    select)
+      [ "$#" -eq 2 ] || die 'usage: ooonana kernel select VERSION|factory'
+      if [ "$OOONANA_ROOT" = / ]; then
+        is_wsl && die 'Windows manages the WSL kernel'
+        if [ "$(id -u)" -ne 0 ]; then
+          have ooonana-run-admin || die 'kernel selection needs root'
+          exec ooonana-run-admin "$0" kernel "$@"
+        fi
+      fi
+      [ "$(live_package_mode)" = installed ] || die 'Live USB kernels come from the boot image'
+      lock_pkg_state
+      check_pending_replacements
+      select_grub_kernel "$2"
+      ;;
+    help|-h|--help)
+      printf '%s\n' 'ooonana kernel list' 'ooonana kernel select VERSION|factory'
+      ;;
+    *) die 'usage: ooonana kernel list|select VERSION|factory' ;;
+  esac
+}
+
 cmd_wsl() {
   subcmd="${1:-doctor}"
   case "$subcmd" in
@@ -2276,23 +2420,29 @@ select_best_index_entries() {
   rm -f "$ordered"
 }
 
+write_installed_versions() (
+  for file do
+    [ -f "$file" ] || continue
+    id="${file##*/}"
+    id="${id%.pkg}"
+    safe_pkg_id "$id" || die "bad package id: $id"
+    load_installed_pkg "$id"
+    printf '%s\t%s\n' "$id" "$OOONANA_PKG_VERSION"
+  done
+)
+
 print_update_candidates() (
-  local index repo_paths stage installed differing candidates file id old_version new_version tab
+  local index repo_paths stage stale_count installed differing candidates id old_version new_version tab
   index="$1"
   repo_paths="$2"
   stage="$3"
+  stale_count="$4"
   installed="$stage/installed.tsv"
   differing="$stage/differing.tsv"
   candidates="$stage/candidates.txt"
   tab="$(printf '\t')"
 
-  for file in "$INSTALLED_DIR"/*.pkg; do
-    [ -f "$file" ] || continue
-    id="${file##*/}"
-    id="${id%.pkg}"
-    load_installed_pkg "$id"
-    printf '%s\t%s\n' "$id" "$OOONANA_PKG_VERSION"
-  done > "$installed"
+  write_installed_versions "$INSTALLED_DIR"/*.pkg > "$installed"
 
   if [ -s "$installed" ]; then
     # Skip unchanged packages in one pass. Resolve differing versions with
@@ -2312,7 +2462,11 @@ print_update_candidates() (
   fi
 
   if [ ! -s "$candidates" ]; then
-    printf 'No newer versions found for installed packages.\n'
+    if [ "$stale_count" -gt 0 ]; then
+      printf 'No newer versions found in available metadata.\n'
+    else
+      printf 'No newer versions found for installed packages.\n'
+    fi
     return 0
   fi
   printf 'Newer versions found for %s installed package(s)\n' "$(wc -l < "$candidates" | tr -d ' ')"
@@ -2323,44 +2477,39 @@ print_update_candidates() (
 
 cmd_update() (
   local stage tmp sources_tmp best_tmp repo_paths
+  local cached_count skipped_count stale_count sync_source transfer_label
   ensure_pkg_dirs
   stage="$(mktemp -d "$CACHE_DIR/.update.XXXXXX")"
-  trap 'rm -rf "$stage"' EXIT
+  trap 'finish_package_progress || true; rm -rf "$stage"' EXIT
   tmp="$stage/index.tsv"
   sources_tmp="$stage/sources.tsv"
   repo_paths=""
   repo_count=0
+  cached_count=0
+  skipped_count=0
   : > "$tmp"
   repo_sources > "$sources_tmp"
   while IFS='	' read -r repo_name repo_path repo_key; do
     [ -n "$repo_name" ] || continue
-    if repo_is_tarball "$repo_path"; then
+    if repo_is_tarball "$repo_path" || repo_is_remote "$repo_path"; then
       repo_uri="$repo_path"
-      if repo_path="$(OOONANA_REPO_KEY="${repo_key:-}" sync_tarball_repo "$repo_name" "$repo_uri" "$repo_name repository")"; then
-        :
+      if repo_is_tarball "$repo_uri"; then
+        sync_source=sync_tarball_repo
+        transfer_label="$repo_name repository"
       else
-        cached_repo="$(resolve_repo_generation "$(repo_cache_dir "$repo_name")" || true)"
-        printf 'ooonana repo: source unavailable: %s %s\n' "$repo_name" "$repo_uri" >&2
-        if [ -n "$cached_repo" ] && [ -f "$cached_repo/index.tsv" ]; then
-          printf 'ooonana repo: using cached metadata for %s\n' "$repo_name" >&2
-          repo_path="$cached_repo"
-        else
-          printf 'ooonana repo: no cached metadata for %s; skipping\n' "$repo_name" >&2
-          continue
-        fi
+        sync_source=sync_remote_repo
+        transfer_label="$repo_name"
       fi
-    elif repo_is_remote "$repo_path"; then
-      repo_uri="$repo_path"
-      if repo_path="$(OOONANA_REPO_KEY="${repo_key:-}" sync_remote_repo "$repo_name" "$repo_uri" "$repo_name")"; then
-        :
-      else
+      if ! repo_path="$(OOONANA_REPO_KEY="${repo_key:-}" "$sync_source" "$repo_name" "$repo_uri" "$transfer_label")"; then
         cached_repo="$(resolve_repo_generation "$(repo_cache_dir "$repo_name")" || true)"
         printf 'ooonana repo: source unavailable: %s %s\n' "$repo_name" "$repo_uri" >&2
         if [ -n "$cached_repo" ] && [ -f "$cached_repo/index.tsv" ]; then
           printf 'ooonana repo: using cached metadata for %s\n' "$repo_name" >&2
           repo_path="$cached_repo"
+          cached_count="$((cached_count + 1))"
         else
           printf 'ooonana repo: no cached metadata for %s; skipping\n' "$repo_name" >&2
+          skipped_count="$((skipped_count + 1))"
           continue
         fi
       fi
@@ -2393,9 +2542,10 @@ cmd_update() (
         printf '%s\t%s\t%s\t%s\t%s\n' "$repo_name" "$OOONANA_PKG_ID" "$OOONANA_PKG_VERSION" "${OOONANA_PKG_KIND:-bundle}" "$OOONANA_PKG_SUMMARY" >> "$tmp"
       done
     fi
-    repo_paths="$repo_paths$repo_path
+    repo_paths="$repo_paths$repo_path	${repo_key:-}
 "
   done < "$sources_tmp"
+  draw_package_progress 'Checking updates'
   best_tmp="$stage/index.best.tsv"
   select_best_index_entries "$tmp" "$best_tmp"
   [ -s "$best_tmp" ] || die 'no usable package metadata; cannot refresh index'
@@ -2404,7 +2554,12 @@ cmd_update() (
   replace_file "$best_tmp" "$CACHE_DIR/index.tsv"
   printf 'ooonana repo: synced %s package(s) from %s source(s)\n' "$count" "$repo_count"
   printf 'ooonana repo: metadata-only refresh. Package archives download on install or upgrade.\n'
-  print_update_candidates "$tmp" "$repo_paths" "$stage"
+  stale_count="$((cached_count + skipped_count))"
+  if [ "$stale_count" -gt 0 ]; then
+    printf 'Refresh incomplete (%s cached, %s skipped).\n' "$cached_count" "$skipped_count"
+  fi
+  print_update_candidates "$tmp" "$repo_paths" "$stage" "$stale_count"
+  finish_package_progress
   if [ "${OOONANA_APT_UPDATE:-0}" = "1" ] && have apt-get; then
     apt-get update
   fi
@@ -2867,7 +3022,7 @@ cmd_get() {
 }
 
 upgrade_one_pkg() {
-  local id dry_run old_version new_version deps dep archive_path old_upgrading old_security_only old_base force
+  local id dry_run old_version new_version deps dep old_upgrading old_security_only old_base force
   id="$1"
   dry_run="$2"
   safe_pkg_id "$id" || die "bad package id: $id"
@@ -2922,11 +3077,8 @@ upgrade_one_pkg() {
   if [ "$dry_run" -eq 1 ]; then
     OOONANA_UPGRADE_PLANNED="${OOONANA_UPGRADE_PLANNED:-} $id"
   fi
-  if [ "$dry_run" -eq 0 ] && [ -n "$OOONANA_PKG_ARCHIVE" ]; then
-    ensure_pkg_archive_available
-    archive_path="$(pkg_archive_path "$OOONANA_PKG_ARCHIVE")"
-    verify_pkg_archive "$id" "$archive_path"
-    validate_archive_entries "$id" "$archive_path"
+  if [ "$dry_run" -eq 0 ]; then
+    validate_replacement "$id"
   fi
 
   deps="$OOONANA_PKG_DEPS"
@@ -2958,8 +3110,76 @@ upgrade_one_pkg() {
   package_applied
 }
 
+shortlist_upgrades() (
+  local stage sources name source key uri snapshot entry index cached_index id unindexed
+  stage="$1"; shift
+  sources="$stage/sources.tsv"
+  write_installed_versions "$@" > "$stage/installed.tsv"
+  repo_sources > "$sources"
+  : > "$stage/repos.tsv"
+  while IFS='	' read -r name source key; do
+    if repo_is_tarball "$source" || repo_is_remote "$source"; then
+      uri="$source"
+      if repo_is_tarball "$uri"; then
+        source="$(OOONANA_REPO_KEY="$key" tarball_repo_cached_dir "$name" "$uri")" || source=""
+      else
+        source="$(OOONANA_REPO_KEY="$key" remote_repo_cached_dir "$name" "$uri")" || source=""
+      fi
+      if [ -z "$source" ] || [ ! -f "$source/index.tsv" ] || [ ! -f "$source/SHA256SUMS" ]; then
+        printf '%s\t%s\n' "$name" "$uri" >> "$stage/unavailable.tsv"
+        printf 'ooonana repo: source unavailable: %s; no cached metadata; skipping\n' "$name" >&2
+        continue
+      fi
+    fi
+    if [ ! -d "$source" ]; then
+      [ "$name" = builtin ] && continue
+      die "missing repo source: $name $source"
+    fi
+    printf '%s\t%s\n' "$source" "$key" >> "$stage/repos.tsv"
+    snapshot="$(mktemp -d "$stage/repo.XXXXXXXX")"
+    for entry in index.tsv SHA256SUMS SHA256SUMS.sig repo.pub; do
+      [ ! -f "$source/$entry" ] || cp "$source/$entry" "$snapshot/$entry"
+    done
+    index="$snapshot/index.tsv"
+    if [ -f "$index" ] && [ -f "$snapshot/SHA256SUMS" ] &&
+       { [ -f "$snapshot/SHA256SUMS.sig" ] || ! repo_checksum_entry_missing "$snapshot" index.tsv; }; then
+      verify_repo_checksum "$snapshot" index.tsv "$key"
+    else
+      verify_repo_signature "$snapshot" "$key"
+    fi
+    if [ -f "$index" ]; then
+      cached_index="$(runtime_cache_path "$source/index.tsv" index || true)"
+      [ -z "$cached_index" ] || cp "$index" "$cached_index"
+    else
+      : > "$index"
+    fi
+
+    # A version difference only qualifies for further checks. For entries
+    # missing from old indexes, preserve the local package-file fallback.
+    awk -F '\t' '
+      FILENAME == ARGV[1] { if (!($1 in indexed)) indexed[$1] = $2; next }
+      $1 in indexed { if (indexed[$1] "" != $2 "") print $1; next }
+      { print $1 "\tunindexed" }
+    ' "$index" "$stage/installed.tsv" > "$snapshot/check.tsv"
+    while IFS='	' read -r id unindexed; do
+      if [ -z "$unindexed" ] || [ -f "$source/$id.pkg" ]; then
+        printf '%s\n' "$id"
+      fi
+    done < "$snapshot/check.tsv"
+  done < "$sources" > "$stage/shortlist"
+
+  if [ -s "$stage/unavailable.tsv" ] && [ ! -s "$stage/repos.tsv" ]; then
+    die 'no usable package metadata; cannot check upgrades'
+  fi
+  awk -F '\t' '
+    FILENAME == ARGV[1] { selected[$1] = 1; next }
+    { print $0 "\t" ($1 in selected ? 1 : 0) }
+  ' "$stage/shortlist" "$stage/installed.tsv" > "$stage/check.tsv"
+)
+
 cmd_upgrade() {
-  local explicit selected check_major file checked percent shown_percent
+  local explicit selected check_major checked percent shown_percent
+  local stage repo_paths id old_version new_version candidate
   dry_run=0
   packages=""
   OOONANA_PLANNED=""
@@ -2987,15 +3207,15 @@ cmd_upgrade() {
     checked=0
     shown_percent=0
     draw_package_progress Checking "$checked" "$#"
-    for file do
-      if [ ! -f "$file" ]; then
-        finish_package_progress
-        printf 'no packages installed\n'
-        return 0
-      fi
-      id="${file##*/}"
-      id="${id%.pkg}"
-      old_version="$(installed_pkg_version "$id")"
+    stage="$CHECKSUM_CACHE_DIR/upgrade"
+    mkdir "$stage"
+    if [ -n "${OOONANA_MIGRATION_BASE:-}" ]; then
+      write_installed_versions "$@" > "$stage/check.tsv"
+    else
+      shortlist_upgrades "$stage" "$@"
+      repo_paths="$(cat "$stage/repos.tsv")"
+    fi
+    while IFS='	' read -r id old_version candidate; do
       if [ -n "${OOONANA_MIGRATION_BASE:-}" ]; then
         load_pkg "$id"
         # Imported libraries first; native health hooks run after their ABI.
@@ -3004,7 +3224,8 @@ cmd_upgrade() {
         else
           packages="$packages $id"
         fi
-      elif new_version="$(available_pkg_version "$id")" && version_is_newer "$old_version" "$new_version"; then
+      elif [ "$candidate" = 1 ] && new_version="$(available_pkg_version "$id" "$repo_paths")" &&
+           version_is_newer "$old_version" "$new_version"; then
         packages="$packages $id"
       fi
       checked="$((checked + 1))"
@@ -3013,15 +3234,20 @@ cmd_upgrade() {
         draw_package_progress Checking "$checked" "$#"
         shown_percent="$percent"
       fi
-    done
+    done < "$stage/check.tsv"
     finish_package_progress
   fi
 
   if [ -z "$packages" ]; then
-    printf 'no upgrades\n'
+    if [ -s "$CHECKSUM_CACHE_DIR/upgrade/unavailable.tsv" ]; then
+      printf 'no upgrades in available sources\n'
+    else
+      printf 'no upgrades\n'
+    fi
     return 0
   fi
 
+  draw_package_progress 'Planning upgrade'
   # Check boot and major changes before touching any selected packages.
   check_major=0
   if [ "$dry_run" -eq 0 ] && [ "$OOONANA_ALLOW_MAJOR" -ne 1 ]; then
@@ -3048,6 +3274,7 @@ cmd_upgrade() {
     packages="$selected"
   fi
   apply_package_changes upgrade "$dry_run" "$packages"
+  finish_package_progress
   if [ "$dry_run" -eq 0 ] && [ -n "${OOONANA_MIGRATION_BASE:-}" ]; then
     finish_userland_transition
   fi
@@ -3096,6 +3323,10 @@ remove_one_pkg() {
   if ! pkg_installed "$id"; then
     printf 'not installed %s\n' "$id"
     return 0
+  fi
+  if [ "$id" = ooonana-kernel ] && awk '$1 == "linux" && $2 == "/boot/vmlinuz" { found = 1; exit } END { exit !found }' \
+    "$(root_join /boot/grub/grub.cfg)" 2>/dev/null; then
+    die 'factory kernel still referenced by GRUB'
   fi
   check_reverse_dependencies "$id" "$force" "$planned"
   if find_pkg_file "$id"; then
@@ -3903,6 +4134,10 @@ main() {
   cmd="${1:-}"
   [ -n "$cmd" ] || { usage; exit 0; }
   shift || true
+  if [ "$cmd" = kernel ]; then
+    cmd_kernel "$@"
+    return
+  fi
   if [ -t 1 ]; then
     CLI_ORANGE="$(terminal_orange)"
     [ -z "$CLI_ORANGE" ] || CLI_RESET="$(printf '\033[0m')"

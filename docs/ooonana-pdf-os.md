@@ -9,7 +9,8 @@ Current 0.6 build is based on [ading2210/linuxpdf](https://github.com/ading2210/
 - The PDF exposes a real 80x30 serial terminal plus on-page keyboard controls.
 - Boot uses bounded VM batches; elapsed time stays live after kernel logs too.
 - Chromium PDF viewer is the main target.
-- Native RISC-V64 Linux 6.18.37 / static BusyBox 1.37.0 rootfs carries candidate package manager 0.10.0 and current logo/help.
+- Native RISC-V64 Linux 6.18.37 and static BusyBox 1.37.0 provide the shell and candidate package manager.
+- The native guest boots from one RAM archive with a single copy of the shell and built-in package metadata. Its writable session uses bounded tmpfs.
 - Boot console prints `OOONANA_PDF_BOOT_OK` after Ooonana init starts.
 - Opaque graphite cards, orange monospaced terminal, rounded keyboard controls and a blank command input with Run / Enter; redundant input hints removed.
 - The upstream one-second input-reset interval is removed from embedded JavaScript, not merely the initial widget appearance. Input remains editable without periodic replacement.
@@ -48,6 +49,9 @@ bash scripts/build-ooonana-pdf-os.sh --native-runtime NEW_RUNTIME --out docs/ooo
 Reuse verifies manifest-covered kernel/config/BusyBox hashes, architecture/version
 and standalone/nofork options, then creates a fresh applet-only root and injects
 current PDF files. It never copies prior desktop/custom data or edits the original.
+The native PDF packer uses `cpio` and creates the console device in a private
+staging directory. The embedded repository contains base metadata. An explicitly
+configured PDF source stays available when repacking a runtime.
 The default work directory stays outside Git at `/var/tmp/ooonana-os`; set
 `OOONANA_PDF_WORK_DIR` for a different emulator build location. Omitting
 `--native-runtime` selects the older upstream RISC-V32 fallback, not the native build.
@@ -125,3 +129,19 @@ powershell -ExecutionPolicy Bypass -File scripts/test-ooonana-pdf-chrome.ps1
 ```
 
 The screenshot output is `docs/ooonana-pdf-chrome-smoke.png`. This helper captures the viewer. Keyboard and command latency checks need input in the running PDF.
+
+## RAM boot measurements — December 3, 2026
+
+The PDF shrank from 7.26 MB to 5.56 MB. In a controlled Node test with the
+same verified kernel and BusyBox, loading a single RAM archive cut time to the
+prompt from 177 to 128 seconds. Host load affects Chromium timing.
+
+In a fresh native session, `ooonana list` verifies the embedded checksums
+and reads the built-in catalog in place. Configured or refreshed repositories
+use the regular package backend. The PDF installs its public index and
+checksums as root-owned, guest-readable files.
+
+The final PDF reached the prompt in 227 seconds in Windows Chrome
+158.0.8127.37. Physical Enter and Backspace, virtual Backspace, and the
+**Run / Enter** button passed. Version output took 9.5 seconds and the
+built-in list took 20 seconds. The pre-fix list exceeded the 190-second timeout.

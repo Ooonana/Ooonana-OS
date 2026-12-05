@@ -6,6 +6,8 @@ import json
 import importlib.util
 import os
 from pathlib import Path
+import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,13 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SUPERVISOR = ROOT / "packages/ooonana/usr/lib/ooonana/panel_session.py"
+STATUS = SUPERVISOR.with_name("panel_status.py")
+builder = (ROOT / "scripts/build-full-i3-rootfs.sh").read_text(encoding="utf-8")
+for kind in ("wifi", "audio"):
+    module = builder.split(f"[module/{kind}]\n", 1)[1].split("\n[", 1)[0]
+    assert f"exec = ooonana-{kind}-status --watch\n" in module, kind
+    assert "tail = true\n" in module and "interval = 5\n" not in module, kind
+
 spec = importlib.util.spec_from_file_location("panel_palette", SUPERVISOR)
 palette = importlib.util.module_from_spec(spec); spec.loader.exec_module(palette)
 for theme, expected in (("dark", "#1b1f26"), ("light", "#ffffff"), ("glass", "#282d3e")):
@@ -40,6 +49,161 @@ def stop(process):
     if process is not None and process.poll() is None:
         process.terminate()
         process.wait(timeout=8)
+
+
+def check_status_watchers():
+    try:
+        from gi.repository import Gio, GLib
+    except ImportError:
+        return
+    if not shutil.which("dbus-daemon"):
+        return
+
+    with tempfile.TemporaryDirectory(prefix="ooonana-status-") as temporary:
+        root = Path(temporary)
+        script = f"#!{sys.executable}\n" + '''
+import os, sys
+from pathlib import Path
+
+root = Path(os.environ["STATUS_FIXTURE"])
+kind = Path(sys.argv[0]).name
+if kind == "pactl" and sys.argv[1] == "info":
+    sys.exit(not (root / "pulse-ready").exists())
+if kind in ("pactl", "alsactl"):
+    with (root / "children").open("a") as log:
+        print(os.getpid(), file=log)
+    with (root / (kind + ".fifo")).open() as stream:
+        for line in stream:
+            print(line, end="", flush=True)
+else:
+    with (root / "samples").open("a") as log:
+        print(kind, file=log)
+    print((root / (kind + ".state")).read_text())
+'''
+        for kind in ("wifi", "audio", "pactl", "alsactl"):
+            command = root / kind
+            command.write_text(script, encoding="utf-8")
+            command.chmod(0o755)
+        for kind in ("pactl", "alsactl"):
+            os.mkfifo(root / (kind + ".fifo"))
+        ready = root / "pulse-ready"
+        ready.touch()
+
+        def state(kind, text):
+            (root / (kind + ".state")).write_text(text, encoding="utf-8")
+
+        state("wifi", "Lab")
+        state("audio", "40%")
+        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+                               stdout=subprocess.PIPE, text=True)
+        if not select.select([bus.stdout], [], [], 5)[0]:
+            stop(bus)
+            raise AssertionError("Disposable bus did not start")
+        address = bus.stdout.readline().strip()
+        flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+        owner = None
+        service = "org.freedesktop.NetworkManager"
+        env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": address, "STATUS_FIXTURE": str(root),
+               "PATH": f"{root}:{os.environ['PATH']}"}
+        processes = []
+
+        def name(method, params):
+            owner.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                            method, params, None, Gio.DBusCallFlags.NONE, 1000, None)
+
+        def properties(interface, values):
+            owner.emit_signal(None, "/org/freedesktop/NetworkManager", "org.freedesktop.DBus.Properties",
+                              "PropertiesChanged", GLib.Variant("(sa{sv}as)", (interface, values, [])))
+            owner.flush_sync(None)
+
+        def label(kind, expected):
+            path = root / (kind + ".output")
+            wait(lambda: path.read_text(encoding="utf-8").splitlines()[-1:] == [expected],
+                 f"{kind} watcher did not display {expected!r}")
+
+        def connect_fifo(kind):
+            writer = None
+
+            def open_writer():
+                nonlocal writer
+                try:
+                    writer = os.open(root / (kind + ".fifo"), os.O_WRONLY | os.O_NONBLOCK)
+                except OSError:
+                    return False
+                return True
+
+            wait(open_writer, f"{kind} did not subscribe", seconds=22)
+            return os.fdopen(writer, "w", encoding="utf-8")
+
+        def event(stream, line):
+            stream.write(line)
+            stream.flush()
+
+        try:
+            assert address.startswith("unix:"), address
+            owner = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)
+            name("RequestName", GLib.Variant("(su)", (service, 0)))
+            for kind in ("wifi", "audio"):
+                with (root / (kind + ".output")).open("w") as output:
+                    processes.append(subprocess.Popen([sys.executable, "-B", str(STATUS), kind, str(root / kind)],
+                                                      stdout=output, env=env))
+            label("wifi", "Lab")
+            label("audio", "40%")
+            with connect_fifo("pactl") as pulse:
+                # Watchers should ignore scans and Pulse clients, including their own clients.
+                counts = (root / "samples").read_text()
+                properties(service + ".AccessPoint", {"Strength": GLib.Variant("y", 60)})
+                event(pulse, "Event 'new' on client #12\nEvent 'change' on sink-input #3\n")
+                time.sleep(5.3)
+                assert (root / "samples").read_text() == counts, "idle watchers sampled again"
+
+                state("wifi", "Guest")
+                properties(service, {"ActiveConnections": GLib.Variant("ao", [])})
+                label("wifi", "Guest")
+                state("wifi", "off")
+                properties(service, {"WirelessEnabled": GLib.Variant("b", False)})
+                label("wifi", "off")
+                state("audio", "muted")
+                event(pulse, "Event 'change' on sink #1\n" * 12)
+                label("audio", "muted")
+                assert (root / "samples").read_text().splitlines().count("audio") == 2, "audio burst repeated probes"
+                ready.unlink()
+                state("audio", "status --")
+
+            label("audio", "")
+            with connect_fifo("alsactl") as alsa:
+                state("audio", "ALSA 35%")
+                event(alsa, "node hw:0, #7 (2,0,0,Master Playback Volume,0) VALUE\n")
+                label("audio", "ALSA 35%")
+                state("audio", "65%")
+                ready.touch()
+                with connect_fifo("pactl") as pulse:
+                    label("audio", "65%")
+                    state("audio", "70%")
+                    event(pulse, "Event 'change' on server #0\n")
+                    label("audio", "70%")
+
+            state("wifi", "service offline")
+            name("ReleaseName", GLib.Variant("(s)", (service,)))
+            label("wifi", "service offline")
+            owner.close_sync(None)
+            owner = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)
+            state("wifi", "service ready")
+            name("RequestName", GLib.Variant("(su)", (service, 0)))
+            label("wifi", "service ready")
+            state("wifi", "Reconnected")
+            properties(service, {"WirelessEnabled": GLib.Variant("b", True)})
+            label("wifi", "Reconnected")
+        finally:
+            for process in processes:
+                stop(process)
+            if owner is not None and not owner.is_closed():
+                owner.close_sync(None)
+            stop(bus)
+            bus.stdout.close()
+        wait(lambda: all(not Path(f"/proc/{pid}").exists() for pid in (root / "children").read_text().splitlines()),
+             "status watcher left a subscription process running")
+    print("ok panel status: idle, event filtering, coalescing, service recovery and child cleanup")
 
 
 with tempfile.TemporaryDirectory(prefix="ooonana-panel-") as temporary:
@@ -240,7 +404,6 @@ raise SystemExit(module.main())
             stop(first)
 
     # Actual generated Wi-Fi status must not publish executable Polybar tags.
-    builder = (ROOT / "scripts/build-full-i3-rootfs.sh").read_text()
     status = builder.split('"$ROOTFS/usr/bin/ooonana-wifi-status" <<\'EOF\'\n', 1)[1].split('\nEOF', 1)[0]
     status = status.replace("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n", "")
     status_script = fixture / "wifi-status"
@@ -277,4 +440,5 @@ print("enabled" if sys.argv[-1] == "radio" else "802-11-wireless:network%{F#ff00
         output = subprocess.check_output(["sh", str(fallback)], env={**wifi_env, "FIXTURE_COUNT": count}, text=True, timeout=5)
         assert output.strip().endswith(suffix), output
 
+check_status_watchers()
 print("ok panel session: reload scoped, unrelated bars preserved, children stopped, controls per display")

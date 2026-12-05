@@ -4,6 +4,7 @@ import ast
 import io
 import json
 from pathlib import Path
+import runpy
 import signal
 import sys
 import tempfile
@@ -32,6 +33,32 @@ for text in ('', 'other 1 2 3 4 5', 'cpu -1 2 3 4 5', 'cpu nope 2 3 4 5'):
 
 with tempfile.TemporaryDirectory(prefix='ooonana-metrics-api-test-') as temporary:
     work = Path(temporary)
+    health = runpy.run_path(str(ROOT / 'packages/ooonana/usr/bin/ooonana-health'))
+    proc, blocks = work / 'proc', work / 'blocks'
+    (proc / 'pressure').mkdir(parents=True)
+    (blocks / 'sda').mkdir(parents=True)
+    (proc / 'stat').write_text('cpu 100 0 0 100 0 0 0 0 30 2\n')
+    (proc / 'meminfo').write_text('MemAvailable: 2048 kB\n')
+    (proc / 'pressure/memory').write_text('some avg10=0.01 total=1000\n')
+    (blocks / 'sda/stat').write_text('0 0 0 0 0 0 4\n')
+    before = health['performance_counters'](proc, blocks)
+    (proc / 'stat').write_text('cpu 140 0 0 160 0 0 0 0 60 4\n')
+    (proc / 'pressure/memory').write_text('some avg10=0.02 total=101000\n')
+    (blocks / 'sda/stat').write_text('0 0 0 0 0 0 8\n')
+    after = health['performance_counters'](proc, blocks)
+    sample = health['performance_interval'](before, after, 2)
+    assert sample['cpu_busy_percent'] == 40
+    assert sample['memory_available_end_bytes'] == 2097152
+    assert sample['pressure_stall_percent'] == {'memory': {'some': 5.0}}
+    assert sample['disk_write_bytes'] == {'sda': 2048}
+    boot = work / 'boot-timing.tsv'
+    boot.write_text('mounts\t0.55\nmalformed\nservices\t3.15\n')
+    assert health['read_boot_stages'](boot) == {'mounts': 0.55, 'services': 3.15}
+    assert health['boot_step_durations']({
+        'dbus-start': 1.05, 'dbus-end': 1.27, 'wireless-diagnostics-start': 2.4,
+        'session-services-start': 1.7, 'session-services-end': 2.45,
+        'network-fallback-start': 4.0, 'network-fallback-end': 3.0,
+    }) == {'dbus': 0.22, 'session-services': 0.75}
     net = work / 'net'
     net.mkdir()
 
@@ -73,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='ooonana-metrics-api-test-') as temporar
     assert network(net) is None
     device('gone0', 'notpresent', carrier=1)
     assert network(net) is None
-    refresh = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == 'refresh')
+    refresh = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == 'update_performance')
     assert 'self.previous_network = None' in ast.unparse(refresh)
 
     state = work / 'api.json'

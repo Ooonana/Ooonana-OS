@@ -189,6 +189,9 @@ make_archive_pkg branding usr/share/ooonana/pkg-branding.txt branding-installed
 make_archive_pkg fake-i3-bin usr/bin/fake-i3-bin fake-i3-installed
 make_archive_pkg dbus-daemon-launch-helper usr/libexec/dbus-daemon-launch-helper helper-installed
 make_archive_pkg linux-pam usr/sbin/unix_chkpwd pam-helper-fixture
+make_archive_pkg chromium usr/bin/chromium chromium-fixture
+make_archive_pkg chromium-common usr/lib/chromium/resources.pak chromium-resources-fixture
+sed -i 's/^OOONANA_PKG_DEPS=""/OOONANA_PKG_DEPS="chromium-common"/' "$repo/chromium.pkg"
 chmod +x "$tmp/payload-fake-i3-bin/usr/bin/fake-i3-bin" 2>/dev/null || true
 tar -C "$tmp/payload-fake-i3-bin" -czf "$repo/fake-i3-bin.tar.gz" .
 fake_i3_sha="$(sha256sum "$repo/fake-i3-bin.tar.gz" | awk '{print $1}')"
@@ -203,7 +206,7 @@ OOONANA_PKG_ID="i3"
 OOONANA_PKG_VERSION="0.1.0"
 OOONANA_PKG_KIND="profile"
 OOONANA_PKG_SUMMARY="i3 profile"
-OOONANA_PKG_DEPS="dbus-daemon-launch-helper fake-i3-bin linux-pam"
+OOONANA_PKG_DEPS="dbus-daemon-launch-helper fake-i3-bin linux-pam chromium"
 EOF
 
 cat > "$repo/full-i3.pkg" <<'EOF'
@@ -215,10 +218,17 @@ OOONANA_PKG_DEPS="base branding i3"
 EOF
 
 cp "$scratch/var/lib/ooonana/packages/installed/base.pkg" "$repo/base.pkg"
+for package in ooonana-core ooonana-core-runtime openvino-chat; do
+  cat > "$repo/$package.pkg" <<EOF
+OOONANA_PKG_ID="$package"
+OOONANA_PKG_VERSION="0.1.0"
+OOONANA_PKG_SUMMARY="$package fixture"
+EOF
+done
 "$ROOT/packages/ooonana/usr/bin/ooonana" repo index "$repo" >/dev/null
 grep -q $'^full-i3\t' "$repo/index.tsv" || fail "fixture index missing full-i3"
 grep -q '  full-i3.pkg$' "$repo/SHA256SUMS" || fail "fixture checksums missing full-i3"
-printf '%s\n' base branding dbus-daemon-launch-helper fake-i3-bin linux-pam i3 full-i3 >"$tmp/full-i3.list"
+printf '%s\n' base branding dbus-daemon-launch-helper fake-i3-bin linux-pam i3 full-i3 chromium >"$tmp/full-i3.list"
 mkdir -p "$tmp/preflight/sources" "$tmp/preflight/state" "$tmp/preflight/cache"
 OOONANA_ROOT="$tmp/preflight/root" \
   OOONANA_REPO_DIR="$repo" \
@@ -236,6 +246,17 @@ OOONANA_SKIP_INTEL_FIRMWARE=1 bash "$SCRIPT" \
   --force
 
 rootfs="$tmp/full-rootfs"
+[[ -f "$rootfs/usr/bin/chromium" && -f "$rootfs/usr/lib/chromium/resources.pak" ]] ||
+  fail "default rootfs lacks Chromium"
+OOONANA_SKIP_INTEL_FIRMWARE=1 bash "$SCRIPT" \
+  --scratch-rootfs "$scratch" --repo "$repo" --package-profile "$tmp/full-i3.list" \
+  --without-chromium --rootfs "$tmp/slim-rootfs" --tarball "$tmp/slim-rootfs.tar.gz"
+slim="$tmp/slim-rootfs"
+[[ -f "$slim/usr/bin/fake-i3-bin" && -x "$slim/usr/bin/ooonana-browser" ]] ||
+  fail "slim rootfs lacks desktop payload/optional browser launcher"
+[[ ! -e "$slim/usr/bin/chromium" && ! -e "$slim/usr/lib/chromium" &&
+   ! -e "$slim/var/lib/ooonana/packages/installed/chromium.pkg" ]] || fail "Chromium installed in slim rootfs"
+(cd "$repo" && sha256sum -c SHA256SUMS >/dev/null) || fail "rootfs build changed repository inputs"
 [[ "$(readlink "$rootfs/etc/mtab")" == /proc/self/mounts ]] || fail "missing live mount-table link"
 [[ -f "$tmp/ooonana-full-i3-rootfs.tar.gz" ]] || fail "missing full-i3 tarball"
 [[ -f "$rootfs/etc/ooonana/edition" ]] || fail "missing edition marker"
@@ -1077,11 +1098,11 @@ assert_contains "$installer_gui" "--efi-part"
 assert_contains "$installer_gui" "--keep-root"
 assert_contains "$installer_gui" "--format-efi"
 assert_contains "$installer_gui" "--bootloader grub"
-assert_contains "$installer_gui" "Custom partition mode needs an EFI partition"
+assert_contains "$installer_gui" "Custom partitions requires an EFI partition"
 assert_not_contains "$installer_gui" 'set -- "$@" --bootloader none'
 assert_contains "$installer_gui" "OOONANA_INSTALLER_GUI_OK"
 assert_contains "$installer_gui" "OOONANA_INSTALL_ALLOW_ROOT_TARGET"
-assert_contains "$installer_gui" "Target looks like the current root disk"
+assert_contains "$installer_gui" "This target is on the current system disk"
 assert_contains "$installer_gui" 'set -- ooonana-run-admin "$@"'
 
 install_wizard="$(<"$rootfs/usr/bin/ooonana-install-wizard")"

@@ -863,6 +863,7 @@ http_candidates="$(OOONANA_SOURCES_DIR="$http_sources" \
 assert_contains "$http_candidates" "Refreshing cloud"
 printf '%s\n' "$http_candidates" | tr '\r' '\n' | grep -Eq 'Refreshing cloud.*KiB/s' || fail "refresh missing transfer speed"
 assert_contains "$http_candidates" "Fetched cloud"
+assert_contains "$http_candidates" "Checking updates"
 assert_contains "$http_candidates" "■□"
 assert_not_contains "$http_candidates" "■□□□□□□□□□"
 assert_contains "$http_candidates" "nano 1.0-r0 -> 2.0-r0"
@@ -1471,12 +1472,23 @@ upgrade_dry="$(OOONANA_REPO_DIR="$upgrade_repo" \
   "$CLI" upgrade --dry-run)"
 assert_contains "$upgrade_dry" "would upgrade updemo 1.0.0 -> 2.0.0"
 
+upgrade_declined="$(OOONANA_REPO_DIR="$upgrade_repo" \
+  OOONANA_STATE_DIR="$upgrade_state" \
+  OOONANA_CACHE_DIR="$upgrade_cache" \
+  OOONANA_ROOT="$upgrade_root" \
+  OOONANA_TEST_ANSWER=n tty_package_command 80 sh -c '"$1" upgrade updemo | cat > "$2"' \
+  sh "$CLI" "$tmp/upgrade-redirected.log")"
+assert_contains "$upgrade_declined" "Continue? [y/N]"
+assert_contains "$upgrade_declined" "Cancelled."
+assert_contains "$(<"$upgrade_state/installed/updemo.pkg")" 'OOONANA_PKG_VERSION="1.0.0"'
+
 upgrade_run="$(OOONANA_REPO_DIR="$upgrade_repo" \
   OOONANA_STATE_DIR="$upgrade_state" \
   OOONANA_CACHE_DIR="$upgrade_cache" \
   OOONANA_ROOT="$upgrade_root" \
   tty_package_command 80 "$CLI" upgrade)"
 assert_contains "${upgrade_run%%Selected update candidates*}" "Checking 100%  1/1"
+assert_contains "${upgrade_run%%Selected update candidates*}" "Planning upgrade"
 assert_contains "$upgrade_run" "Applying 100%"
 assert_contains "$upgrade_run" "upgraded updemo 1.0.0 -> 2.0.0"
 [[ "$(cat "$upgrade_root/usr/share/updemo/version.txt")" == "two" ]] || fail "upgrade did not replace package files"

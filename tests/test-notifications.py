@@ -33,10 +33,26 @@ for value, expected in (("", 0), ("no", 0), ("-1", 0), ("１２", 0), ("0012", 1
 for count, expected in (("0", ""), ("17", " 34"), ("999", " 999+"), ("9" * 10000, " 999+")):
     def query(command, **_kwargs):
         return SimpleNamespace(returncode=0, stdout="false" if command[1] == "is-paused" else count)
-    with patch.object(notification_utils, "read_history", return_value=(0, '{"data": []}')), \
+    with patch.object(notification_utils, "read_queue_properties", return_value={}), \
+            patch.object(notification_utils, "read_history", return_value=(0, '{"data": []}')), \
             patch.object(notification_utils, "NotificationState") as state, patch.object(notification_utils.subprocess, "run", side_effect=query):
         state.return_value.unread.return_value = 0
         assert notification_utils.notification_badge() == "%{T2}\uf0f3%{T-}" + expected
+
+properties = {"paused": False, "displayedLength": 1, "waitingLength": 2, "historyLength": 0}
+with patch.object(notification_utils, "read_queue_properties", return_value=properties) as queues, \
+        patch.object(notification_utils, "read_history") as history, \
+        patch.object(notification_utils.subprocess, "run") as process:
+    assert notification_utils.notification_badge().endswith(" 3")
+    queues.assert_called_once_with()
+    history.assert_not_called()
+    process.assert_not_called()
+    queues.return_value = None
+    assert notification_utils.notification_badge().endswith(" --")
+    history.assert_not_called()
+    process.assert_not_called()
+
+
 class NotificationBus:
     def __init__(self, current, fail=None):
         self.current, self.fail, self.calls = current, fail, []

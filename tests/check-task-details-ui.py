@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 assert os.environ.get("OOONANA_GUI_TEST_DISPLAY") == "1" and os.getuid() != 0
@@ -19,6 +20,8 @@ output.mkdir(parents=True, exist_ok=True)
 Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(96 * 1024 * float(os.environ.get("OOONANA_GUI_TEXT_SCALE", "1.0"))))
 apply_theme()
 findings, actions, notices = [], [], []
+process_samples, sensor_samples = [], []
+ui_thread = threading.get_ident()
 uid = os.getuid()
 rows = [("Fixture long task 한글 " + "worker-" * 15, 85000 + index, float(index % 20), 4096.5,
          "fixture-user-" * 8, "S", "/usr/bin/fixture " + "argument-" * 50, 2**40 + index, uid)
@@ -38,8 +41,20 @@ def read(path, limit=65536):
 
 
 task.read_text = read
-task.TaskManagerWindow.process_rows = lambda _self, _delta: list(rows)
-task.thermal_fan_snapshot = lambda: ("Package sensor label-" * 18 + " 57°C", "Fan sensor label-" * 18 + " 2100 RPM")
+
+
+def process_rows(_self, _delta):
+    process_samples.append(threading.get_ident())
+    return list(rows)
+
+
+def thermal_fan_snapshot():
+    sensor_samples.append(threading.get_ident())
+    return "Package sensor label-" * 18 + " 57°C", "Fan sensor label-" * 18 + " 2100 RPM"
+
+
+task.TaskManagerWindow.process_rows = process_rows
+task.thermal_fan_snapshot = thermal_fan_snapshot
 task.zram_consumption = lambda: (6 * 1024**3, 1024**3, 2 * 1024**3)
 task.gpu_busy = lambda: ("Fixture GPU", None if missing else 12.0)
 task.network_bytes = lambda: None if missing else ("wlp0s20f3", counter * 10000, counter * 1000)
@@ -119,6 +134,8 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
         window = task.TaskManagerWindow()
         window.show_all()
         settle()
+        check(bool(process_samples) and ui_thread not in process_samples, "Process scan blocks GTK")
+        check(not sensor_samples, "Processes page scans hidden hardware metrics")
         if Gdk.get_default_root_window().get_width() < 760:
             check(window.page_picker.get_visible() and not window.sidebar.get_visible(), "Compact page picker missing")
             window.page_picker.grab_focus()
@@ -128,9 +145,12 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
             subprocess.run(["xdotool", "key", "--clearmodifiers", "Home"], check=True)
             settle()
             check(window.stack.get_visible_child_name() == "processes", "Page picker Home failed")
-        window.refresh()
+        settle()
+        previous_process_samples = len(process_samples)
         window.stack.set_visible_child_name("performance")
         capture(window, "task-crowded-metrics")
+        check(bool(sensor_samples) and ui_thread not in sensor_samples, "Hardware scan blocks GTK")
+        check(len(process_samples) == previous_process_samples, "Performance page scans hidden process table")
         for name, metric in window.metrics.items():
             check(metric.value.get_tooltip_text() == metric.value.get_text(), name + ": missing full metric tooltip")
             check(metric.value.get_selectable(), name + ": metric cannot be selected/copied")
@@ -142,6 +162,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
         missing = True
         try:
             window.refresh()
+            settle()
         except Exception as error:
             findings.append("Counter disappearance raises " + type(error).__name__)
         for name in ("cpu", "ram", "storage"):
@@ -201,12 +222,14 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
 
         rows[1] = (*rows[1][:8], 0)
         window.refresh()
+        settle()
         check(not window.end_button.get_sensitive(), "Owner change leaves End task enabled")
         before = len(actions)
         window.end_selected()
         check("End task refused" in notices and len(actions) == before, "Changed owner was not refused")
         rows[1] = (*rows[1][:8], uid)
         window.refresh()
+        settle()
         check(window.end_button.get_sensitive(), "Restored owned task cannot be selected")
 
         def during_cancel(_dialog):
@@ -222,6 +245,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
         def reused(_dialog):
             rows[1] = (*rows[1][:7], rows[1][7] + 1, uid)
             window.refresh()
+            settle()
         respond(window, Gtk.ResponseType.OK, reused)
         window.end_selected()
         check("Task changed" in notices, "Reused process identity was not visibly refused")

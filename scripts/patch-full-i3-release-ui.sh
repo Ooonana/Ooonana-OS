@@ -237,12 +237,14 @@ ooonana-hardware-reprobe|/usr/bin/ooonana-hardware-reprobe|0100755
 ooonana-wireless-diagnose|/usr/bin/ooonana-wireless-diagnose|0100755
 ooonana-service-repair|/usr/bin/ooonana-service-repair|0100755
 ooonana-service-watchdog|/usr/bin/ooonana-service-watchdog|0100755
+boot_timing.sh|/usr/lib/ooonana/boot_timing.sh|0100644
 ooonana-run-admin|/usr/bin/ooonana-run-admin|0100755
 start-ooonana-i3|/usr/bin/start-ooonana-i3|0100755
 ooonana-apps|/usr/bin/ooonana-apps|0100755
 ooonana-wifi|/usr/bin/ooonana-wifi|0100755
 ooonana-wifi-panel|/usr/bin/ooonana-wifi-panel|0100755
 ooonana-wifi-status|/usr/bin/ooonana-wifi-status|0100755
+panel_status.py|/usr/lib/ooonana/panel_status.py|0100644
 ooonana-bluetooth|/usr/bin/ooonana-bluetooth|0100755
 ooonana-bluetooth-panel|/usr/bin/ooonana-bluetooth-panel|0100755
 ooonana-bluetooth-status|/usr/bin/ooonana-bluetooth-status|0100755
@@ -354,12 +356,14 @@ EOF
   extract_block '$ROOTFS/usr/bin/ooonana-wireless-diagnose' "$payload/ooonana-wireless-diagnose"
   extract_block '$ROOTFS/usr/bin/ooonana-service-repair' "$payload/ooonana-service-repair"
   extract_block '$ROOTFS/usr/bin/ooonana-service-watchdog' "$payload/ooonana-service-watchdog"
+  install -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/boot_timing.sh" "$payload/boot_timing.sh"
   extract_block '$ROOTFS/usr/bin/ooonana-run-admin' "$payload/ooonana-run-admin"
   extract_block '$ROOTFS/usr/bin/start-ooonana-i3' "$payload/start-ooonana-i3"
   extract_block '$ROOTFS/usr/bin/ooonana-apps' "$payload/ooonana-apps"
   extract_block '$ROOTFS/usr/bin/ooonana-wifi"' "$payload/ooonana-wifi"
   extract_block '$ROOTFS/usr/bin/ooonana-wifi-panel' "$payload/ooonana-wifi-panel"
   extract_block '$ROOTFS/usr/bin/ooonana-wifi-status' "$payload/ooonana-wifi-status"
+  install -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/panel_status.py" "$payload/panel_status.py"
   extract_block '$ROOTFS/usr/bin/ooonana-bluetooth"' "$payload/ooonana-bluetooth"
   extract_block '$ROOTFS/usr/bin/ooonana-bluetooth-panel' "$payload/ooonana-bluetooth-panel"
   extract_block '$ROOTFS/usr/bin/ooonana-bluetooth-status' "$payload/ooonana-bluetooth-status"

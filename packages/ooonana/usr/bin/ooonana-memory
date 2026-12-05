@@ -2,6 +2,25 @@
 set -eu
 
 meminfo="${OOONANA_MEMORY_MEMINFO:-/proc/meminfo}"
+if [ "${1:-status}" = --short ]; then
+  if awk '
+    $1 == "MemTotal:" && !seen_total++ { total = $2 }
+    $1 == "MemAvailable:" && !seen_available++ { available = $2 }
+    $1 == "MemFree:" && !seen_free++ { free = $2 }
+    END {
+      if (available == "") available = free
+      if (available == "") available = 0
+      if (total !~ /^[0-9]+$/ || total == 0 || available !~ /^[0-9]+$/) exit 1
+      percent = int(100 * (total - available) / total)
+      printf "RAM %d%%\n", (percent > 0 ? percent : 0)
+    }
+  ' "$meminfo" 2>/dev/null; then
+    exit 0
+  fi
+  echo 'ooonana-memory: memory information unavailable' >&2
+  exit 1
+fi
+
 config_file="${OOONANA_MEMORY_CONFIG:-/etc/ooonana/memory.conf}"
 zram_root="${OOONANA_MEMORY_ZRAM_ROOT:-/sys/block}"
 config_value() {
@@ -33,11 +52,6 @@ if [ "$zram_percent" -ne 0 ] && [ "$size_mib" -lt 128 ]; then size_mib=128; fi
 [ "$size_mib" -le 8192 ] || size_mib=8192
 
 case "${1:-status}" in
-  --short)
-    used_percent=$(((total_kb - available_kb) * 100 / total_kb))
-    [ "$used_percent" -ge 0 ] || used_percent=0
-    printf 'RAM %s%%\n' "$used_percent"
-    ;;
   status)
     overlay="$(cat /mnt/ooonana-live/persistence-mode 2>/dev/null || true)"
     [ -n "$overlay" ] || overlay=installed

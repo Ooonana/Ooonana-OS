@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Cold builtin queries retain checksum/signature/version and source behavior."""
+"""Indexed queries and upgrades retain checksum, signature and source behavior."""
 import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import shutil
+import socket
 import subprocess
+import tarfile
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -98,6 +101,94 @@ with tempfile.TemporaryDirectory(prefix="ooonana-query-") as temporary:
     assert "3.0" in query("list")
     assert not list(work.glob("ooonana-checksums.*"))
 
+    # The merged display cache stays stale until update. Upgrade must use the
+    # current indexes and skip per-package lookups for unchanged packages.
+    warmed = (cache / "index.tsv").read_bytes()
+    installed = state / "installed"
+    for number in range(96):
+        name = f"current-{number}"
+        text = (installed / "alpha.pkg").read_text().replace("alpha", name)
+        (repo / f"{name}.pkg").write_text(text)
+        (installed / f"{name}.pkg").write_text(text)
+    archive = repo / "alpha.tar.gz"
+    payload = work / "payload"
+    payload.write_text("updated\n")
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(payload, arcname="usr/share/alpha/payload")
+    (repo / "alpha.pkg").write_text((installed / "alpha.pkg").read_text().replace('"1.2"', '"1.3"') +
+        f'OOONANA_PKG_ARCHIVE="{archive.name}"\nOOONANA_PKG_SHA256="{indexer.checksum(archive)}"\n')
+    indexer.index(repo, key)
+    helpers = work / "lookup-trace"
+    helpers.mkdir()
+    helpers.joinpath("awk").write_text('''#!/bin/sh
+if [ "${1:-}" = -v ]; then
+    case "${2:-}" in id=*) printf '%s\n' "$2" >>"$LOOKUPS" ;; esac
+fi
+exec "$REAL_AWK" "$@"
+''')
+    helpers.joinpath("awk").chmod(0o755)
+    lookups = work / "lookup.log"
+    lookups.touch()
+    path = env["PATH"]
+    env.update(PATH=f"{helpers}:{path}", REAL_AWK=shutil.which("awk"), LOOKUPS=str(lookups))
+    assert "would upgrade alpha 1.2 -> 1.3" in query("upgrade", "--dry-run")
+    assert not any(line.startswith("id=current-") for line in lookups.read_text().splitlines())
+    assert (cache / "index.tsv").read_bytes() == warmed
+    env["PATH"] = path
+
+    index = repo / "index.tsv"
+    signed_index = index.read_bytes()
+    index.write_bytes(signed_index.replace(b"alpha\t1.3", b"alpha\t1.2"))
+    query("upgrade", "--dry-run", error="sha256 mismatch: index.tsv")
+    index.write_bytes(signed_index)
+    updated_metadata = (repo / "alpha.pkg").read_bytes()
+    (repo / "alpha.pkg").write_bytes(updated_metadata + b"# damaged\n")
+    query("upgrade", "-y", error="sha256 mismatch: alpha.pkg")
+    (repo / "alpha.pkg").write_bytes(updated_metadata)
+    archive_bytes = archive.read_bytes()
+    archive.write_bytes(archive_bytes + b"damaged")
+    query("upgrade", "-y", error="sha256 mismatch: alpha.tar.gz")
+    assert 'VERSION="1.2"' in (installed / "alpha.pkg").read_text()
+    assert not (work / "target/usr/share/alpha/payload").exists()
+    archive.write_bytes(archive_bytes)
+    # An unavailable optional source must not block verified updates from
+    # either the builtin repo or another configured source.
+    (installed / "beta.pkg").write_bytes((repo / "beta.pkg").read_bytes())
+    offline_source = sources / "00-offline.repo"
+    with socket.socket() as offline:
+        offline.bind(("127.0.0.1", 0))
+        address = f"http://127.0.0.1:{offline.getsockname()[1]}"
+        offline_source.write_text(f'OOONANA_REPO_NAME="offline"\nOOONANA_REPO_URI="{address}"\n')
+        offline_env = dict(env, OOONANA_DOWNLOAD_RETRIES="0",
+                           OOONANA_DOWNLOAD_CONNECT_TIMEOUT="1", OOONANA_DOWNLOAD_MAX_TIME="2")
+        for args in (["update"], ["upgrade", "-y"]):
+            result = subprocess.run(["sh", str(cli), *args], env=offline_env,
+                                    capture_output=True, text=True, timeout=30)
+            assert result.returncode == 0 and "source unavailable: offline" in result.stderr, result
+            assert result.stderr.count(f"download failed: {address}/index.tsv") == 1, result.stderr
+            if args == ["update"]:
+                assert "Refresh incomplete (0 cached, 1 skipped)." in result.stdout
+        assert "upgraded alpha 1.2 -> 1.3" in result.stdout
+        assert "upgraded beta 2.0 -> 3.0" in result.stdout
+        current = subprocess.run(["sh", str(cli), "update"], env=offline_env,
+                                 capture_output=True, text=True, timeout=30, check=True)
+        assert "No newer versions found in available metadata." in current.stdout
+        assert "No newer versions found for installed packages." not in current.stdout
+    offline_source.unlink()
+    assert (work / "target/usr/share/alpha/payload").read_bytes() == payload.read_bytes()
+    assert "no upgrades" in query("upgrade", "--dry-run")
+
+    # Older directories may have valid package files outside their index.
+    env.pop("OOONANA_REQUIRE_SIGNED_REPOS")
+    legacy = work / "legacy repo"
+    legacy.mkdir()
+    (sources / "legacy.repo").write_text(f'OOONANA_REPO_URI="{legacy}"\n')
+    (legacy / "alpha.pkg").write_text((installed / "alpha.pkg").read_text().split("OOONANA_PKG_ARCHIVE=")[0]
+                                     .replace('"1.3"', '"1.4"'))
+    (legacy / "index.tsv").write_text("beta\t1.0\tbundle\tLegacy beta\n")
+    assert "would upgrade alpha 1.3 -> 1.4" in query("upgrade", "--dry-run")
+    assert not list(work.glob("ooonana-checksums.*"))
+
     # A predictable pre-created PID symlink must neither receive metadata nor
     # be removed by cleanup. This wrapper execs the CLI with the same PID.
     victim = work / "unrelated"
@@ -133,4 +224,4 @@ exec sh "$1" list
     assert result.returncode == 0 and work.joinpath("admin-trace").read_text() == "handoff", result.stderr
     assert not list(admin_tmp.iterdir()), "Cache allocated before privilege exec"
 
-print("ok cli-query-fast: cold/warm/external queries; checksum/signature/version refusal; cleanup")
+print("ok cli-query-fast: cold/warm/external queries; indexed upgrades; integrity checks; cleanup")

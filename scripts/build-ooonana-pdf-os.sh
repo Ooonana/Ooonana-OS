@@ -144,6 +144,28 @@ fi'''
     text = text.replace(needle, replacement)
 text = text.replace("s/console=tty0/console=hvc0/", "s/console=tty0/console=hvc0 no4lvl/")
 text = text.replace("s/console=tty0/console=hvc0 no4lvl/", "s/console=tty0/console=hvc1 no4lvl/")
+if "OOONANA_NATIVE_PDF_INITRAMFS" not in text:
+    start = text.index('build_files\nif [ -n "${OOONANA_SOURCE_ROOT:-}" ]; then\n')
+    native_copy = text.index(
+        'if [ -n "${OOONANA_NATIVE_PDF_RUNTIME:-}" ]; then\n'
+        '  sudo cp "$OOONANA_NATIVE_PDF_RUNTIME/kernel-riscv64.bin"',
+        start,
+    )
+    end = text.index("\nfi\n", native_copy) + len("\nfi\n")
+    legacy = text[start:native_copy].rstrip()
+    native = '''# OOONANA_NATIVE_PDF_INITRAMFS: kernel loads the native root directly.
+if [ -n "${OOONANA_NATIVE_PDF_RUNTIME:-}" ]; then
+  sudo rm -rf build/files
+  sudo mkdir -p build/files
+  sudo bash "$OOONANA_SOURCE_ROOT/scripts/pack-ooonana-pdf-initramfs.sh" \
+    "$OOONANA_NATIVE_PDF_RUNTIME/rootfs" build/files/ooonana-initramfs.cpio
+  sudo cp build/vm/bbl64.bin build/files
+  sudo cp "$OOONANA_NATIVE_PDF_RUNTIME/kernel-riscv64.bin" \
+    "$OOONANA_NATIVE_PDF_RUNTIME/RUNTIME-MANIFEST.json" build/files
+  sudo cp "$OOONANA_SOURCE_ROOT/configs/pdf-riscv64.cfg" build/files/vm_64.cfg
+else
+'''
+    text = text[:start] + native + legacy + "\nfi\n" + text[end:]
 build.write_text(text)
 
 gen = Path(sys.argv[2])

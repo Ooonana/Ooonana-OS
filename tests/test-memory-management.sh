@@ -19,6 +19,20 @@ plan="$(OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" --dry-run)"
 [[ "$plan" == *'zram size: 4096 MiB'* ]] || { echo "bad zram plan: $plan" >&2; exit 1; }
 short="$(OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" --short)"
 [[ "$short" == 'RAM 25%' ]] || { echo "bad memory label: $short" >&2; exit 1; }
+mkdir "$tmp/commands"
+cat >"$tmp/commands/awk" <<'EOF'
+#!/bin/sh
+printf 'sample\n' >>"$MEMORY_TEST_CALLS"
+exec "$MEMORY_TEST_AWK" "$@"
+EOF
+chmod +x "$tmp/commands/awk"
+test_awk="$(command -v awk)"
+short="$(PATH="$tmp/commands:$PATH" MEMORY_TEST_AWK="$test_awk" \
+  MEMORY_TEST_CALLS="$tmp/calls" OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" --short)"
+[[ "$short" == 'RAM 25%' && "$(wc -l <"$tmp/calls")" -eq 1 ]] ||
+  { echo 'RAM label requires more than one counter read' >&2; exit 1; }
+printf 'MemTotal: 8192 kB\nMemFree: 2048 kB\n' >"$tmp/legacy"
+[[ "$(OOONANA_MEMORY_MEMINFO="$tmp/legacy" sh "$HELPER" --short)" == 'RAM 75%' ]]
 status="$(OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" status)"
 [[ "$status" == *'RAM: 8192 MiB total, 6144 MiB available'* ]]
 [[ "$status" == *'Swap: 4096 MiB total, 4096 MiB free'* ]]

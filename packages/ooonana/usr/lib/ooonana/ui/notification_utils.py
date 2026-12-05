@@ -189,6 +189,24 @@ def bounded_badge_count(value):
     return 1000 if len(significant) > 3 else int(significant or "0")
 
 
+def read_queue_properties():
+    try:
+        from gi.repository import Gio, GLib
+
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync(
+            "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+            "org.freedesktop.DBus.Properties", "GetAll",
+            GLib.Variant("(s)", ("org.dunstproject.cmd0",)), GLib.VariantType.new("(a{sv})"),
+            Gio.DBusCallFlags.NO_AUTO_START, 1500, None,
+        )
+        return reply.unpack()[0]
+    except ImportError:
+        return {}
+    except Exception:
+        return None
+
+
 def notification_badge():
     def query(*arguments):
         try:
@@ -197,15 +215,23 @@ def notification_badge():
         except (OSError, subprocess.SubprocessError):
             return ""
 
-    if query("is-paused") == "true":
-        return "%{T2}\uf1f6%{T-} DND"
-    rc, history = read_history()
-    if rc != 0:
+    properties = read_queue_properties()
+    if properties is None:
         return "%{T2}\uf0f3%{T-} --"
-    count = NotificationState().unread(parse_history(history))
+    paused = properties.get("paused")
+    if paused is True or (paused is not False and query("is-paused") == "true"):
+        return "%{T2}\uf1f6%{T-} DND"
+    count = 0
+    if properties.get("historyLength") != 0:
+        rc, history = read_history()
+        if rc != 0:
+            return "%{T2}\uf0f3%{T-} --"
+        count = NotificationState().unread(parse_history(history))
     for queue in ("displayed", "waiting"):
-        value = query("count", queue)
-        count = min(1000, count + bounded_badge_count(value))
+        length = properties.get(f"{queue}Length")
+        if type(length) is not int or length < 0:
+            length = bounded_badge_count(query("count", queue))
+        count = min(1000, count + length)
     return "%{T2}\uf0f3%{T-}" + (" 999+" if count > 999 else f" {count}" if count else "")
 
 

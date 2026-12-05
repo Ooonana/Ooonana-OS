@@ -268,6 +268,7 @@ assert_contains "$env_file" "OOONANA_KERNEL=$tmp/out/custom-vmlinuz"
 assert_contains "$env_file" "OOONANA_KERNEL_SOURCE=$tmp/source"
 assert_contains "$env_file" "OOONANA_KERNEL_DEFCONFIG=x86_64_defconfig"
 assert_contains "$env_file" "OOONANA_KERNEL_CONFIG=$tmp/out/config-ooonana"
-assert_contains "$env_file" "OOONANA_KERNEL_CONFIG_SHA256="
+assert_contains "$env_file" "OOONANA_KERNEL_CONFIG_SHA256=$(sha256sum "$tmp/out/config-ooonana" | awk '{ print $1 }')"
+assert_contains "$env_file" "OOONANA_KERNEL_SHA256=$(sha256sum "$tmp/out/custom-vmlinuz" | awk '{ print $1 }')"
 
 printf 'ok kernel-build\n'

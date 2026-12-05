@@ -53,12 +53,12 @@ with patch.object(service_status.subprocess, 'run') as mocked:
 source = (root / 'scripts/build-full-i3-rootfs.sh').read_text()
 functions = re.findall(r'^bluez_ready\(\) \{\n.*?^\}', source, re.M | re.S)
 assert len(functions) == 2
-for function in functions:
+for index, function in enumerate(functions):
     for owner_rc, endpoint_rc, expected in ((0, 0, 0), (0, 1, 1), (0, 124, 1), (1, 0, 1)):
         fixture = '''
 process_running() { return 0; }
 running() { return 0; }
-dbus_ready() { return 0; }
+dbus_ready() { return BUS_RC; }
 run_limited() { shift; "$@"; }
 fixture_send() {
   case "$*" in
@@ -66,7 +66,7 @@ fixture_send() {
     *Peer.Ping*) case "$*" in *--dest=:1.42*) return ENDPOINT_RC ;; *) return 99 ;; esac ;;
   esac
 }
-'''.replace('OWNER_RC', str(owner_rc)).replace('ENDPOINT_RC', str(endpoint_rc))
+'''.replace('OWNER_RC', str(owner_rc)).replace('ENDPOINT_RC', str(endpoint_rc)).replace('BUS_RC', str(index))
         completed = subprocess.run(['sh', '-c', fixture + function.replace('dbus-send', 'fixture_send') + '\nbluez_ready\n'],
                                    capture_output=True, text=True, timeout=3)
         assert (completed.returncode == 0) == (expected == 0), (owner_rc, endpoint_rc, completed.stderr)

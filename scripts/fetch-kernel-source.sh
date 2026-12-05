@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/common.sh"
 
 WORK_DIR="$(ooonana_default_build_dir)"
-VERSION="${OOONANA_KERNEL_VERSION:-6.18.37}"
+VERSION="${OOONANA_KERNEL_VERSION:-6.18.66}"
 SOURCE_DIR="$WORK_DIR/linux"
 ARCHIVE="$WORK_DIR/linux-$VERSION.tar.xz"
 TARBALL=""
@@ -24,7 +24,7 @@ Usage:
 
 Options:
   --work-dir PATH    Build directory (default: /var/tmp/ooonana-os/build)
-  --version VERSION  Linux version (default: 6.18.37)
+  --version VERSION  Linux version (default: 6.18.66)
   --source-dir PATH  Source output directory (default: WORK_DIR/linux)
   --archive PATH     Download archive path (default: WORK_DIR/linux-VERSION.tar.xz)
   --tarball PATH     Use existing tarball instead of downloading
@@ -87,6 +87,12 @@ EOF
 main() {
   ooonana_require_linux
   ooonana_require_commands mkdir rm tar
+
+  # Kernel.org's 6.18.66 tarball, verified against the maintainer signature.
+  if [[ "$VERSION" == 6.18.66 && -z "$SHA256" ]]; then
+    SHA256=ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9
+  fi
+  [[ -z "$SHA256" ]] || ooonana_require_command sha256sum
 
   [[ -n "$URL" ]] || URL="$(default_url)"
   if [[ -n "$TARBALL" ]]; then

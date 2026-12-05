@@ -153,6 +153,18 @@ with tempfile.TemporaryDirectory(prefix='ooonana-audit-') as temporary:
     assert command(['bash', '-c', code, 'probe', str(kernel/'out')]).returncode == 0
     (kernel/'out/kernel.env').write_text('OOONANA_KERNEL_VERSION=6.18.37\nOOONANA_KERNEL_VERSION=6.18.37\n')
     assert command(['bash', '-c', code, 'probe', str(kernel/'out')]).returncode != 0
+    config = kernel/'out/config'
+    binary = kernel/'out/vmlinuz'
+    manifest = ('OOONANA_KERNEL_VERSION=6.18.37\n'
+                f'OOONANA_KERNEL_CONFIG_SHA256={hashlib.sha256(config.read_bytes()).hexdigest()}\n'
+                f'OOONANA_KERNEL_SHA256={hashlib.sha256(binary.read_bytes()).hexdigest()}\n')
+    (kernel/'out/kernel.env').write_text(manifest)
+    assert command(['bash', '-c', code, 'probe', str(kernel/'out')]).returncode == 0
+    for cached in (config, binary):
+        original = cached.read_bytes()
+        cached.write_bytes(original + b'\nchanged\n')
+        assert command(['bash', '-c', code, 'probe', str(kernel/'out')]).returncode != 0
+        cached.write_bytes(original)
 
 spec = importlib.util.spec_from_file_location('ooonana_ai', ROOT/'packages/ooonana/usr/lib/ooonana/ai/ooonana_ai.py')
 ai = importlib.util.module_from_spec(spec)

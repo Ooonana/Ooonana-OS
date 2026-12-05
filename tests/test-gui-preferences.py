@@ -64,9 +64,10 @@ with tempfile.TemporaryDirectory() as directory:
     notification_utils.read_history = lambda: (0, '[ [{"id":3,"timestamp":100,"appname":"Test","summary":"Ready","body":"Plain text"}] ]')
     from types import SimpleNamespace
     notification_utils.subprocess.run = lambda command, **_kwargs: SimpleNamespace(returncode=0, stdout="false" if command[1] == "is-paused" else "0")
-    assert notification_utils.notification_badge().endswith(" 1")
-    notification_utils.NotificationState().mark_read([message])
-    assert not notification_utils.notification_badge().endswith(" 1")
+    with patch.object(notification_utils, "read_queue_properties", return_value={}):
+        assert notification_utils.notification_badge().endswith(" 1")
+        notification_utils.NotificationState().mark_read([message])
+        assert not notification_utils.notification_badge().endswith(" 1")
     notification_utils.read_history, notification_utils.subprocess.run = original_history, original_run
 
 source = (root / "packages/ooonana/usr/lib/ooonana/ui/ai_app.py").read_text()

@@ -30,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("rootfs", type=Path)
     parser.add_argument("--kernel-config", type=Path,
                         help="Resolved target kernel config; required for compressed firmware")
+    parser.add_argument("--without-chromium", action="store_true")
     return parser.parse_args()
 
 
@@ -134,6 +135,15 @@ def main() -> int:
         print(f"not a rootfs: {root}", file=sys.stderr)
         return 2
 
+    if args.without_chromium:
+        if command_path("chromium") or rooted("/usr/lib/chromium").exists():
+            fail("Chromium payload found in slim rootfs")
+        for name in ("chromium", "chromium-common"):
+            if rooted(f"/var/lib/ooonana/packages/installed/{name}.pkg").exists():
+                fail(f"Package {name} installed in slim rootfs")
+    else:
+        check_command("chromium")
+
     required_commands = (
         "init",
         "dbus-run-session",
@@ -148,7 +158,6 @@ def main() -> int:
         "polybar",
         "xterm",
         "alacritty",
-        "chromium",
         "nemo",
         "python3",
         "nmcli",
