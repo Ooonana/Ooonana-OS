@@ -2268,7 +2268,7 @@ select_grub_kernel() (
       paths++
       if ($3 !~ /^root=(PARTUUID|UUID)=[0-9A-Fa-f-]+$/) next
       sub(/^[ \t]*linux[ \t]+\/boot\/vmlinuz[ \t]+/, "")
-      if ($0 ~ /^[A-Za-z0-9_./:=,+%@[:blank:]-]+$/) args = $0
+      if ($0 ~ /^[A-Za-z0-9_.\/:=,+%@ \t-]+$/) args = $0
     }
     END { if (menus != 1 || paths != 1 || args == "") exit 1; print args }
   ' "$grub")" || die 'cannot determine the Ooonana GRUB kernel arguments'
