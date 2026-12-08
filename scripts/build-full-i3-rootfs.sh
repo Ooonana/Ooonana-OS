@@ -134,6 +134,11 @@ is_wsl_session() {
   return 1
 }
 
+display_failure() {
+  printf 'Ooonana desktop: Display failed. %s\nRetry desktop with start-ooonana-i3.\n' "$1" >&2
+  return 1
+}
+
 run_nested_i3() {
   command -v Xephyr >/dev/null 2>&1 || {
     echo 'WSLg full desktop needs Xephyr: ooonana update && ooonana get xorg-server-xephyr' >&2
@@ -190,15 +195,15 @@ run_nested_i3() {
       break
     fi
   done
-  [ -n "$nested_number" ] || { echo 'start-ooonana-i3: no free nested display' >&2; return 1; }
+  [ -n "$nested_number" ] || { display_failure 'No free nested display.'; return 1; }
   Xephyr ":$nested_number" -screen 1280x800 -nolisten tcp -br -noreset -title 'Ooonana OS i3' &
   xephyr_pid=$!
   trap 'kill "$xephyr_pid" 2>/dev/null || true; wait "$xephyr_pid" 2>/dev/null || true' EXIT INT TERM
   tries=0
   while [ ! -S "/tmp/.X11-unix/X$nested_number" ]; do
-    kill -0 "$xephyr_pid" 2>/dev/null || { echo 'start-ooonana-i3: Xephyr exited' >&2; return 1; }
+    kill -0 "$xephyr_pid" 2>/dev/null || { display_failure 'Xephyr exited.'; return 1; }
     tries=$((tries + 1))
-    [ "$tries" -le 50 ] || { echo 'start-ooonana-i3: Xephyr timed out' >&2; return 1; }
+    [ "$tries" -le 50 ] || { display_failure 'Xephyr timed out.'; return 1; }
     sleep 0.1
   done
   export DISPLAY=":$nested_number"
@@ -4098,6 +4103,10 @@ export XDG_SESSION_DESKTOP=ooonana
 export DESKTOP_SESSION=ooonana
 export OOONANA_WINDOW_CONTROLS="${OOONANA_WINDOW_CONTROLS:-left}"
 
+if [ -z "${OOONANA_LAUNCH_STATUS:-}" ]; then
+  exec python3 /usr/lib/ooonana/desktop_launch.py "$0" "$@"
+fi
+
 if command -v ooonana-input-method >/dev/null 2>&1; then
   eval "$(ooonana-input-method --env)"
 fi
@@ -4108,6 +4117,17 @@ if [ -z "${OOONANA_DBUS_SESSION:-}" ] &&
   export OOONANA_DBUS_SESSION=1
   exec dbus-run-session -- "$0" "$@"
 fi
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || ! timeout 3 gdbus call --session \
+  --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+  --method org.freedesktop.DBus.ListNames >/dev/null 2>&1; then
+  echo 'Session bus did not respond' >&2
+  exit 1
+fi
+launch_status="$OOONANA_LAUNCH_STATUS"
+launch_socket="$OOONANA_LAUNCH_SOCKET"
+unset OOONANA_LAUNCH_STATUS OOONANA_LAUNCH_SOCKET
+printf '%s\n' prepare > "$launch_status"
 
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
   dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP \
@@ -4138,7 +4158,8 @@ if command -v ooonana-window-controls >/dev/null 2>&1; then
   ooonana-window-controls >"${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ooonana/window-controls.log" 2>&1 &
 fi
 
-exec i3
+printf '%s\n' i3 > "$launch_status"
+I3SOCK="$launch_socket" exec i3
 EOF
 
   install -D -m 0755 /dev/stdin "$ROOTFS/usr/bin/ooonana-i3-installer-session" <<'EOF'
@@ -4702,7 +4723,7 @@ install_current_backend_checks() {
   install -D -m 0644 "$ROOT/packages/ooonana/usr/share/ooonana/input-method-profile" \
     "$ROOTFS/usr/share/ooonana/input-method-profile"
   install -D -m 0755 "$ROOT/packages/ooonana/usr/sbin/ooonana-install" "$ROOTFS/usr/sbin/ooonana-install"
-  for file in xsettings_session.py legacy_gtk_style.py lock_screen.py lock_readiness.py session_control.py session_services.py input_method.py tray_model.py tray_service.py legacy_tray.py package_progress.py power_profile.py panel_status.py boot_timing.sh; do
+  for file in xsettings_session.py legacy_gtk_style.py lock_screen.py lock_readiness.py desktop_launch.py session_control.py session_services.py input_method.py tray_model.py tray_service.py legacy_tray.py package_progress.py power_profile.py panel_status.py boot_timing.sh; do
     install -D -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/$file" \
       "$ROOTFS/usr/lib/ooonana/$file"
   done

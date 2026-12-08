@@ -697,6 +697,8 @@ wsl.exe -d Ooonana -- /usr/bin/start-ooonana-i3 --nested
 
 WSLg shows the full i3 desktop inside a Xephyr window. `--nested` needs `xorg-server-xephyr` and uses a private X socket namespace because WSLg mounts its socket directory read-only. Normal launch starts Ooonana audio services; `OOONANA_NO_AUDIO=1` is only a test override. Close i3 with Super+Shift+E or its window close button.
 
+Desktop startup reports display, session bus, and i3 readiness. If startup stops, use **Retry desktop** in the recovery window. A failed inherited session bus is replaced with a private bus on retry. If X11 cannot open, check the terminal message, restore the display, and run `start-ooonana-i3` again.
+
 Desktop workspace/window shortcuts:
 
 - `Super+1…9/0`: select workspace 1…9/10; add `Shift` to move selected window.
@@ -1447,6 +1449,10 @@ ooonana update && ooonana upgrade
 
 Open **Settings → System → Open Updates** for the same workflow on the
 desktop. A major Core upgrade on Live requires a fresh ISO.
+
+Core 0.10.12.3 adds desktop startup diagnostics and **Retry desktop**. Run
+`ooonana update && ooonana upgrade ooonana-core`, then start a fresh desktop
+session to load the new launcher.
 
 Core 0.10.12.1 shows package-check progress at the start of `ooonana upgrade`.
 

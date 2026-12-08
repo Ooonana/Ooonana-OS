@@ -173,13 +173,15 @@ with tempfile.TemporaryDirectory() as temporary:
     (prefix / "var/tmp").chmod(0o1777)
     for helper in ("ooonana", "ooonana-memory", "ooonana-panel-start", "ooonana-xsettings",
                    "ooonana-lock", "ooonana-session", "ooonana-session-services", "ooonana-session-guard", "ooonana-input-method", "ooonana-tray", "ooonana-controls", "ooonana-shell", "ooonana-window-list", "ooonana-shutdown-cleanup",
-                   "ooonana-storage-watch", "ooonana-persistence", "gzip", "gdbus"):
+                   "ooonana-storage-watch", "ooonana-persistence", "start-ooonana-i3",
+                   "ooonana-i3-session", "gzip", "gdbus"):
         path = prefix / "usr/bin" / helper
         path.write_text('#!/bin/sh\necho "ooonana 0.9.9"\n')
         path.chmod(0o755)
     assets = (
         "usr/lib/ooonana/xsettings_session.py", "usr/lib/ooonana/legacy_gtk_style.py",
         "usr/lib/ooonana/lock_screen.py", "usr/lib/ooonana/lock_readiness.py",
+        "usr/lib/ooonana/desktop_launch.py",
         "usr/lib/ooonana/session_control.py",
         "usr/lib/ooonana/session_services.py", "etc/elogind/logind.conf.d/90-ooonana.conf",
         "usr/lib/ooonana/input_method.py", "usr/share/ooonana/input-method-profile",
@@ -212,7 +214,8 @@ with tempfile.TemporaryDirectory() as temporary:
     check_healthcheck()
     # Keep production guards strict: absent/non-executable helpers and absent/
     # empty assets must still fail. Only this disposable fixture changed.
-    for helper in ("ooonana-xsettings", "ooonana-lock", "ooonana-tray", "ooonana-controls"):
+    for helper in ("ooonana-xsettings", "ooonana-lock", "ooonana-tray", "ooonana-controls",
+                   "start-ooonana-i3", "ooonana-i3-session"):
         path = prefix / "usr/bin" / helper
         saved = path.read_bytes()
         path.unlink()

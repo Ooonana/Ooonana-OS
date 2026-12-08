@@ -158,10 +158,11 @@ cli="${prefix%/}/usr/bin/ooonana"
   echo 'core healthcheck: /var/tmp missing or unsafe permissions' >&2; exit 1;
 }
 [ "$("$cli" version)" = "ooonana ${OOONANA_PKG_VERSION}" ]
-for helper in ooonana-memory ooonana-panel-start ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-window-list ooonana-shutdown-cleanup ooonana-storage-watch ooonana-persistence gzip gdbus; do
+for helper in ooonana-memory ooonana-panel-start ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-window-list ooonana-shutdown-cleanup ooonana-storage-watch ooonana-persistence start-ooonana-i3 ooonana-i3-session gzip gdbus; do
   [ -x "${prefix%/}/usr/bin/$helper" ] || { echo "core healthcheck: missing $helper" >&2; exit 1; }
 done
 for asset in usr/lib/ooonana/xsettings_session.py usr/lib/ooonana/legacy_gtk_style.py usr/lib/ooonana/lock_screen.py usr/lib/ooonana/lock_readiness.py \
+  usr/lib/ooonana/desktop_launch.py \
   usr/lib/ooonana/session_services.py etc/elogind/logind.conf.d/90-ooonana.conf \
   usr/lib/ooonana/session_control.py usr/lib/ooonana/input_method.py usr/share/ooonana/input-method-profile \
   usr/lib/ooonana/tray_model.py usr/lib/ooonana/tray_service.py usr/lib/ooonana/legacy_tray.py usr/lib/ooonana/ui/tray_app.py \

@@ -238,6 +238,7 @@ ooonana-wireless-diagnose|/usr/bin/ooonana-wireless-diagnose|0100755
 ooonana-service-repair|/usr/bin/ooonana-service-repair|0100755
 ooonana-service-watchdog|/usr/bin/ooonana-service-watchdog|0100755
 boot_timing.sh|/usr/lib/ooonana/boot_timing.sh|0100644
+desktop_launch.py|/usr/lib/ooonana/desktop_launch.py|0100644
 ooonana-run-admin|/usr/bin/ooonana-run-admin|0100755
 start-ooonana-i3|/usr/bin/start-ooonana-i3|0100755
 ooonana-apps|/usr/bin/ooonana-apps|0100755
@@ -357,6 +358,7 @@ EOF
   extract_block '$ROOTFS/usr/bin/ooonana-service-repair' "$payload/ooonana-service-repair"
   extract_block '$ROOTFS/usr/bin/ooonana-service-watchdog' "$payload/ooonana-service-watchdog"
   install -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/boot_timing.sh" "$payload/boot_timing.sh"
+  install -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/desktop_launch.py" "$payload/desktop_launch.py"
   extract_block '$ROOTFS/usr/bin/ooonana-run-admin' "$payload/ooonana-run-admin"
   extract_block '$ROOTFS/usr/bin/start-ooonana-i3' "$payload/start-ooonana-i3"
   extract_block '$ROOTFS/usr/bin/ooonana-apps' "$payload/ooonana-apps"
