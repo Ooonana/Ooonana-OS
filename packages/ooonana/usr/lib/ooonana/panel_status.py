@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 
+import gi
 from gi.repository import Gio, GLib
 
 
@@ -210,11 +211,22 @@ class AudioEvents:
 
 def main(kind, command):
     loop = GLib.MainLoop()
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        add_signal = GLibUnix.signal_add
+    except (AttributeError, ImportError, ValueError):
+        add_signal = GLib.unix_signal_add
+
+    def stop(*_args):
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
     for sig in (signal.SIGINT, signal.SIGTERM):
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, loop.quit)
+        add_signal(GLib.PRIORITY_DEFAULT, sig, stop)
     # A crashed bar may close the pipe without signaling its script.
     GLib.io_add_watch(sys.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_ERR | GLib.IO_HUP,
-                      lambda *_args: loop.quit())
+                      stop)
     label = Label(kind, command, loop)
     watcher = WifiEvents(label.changed) if kind == "wifi" else AudioEvents(label.changed)
     try:

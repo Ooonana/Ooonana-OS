@@ -1450,6 +1450,10 @@ ooonana update && ooonana upgrade
 Open **Settings → System → Open Updates** for the same workflow on the
 desktop. A major Core upgrade on Live requires a fresh ISO.
 
+Core 0.10.12.4 restores the panel volume label on newer GLib versions and
+uses WSLg's audio server during nested desktop startup. Run
+`ooonana update && ooonana upgrade`, then restart the desktop session.
+
 Core 0.10.12.3 adds desktop startup diagnostics and **Retry desktop**. Run
 `ooonana update && ooonana upgrade ooonana-core`, then start a fresh desktop
 session to load the new launcher.

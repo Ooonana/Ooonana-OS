@@ -200,10 +200,9 @@ def main():
     try:
         gi.require_version("GLibUnix", "2.0")
         from gi.repository import GLibUnix
-    except (ImportError, ValueError):
-        add_signal = GLib.unix_signal_add
-    else:
         add_signal = GLibUnix.signal_add
+    except (AttributeError, ImportError, ValueError):
+        add_signal = GLib.unix_signal_add
 
     ok, _ = Gtk.init_check(None)
     if not ok:

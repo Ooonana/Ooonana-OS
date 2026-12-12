@@ -501,6 +501,7 @@ assert_contains "$i3_session" "--user-session"
 assert_contains "$i3_session" 'CDPATH= cd -- "$HOME"'
 assert_contains "$i3_session" 'desktop home unavailable'
 assert_contains "$i3_session" "ooonana-audio-start"
+assert_contains "$i3_session" 'export PULSE_SERVER=unix:/mnt/wslg/PulseServer'
 assert_contains "$i3_session" 'export LANG="${LANG:-C.UTF-8}"'
 assert_contains "$i3_session" 'source_authority="${XAUTHORITY:-${HOME:-/root}/.Xauthority}"'
 assert_contains "$i3_session" 'export XAUTHORITY="$target_authority"'
@@ -518,6 +519,7 @@ assert_contains "$audio_start" "alsactl restore"
 assert_contains "$audio_start" 'if [ "${1:-}" = "--restart" ]'
 assert_contains "$audio_start" "wait_for_audio_card"
 assert_contains "$audio_start" "OOONANA_AUDIO_WAIT_SECONDS"
+assert_contains "$audio_start" 'exec timeout 3 pactl info'
 audio_probe="$(<"$rootfs/usr/bin/ooonana-audio-hardware-reprobe")"
 assert_contains "$audio_probe" "/proc/cmdline"
 assert_contains "$audio_probe" "/sys/module/snd_intel_dspcfg/parameters/dsp_driver"

@@ -1,6 +1,11 @@
 #!/bin/sh
 set -u
 
+# WSLg manages its own PulseAudio server and can run without an ALSA card.
+if [ "${PULSE_SERVER:-}" = "unix:/mnt/wslg/PulseServer" ] && [ -S /mnt/wslg/PulseServer ]; then
+  exec timeout 3 pactl info >/dev/null 2>&1
+fi
+
 uid="$(id -u 2>/dev/null || echo 0)"
 runtime="${XDG_RUNTIME_DIR:-/run/user/$uid}"
 state="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ooonana"

@@ -4103,6 +4103,11 @@ export XDG_SESSION_DESKTOP=ooonana
 export DESKTOP_SESSION=ooonana
 export OOONANA_WINDOW_CONTROLS="${OOONANA_WINDOW_CONTROLS:-left}"
 
+# The nested WSLg launcher can cross an admin environment reset.
+if [ -z "${PULSE_SERVER:-}" ] && [ -S /mnt/wslg/PulseServer ]; then
+  export PULSE_SERVER=unix:/mnt/wslg/PulseServer
+fi
+
 if [ -z "${OOONANA_LAUNCH_STATUS:-}" ]; then
   exec python3 /usr/lib/ooonana/desktop_launch.py "$0" "$@"
 fi
@@ -4131,7 +4136,7 @@ printf '%s\n' prepare > "$launch_status"
 
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
   dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP \
-    XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_RUNTIME_DIR \
+    XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_RUNTIME_DIR PULSE_SERVER \
     GTK_IM_MODULE QT_IM_MODULE XMODIFIERS GTK_IM_MODULE_FILE >/dev/null 2>&1 || true
 fi
 

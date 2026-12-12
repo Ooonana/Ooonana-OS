@@ -144,9 +144,10 @@ else:
             owner = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)
             name("RequestName", GLib.Variant("(su)", (service, 0)))
             for kind in ("wifi", "audio"):
-                with (root / (kind + ".output")).open("w") as output:
+                with ((root / (kind + ".output")).open("w") as output,
+                      (root / (kind + ".diagnostics")).open("w") as diagnostics):
                     processes.append(subprocess.Popen([sys.executable, "-B", str(STATUS), kind, str(root / kind)],
-                                                      stdout=output, env=env))
+                                                      stdout=output, stderr=diagnostics, env=env))
             label("wifi", "Lab")
             label("audio", "40%")
             with connect_fifo("pactl") as pulse:
@@ -203,6 +204,9 @@ else:
             bus.stdout.close()
         wait(lambda: all(not Path(f"/proc/{pid}").exists() for pid in (root / "children").read_text().splitlines()),
              "status watcher left a subscription process running")
+        for kind in ("wifi", "audio"):
+            diagnostics = (root / (kind + ".diagnostics")).read_text(encoding="utf-8")
+            assert not diagnostics, f"{kind} watcher wrote to the panel: {diagnostics}"
     print("ok panel status: idle, event filtering, coalescing, service recovery and child cleanup")
 
 
