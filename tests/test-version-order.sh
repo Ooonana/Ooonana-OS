@@ -21,10 +21,19 @@ compare_files() {
 [[ "$(compare 100000000000000000001 100000000000000000000)" == '>' ]]
 eval "$(sed -n '/^version_order_script() {$/,/^}$/p' "$CLI")"
 eval "$(sed -n '/^version_compare() {$/,/^}$/p' "$CLI")"
+eval "$(sed -n '/^version_is_newer() {$/,/^}$/p' "$CLI")"
 eval "$(sed -n '/^select_best_index_entries() {$/,/^}$/p' "$CLI")"
 SCRIPT_DIR="$ROOT/packages/ooonana/usr/bin"
-have() { return 1; } # Exercise no-APK comparison without host dependencies.
+have() { printf '%s\n' "$1" >>"$work/probes"; return 1; }
 [[ "$(version_compare 1.9 1.10)" == '<' ]]
+PKG_VERSION_ENGINE=""
+version_is_newer 1.9 1.10
+version_is_newer 2.0-r9 2.0-r10
+[[ "$(<"$work/probes")" == apk ]]
+have() { [[ "$1" == apk ]]; }
+apk() { printf '>\n'; } # Deliberately disagree with the portable comparator.
+PKG_VERSION_ENGINE=""
+if version_is_newer 1.9 1.10; then exit 1; fi
 printf 'first\tdemo\t1.9\tarchive\tOld\nsecond\tdemo\t1.10\tarchive\tNew\nfirst\ttie\t2\tbundle\tFirst\nsecond\ttie\t2\tbundle\tSecond\n' >"$work/input"
 select_best_index_entries "$work/input" "$work/gnu"
 mkdir "$work/bin"

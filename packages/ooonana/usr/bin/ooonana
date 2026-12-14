@@ -1431,7 +1431,7 @@ version_compare() {
   left="$1"
   right="$2"
   [ "$left" != "$right" ] || { printf '=\n'; return 0; }
-  if have apk; then
+  if [ "${3:-}" = apk ]; then
     result="$(apk version -t "$left" "$right" 2>/dev/null || true)"
     case "$result" in
       '<'|'>'|'=') printf '%s\n' "$result"; return 0 ;;
@@ -1440,8 +1440,14 @@ version_compare() {
   LC_ALL=C awk -v mode=compare -v left="$left" -v right="$right" -f "$(version_order_script)"
 }
 
+PKG_VERSION_ENGINE=""
 version_is_newer() {
-  [ "$(version_compare "$1" "$2")" = '<' ]
+  # Probe outside the command substitution. A missing apk can otherwise
+  # walk every Windows PATH entry once per mirror row in a WSL build.
+  if [ -z "$PKG_VERSION_ENGINE" ]; then
+    if have apk; then PKG_VERSION_ENGINE=apk; else PKG_VERSION_ENGINE=awk; fi
+  fi
+  [ "$(version_compare "$1" "$2" "$PKG_VERSION_ENGINE")" = '<' ]
 }
 
 sha256_file() {
