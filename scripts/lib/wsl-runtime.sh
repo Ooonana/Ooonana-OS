@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Ooonana WSL runtime guards. Embedded in the local adapter, not ISO payload.
 # Optional prefix is for owned offline fixtures; live launch always uses /run.
 ooonana_wsl_runtime_parent_safe() (

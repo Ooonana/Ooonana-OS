@@ -16,7 +16,14 @@ from common import Gdk, Gtk, Pango, apply_theme
 import wifi_app as wifi
 import bluetooth_app as bluetooth
 import notifications_app as notifications
-from wireless_utils import radio_time
+import wireless_utils
+
+# Synthetic scans can predate boot on a fresh runner. Keep the fixture clock
+# independent of system uptime and the time required to start i3.
+def radio_time():
+    return 3600.0
+
+wireless_utils.radio_time = radio_time
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)

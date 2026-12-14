@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.4"
+VERSION="0.10.12.5"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -548,13 +548,13 @@ restore_pkg_transaction() (
     done <"$transaction/restore-list"
   fi
   while IFS= read -r entry; do
-    target="$(root_join "/$entry")"
+    target="${OOONANA_ROOT%/}/$entry"
     if [ ! -d "$target" ] || [ -L "$target" ]; then
       rm -f "$target" || return 1
     fi
   done <"$transaction/affected"
-  sed '1!G;h;$!d' "$transaction/new-dirs" | while IFS= read -r entry; do
-    rmdir "$(root_join "/$entry")" 2>/dev/null || true
+  reverse_manifest "$transaction/new-dirs" | while IFS= read -r entry; do
+    rmdir "${OOONANA_ROOT%/}/$entry" 2>/dev/null || true
   done
   if [ -f "$transaction/payload.tar" ]; then
     tar -xpf "$transaction/payload.tar" -C "$OOONANA_ROOT" || return 1
@@ -1229,7 +1229,7 @@ load_repo_source_file() {
 }
 
 repo_sources() {
-  local source_file external
+  local source_file external entries
   external=0
   for source_file in "$SOURCES_DIR"/*.repo; do
     [ -f "$source_file" ] || continue
@@ -1241,16 +1241,17 @@ repo_sources() {
     printf 'builtin\t%s\t%s\n' "$REPO_DIR" "${OOONANA_BUILTIN_REPO_KEY:-}"
     return 0
   fi
-  {
+  # A pipeline to awk would hide a source validation failure in POSIX sh.
+  # Validate the full list before emitting anything or refreshing the index.
+  entries="$(
     printf 'builtin\t%s\t%s\n' "$REPO_DIR" "${OOONANA_BUILTIN_REPO_KEY:-}"
-    if [ -d "$SOURCES_DIR" ]; then
-      for source_file in "$SOURCES_DIR"/*.repo; do
-        [ -f "$source_file" ] || continue
-        load_repo_source_file "$source_file"
-        printf '%s\t%s\t%s\n' "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" "$OOONANA_REPO_KEY"
-      done
-    fi
-  } | awk '!seen[$0]++'
+    for source_file in "$SOURCES_DIR"/*.repo; do
+      [ -f "$source_file" ] || continue
+      load_repo_source_file "$source_file"
+      printf '%s\t%s\t%s\n' "$OOONANA_REPO_NAME" "$OOONANA_REPO_URI" "$OOONANA_REPO_KEY"
+    done
+  )" || return 1
+  printf '%s\n' "$entries" | awk '!seen[$0]++'
 }
 
 repo_checksum_entry_missing() {
@@ -1746,7 +1747,7 @@ cmd_repo_doctor_one() {
 
 cmd_repo_doctor() {
   ensure_pkg_dirs
-  sources_tmp="$CACHE_DIR/repo-doctor.tsv.$$"
+  sources_tmp="$CHECKSUM_CACHE_DIR/repo-doctor.tsv"
   repo_sources > "$sources_tmp"
   status=0
   while IFS='	' read -r repo_name repo_path repo_key; do
@@ -2147,15 +2148,21 @@ ensure_pkg_archive_available() {
   fi
 }
 
+reverse_manifest() {
+  # Visit children before their directories without repeatedly copying
+  # the entire accumulated manifest into a sed hold buffer.
+  awk '{ entries[NR] = $0 } END { for (i = NR; i; --i) print entries[i] }' "$1"
+}
+
 remove_pkg_archive_files() {
   id="$1"
   manifest="$(pkg_files_manifest "$id")"
   [ -f "$manifest" ] || return 0
 
-  sed '1!G;h;$!d' "$manifest" | while IFS= read -r entry; do
+  reverse_manifest "$manifest" | while IFS= read -r entry; do
     [ -n "$entry" ] || continue
     safe_manifest_entry "$entry" || die "unsafe manifest path in $id: $entry"
-    target="$(root_join "/$entry")"
+    target="${OOONANA_ROOT%/}/$entry"
     if [ -d "$target" ] && [ ! -L "$target" ]; then
       rmdir "$target" 2>/dev/null || true
     else
@@ -2566,14 +2573,17 @@ cmd_update() (
 )
 
 cmd_sources() {
-  repo_sources | while IFS='	' read -r repo_name repo_path repo_key; do
+  local sources_tmp
+  sources_tmp="$CHECKSUM_CACHE_DIR/sources.tsv"
+  repo_sources > "$sources_tmp"
+  while IFS='	' read -r repo_name repo_path repo_key; do
     [ -n "$repo_name" ] || continue
     if [ -n "${repo_key:-}" ]; then
       printf '%-12s %s key=%s\n' "$repo_name" "$repo_path" "$repo_key"
     else
       printf '%-12s %s\n' "$repo_name" "$repo_path"
     fi
-  done
+  done < "$sources_tmp"
 }
 
 cmd_clean() {
@@ -2817,7 +2827,7 @@ verify_pkg_files() {
   if [ -f "$manifest" ]; then
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
-      target="$(root_join "/$entry")"
+      target="${OOONANA_ROOT%/}/$entry"
       if [ ! -e "$target" ]; then
         printf 'missing /%s\n' "${entry#/}" >&2
         missing=1
@@ -3259,11 +3269,13 @@ cmd_upgrade() {
       safe_pkg_id "$id" || die "bad package id: $id"
       old_version="$(installed_pkg_version "$id")"
       load_pkg "$id"
+      if [ "$OOONANA_SECURITY_ONLY" -eq 1 ] && [ "$OOONANA_PKG_SECURITY" != 1 ]; then
+        printf 'not security-marked: %s\n' "$id"
+        continue
+      fi
       if needs_new_live_image "$old_version"; then
         [ "$explicit" -eq 0 ] || require_writable_boot_package "$old_version"
-        if [ "$OOONANA_SECURITY_ONLY" -eq 0 ] || [ "$OOONANA_PKG_SECURITY" = 1 ]; then
-          printf 'Fresh USB image required: %s %s -> %s\n' "$id" "$old_version" "$OOONANA_PKG_VERSION"
-        fi
+        printf 'Fresh USB image required: %s %s -> %s\n' "$id" "$old_version" "$OOONANA_PKG_VERSION"
         continue
       fi
       if [ "$check_major" -eq 1 ] && major_os_update "$id" "$old_version" "$OOONANA_PKG_VERSION"; then
@@ -3273,6 +3285,24 @@ cmd_upgrade() {
     done
     packages="$selected"
   fi
+  # The runtime also carries the Core record for migration and repair. When
+  # both are selected, enter through the bundle so it captures the old
+  # version before its dependency writes the new record. Otherwise the
+  # bundle's own health check would be skipped as "already current".
+  case " $packages " in
+    *" ooonana-core "*)
+      selected=""
+      local deferred_runtime=""
+      for id in $packages; do
+        if [ "$id" = ooonana-core-runtime ]; then
+          deferred_runtime=" $id"
+        else
+          selected="$selected $id"
+        fi
+      done
+      packages="$selected$deferred_runtime"
+      ;;
+  esac
   apply_package_changes upgrade "$dry_run" "$packages"
   finish_package_progress
   if [ "$dry_run" -eq 0 ] && [ -n "${OOONANA_MIGRATION_BASE:-}" ]; then
@@ -3281,7 +3311,7 @@ cmd_upgrade() {
 }
 
 cmd_update_status() {
-  local file id old new category
+  local stage repo_paths id old new category candidate
   show_package_storage
   printf 'update policy: major OS jumps require --allow-major; security-only requires repository markings\n'
   if [ -f "$(root_join /run/ooonana/reboot-required)" ]; then
@@ -3290,11 +3320,15 @@ cmd_update_status() {
   else
     printf 'reboot_required: no\n'
   fi
-  for file in "$INSTALLED_DIR"/*.pkg; do
-    [ -f "$file" ] || continue
-    id="${file##*/}"; id="${id%.pkg}"
-    old="$(installed_pkg_version "$id")"
-    new="$(available_pkg_version "$id" || true)"
+  set -- "$INSTALLED_DIR"/*.pkg
+  [ -f "$1" ] || return 0
+  stage="$CHECKSUM_CACHE_DIR/upgrade"
+  mkdir "$stage"
+  shortlist_upgrades "$stage" "$@"
+  repo_paths="$(cat "$stage/repos.tsv")"
+  while IFS='	' read -r id old candidate; do
+    [ "$candidate" = 1 ] || continue
+    new="$(available_pkg_version "$id" "$repo_paths" || true)"
     [ -n "$new" ] && version_is_newer "$old" "$new" || continue
     load_pkg "$id"
     category=minor
@@ -3304,7 +3338,7 @@ cmd_update_status() {
     fi
     if needs_new_live_image "$old"; then category="$category,fresh-USB-image"; fi
     printf '%s %s -> %s [%s]\n' "$id" "$old" "$new" "$category"
-  done
+  done < "$stage/check.tsv"
 }
 
 purge_pkg_config() {
@@ -3518,7 +3552,7 @@ replace_pkg_transaction() (
   : >"$transaction/preserved-configs"
   while IFS= read -r entry; do
     case "$entry" in etc/os-release|*/) continue ;; etc/*) ;; *) continue ;; esac
-    target="$(root_join "/$entry")"
+    target="${OOONANA_ROOT%/}/$entry"
     if [ -L "$target" ] || [ -f "$target" ]; then
       old_hash=""
       if [ -f "$baseline" ]; then
@@ -3532,7 +3566,7 @@ replace_pkg_transaction() (
   while IFS= read -r entry; do printf '%s.ooonana-new\n' "$entry"; done <"$transaction/preserved-configs" >>"$transaction/affected"
   while IFS= read -r entry; do
     safe_manifest_entry "$entry" || die "unsafe replacement path: $entry"
-    target="$(root_join "/$entry")"
+    target="${OOONANA_ROOT%/}/$entry"
     if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
       printf '%s\n' "$entry" >> "$transaction/backup-list"
     elif [ ! -e "$target" ]; then
@@ -3567,7 +3601,7 @@ replace_pkg_transaction() (
   fi
   record_config_baseline "$id"
   while IFS= read -r entry; do
-    target="$(root_join "/$entry")"
+    target="${OOONANA_ROOT%/}/$entry"
     if [ -e "$target" ] || [ -L "$target" ]; then
       rm -f "$target.ooonana-new"
       cp -a "$target" "$target.ooonana-new"

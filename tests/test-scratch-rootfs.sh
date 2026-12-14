@@ -106,7 +106,10 @@ assert_contains "$(<"$rootfs/etc/inittab")" '::shutdown:/usr/bin/ooonana-shutdow
 assert_contains "$wsl_conf" "[boot]"
 assert_contains "$wsl_conf" "systemd=false"
 assert_contains "$wsl_conf" "[user]"
-assert_contains "$wsl_conf" "default=root"
+assert_contains "$wsl_conf" "default=ooonana"
+assert_contains "$passwd" 'ooonana:x:1000:1000:Ooonana Live User:/home/ooonana:/bin/sh'
+core_version="$(sh "$rootfs/usr/bin/ooonana" version | awk '{print $2}')"
+assert_contains "$(<"$rootfs/var/lib/ooonana/packages/installed/ooonana-core.pkg")" "OOONANA_PKG_VERSION=\"$core_version\""
 assert_contains "$wsl_conf" "[automount]"
 assert_contains "$wsl_conf" "mountFsTab=false"
 assert_contains "$(<"$rootfs/etc/profile")" "/etc/profile.d"

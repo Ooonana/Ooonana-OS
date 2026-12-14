@@ -1450,6 +1450,12 @@ ooonana update && ooonana upgrade
 Open **Settings → System → Open Updates** for the same workflow on the
 desktop. A major Core upgrade on Live requires a fresh ISO.
 
+Core 0.10.12.5 speeds up package checks and file verification, keeps the
+Core and runtime records in sync, and reports incomplete refreshes in
+Updates, Packages, and Health. It also improves Wi-Fi forms, signal maps,
+and recovery dialogs on small screens. Run `ooonana update && ooonana upgrade`
+and restart the desktop session. No fresh ISO is needed for this patch.
+
 Core 0.10.12.4 restores the panel volume label on newer GLib versions and
 uses WSLg's audio server during nested desktop startup. Run
 `ooonana update && ooonana upgrade`, then restart the desktop session.

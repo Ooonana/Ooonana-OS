@@ -34,8 +34,13 @@ class SignalMapWindow(Gtk.Window):
                 filters.pack_start(toggle, False, False, 0)
             root.pack_start(filters, False, False, 0)
 
+        # Keep the filters and window controls reachable when large text
+        # pushes the stacked plot and details beyond the available height.
+        viewport = Gtk.ScrolledWindow()
+        viewport.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        root.pack_start(viewport, True, True, 0)
         self.layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.pack_start(self.layout, True, True, 0)
+        viewport.add(self.layout)
         self.plot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.layout.pack_start(self.plot, False, True, 0)
         self.area = Gtk.DrawingArea()
@@ -83,7 +88,8 @@ class SignalMapWindow(Gtk.Window):
         self.update_readings()
 
     def resize_layout(self, _window, allocation):
-        spread = allocation.width >= 610
+        # Two 248px panes plus the gap, borders and scrollbar allowance.
+        spread = allocation.width >= 560
         orientation = Gtk.Orientation.HORIZONTAL if spread else Gtk.Orientation.VERTICAL
         if self.layout.get_orientation() != orientation:
             self.layout.set_orientation(orientation)
@@ -163,7 +169,9 @@ class SignalMapWindow(Gtk.Window):
             peers = len(items) - routers
             count = f"{routers} {'access point' if routers == 1 else 'access points'} · {peers} LAN {'peer' if peers == 1 else 'peers'}"
         else:
-            count = f"{len(items)} {'device' if len(items) == 1 else 'devices'} · {len(self.measured)} with signal readings"
+            readings = len(self.measured)
+            count = (f"{len(items)} {'device' if len(items) == 1 else 'devices'} · "
+                     f"{readings} signal {'reading' if readings == 1 else 'readings'}")
         self.legend.set_text(count)
         if self.measured:
             hint = "Stronger signals sit inward. Angles are illustrative."

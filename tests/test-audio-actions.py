@@ -17,7 +17,7 @@ except (ImportError, ValueError):
         Pango=SimpleNamespace(),
         **{name: (lambda *_args, **_kwargs: None) for name in (
             "apply_theme", "button", "confirmation_dialog", "flow_row", "fit_dialog", "header", "label", "launch", "more_actions",
-            "message", "run", "run_async", "run_async_task",
+            "message", "run", "run_async", "run_async_task", "window_is_visible",
         )},
     )
 

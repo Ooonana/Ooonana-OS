@@ -144,6 +144,20 @@ mkdir -p "$staging/var/lib/ooonana/packages/files"
 mkdir -p "$staging/var/tmp"
 chmod 1777 "$staging/var/tmp"
 : > "$staging/var/lib/ooonana/packages/files/ooonana-core.list"
+# Previous runtimes own this path and remove it during replacement. Ship
+# the matching bundle record so a runtime-only reinstall cannot restore
+# the factory archive record or lose the dependency on the runtime.
+bundle="$staging/var/lib/ooonana/packages/installed/ooonana-core.pkg"
+cat > "$bundle" <<EOF
+OOONANA_PKG_ID="ooonana-core"
+OOONANA_PKG_VERSION="$VERSION"
+OOONANA_PKG_KIND="bundle"
+OOONANA_PKG_SUMMARY="Ooonana OS native system update"
+OOONANA_PKG_DEPS="$runtime_id"
+OOONANA_PKG_ARCHIVE=""
+OOONANA_PKG_SHA256=""
+OOONANA_PKG_NOTES="Stable meta package for migration-safe native Ooonana updates"
+EOF
 ooonana_tar_gzip_atomic "$archive" --sort=name --mtime="@${SOURCE_DATE_EPOCH:-0}" --numeric-owner --owner=0 --group=0 \
   --pax-option=delete=atime,delete=ctime -C "$staging" -cf - .
 archive_sha="$(sha256sum "$archive" | awk '{print $1}')"
@@ -226,15 +240,6 @@ OOONANA_PKG_ARCHIVE="$archive_rel"
 OOONANA_PKG_SHA256="$archive_sha"
 OOONANA_PKG_NOTES="Native Ooonana system payload; archives download only during install or upgrade"
 EOF
-cat > "$metadata" <<EOF
-OOONANA_PKG_ID="ooonana-core"
-OOONANA_PKG_VERSION="$VERSION"
-OOONANA_PKG_KIND="bundle"
-OOONANA_PKG_SUMMARY="Ooonana OS native system update"
-OOONANA_PKG_DEPS="$runtime_id"
-OOONANA_PKG_ARCHIVE=""
-OOONANA_PKG_SHA256=""
-OOONANA_PKG_NOTES="Stable meta package for migration-safe native Ooonana updates"
-EOF
+cp "$bundle" "$metadata"
 
 printf 'built %s\nbuilt %s\n' "$runtime_metadata" "$metadata"

@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory() as temporary:
     assert (work / "state/config-baselines/ooonana-core-runtime.sha256").read_bytes() == baseline
     package("0.10.0")
     assert "major" in command("update-status")
+    assert "not security-marked: ooonana-core-runtime" in command("upgrade", "--security-only")
+    assert (root / "usr/share/fixture/version").read_text() == "0.9.5"
     assert "explicit --allow-major" in command("upgrade", success=False)
     assert "major update needs" in command("upgrade", "--dry-run")
     command("upgrade", "--allow-major")

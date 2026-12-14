@@ -39,6 +39,8 @@ def centered_icons(dock):
         assert abs(y + image.get_allocated_height() / 2 - control.get_allocated_height() / 2) <= 1
 
 with tempfile.TemporaryDirectory() as temporary:
+    captures = Path(sys.argv[1]).parent if len(sys.argv) > 1 else Path(temporary)
+    captures.mkdir(parents=True, exist_ok=True)
     config = Path(temporary) / "i3.conf"
     config.write_text("\n".join(line for line in (root / "branding/i3/config").read_text().splitlines()
                                 if not line.startswith("exec")) + "\n")
@@ -210,7 +212,9 @@ with tempfile.TemporaryDirectory() as temporary:
             point = control.translate_coordinates(dock, 0, 0)
             origin = dock.get_position()
             scale = dock.get_scale_factor()
-            subprocess.run(["xdotool", "mousemove", "--sync",
+            # The pointer can already be on this icon. --sync then waits for
+            # motion that never occurs. We wait for the actual menu below.
+            subprocess.run(["xdotool", "mousemove",
                             str((origin[0] + point[0] + control.get_allocated_width() // 2) * scale),
                             str((origin[1] + point[1] + control.get_allocated_height() // 2) * scale), "click", "3"], check=True)
             wait(lambda: dock.menu is not None and dock.menu.get_visible())
@@ -239,7 +243,7 @@ with tempfile.TemporaryDirectory() as temporary:
                         str((origin[1] + point[1] + control.get_allocated_height() // 2) * scale)]
             start, end = center(source), center(target)
             middle = [str(int(start[0]) + (12 if int(end[0]) >= int(start[0]) else -12)), start[1]]
-            gesture = subprocess.Popen(["xdotool", "mousemove", "--sync", *start, "mousedown", "1", "sleep", ".4",
+            gesture = subprocess.Popen(["xdotool", "mousemove", *start, "mousedown", "1", "sleep", ".4",
                                         "mousemove", "--sync", *middle, "sleep", ".2",
                                         "mousemove", "--sync", *end, "sleep", ".4", "mouseup", "1"])
             wait(lambda: gesture.poll() is not None and dock.drag_key is None)
@@ -253,7 +257,7 @@ with tempfile.TemporaryDirectory() as temporary:
 
         native_group_menu()
         canvas = Gdk.get_default_root_window()
-        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev("/qa/dock-app-windows.png", "png", [], [])
+        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(str(captures / "dock-app-windows.png"), "png", [], [])
         # First direct window row is focused primary, next is hidden secondary.
         subprocess.run(["xdotool", "key", "--clearmodifiers", "Home", "Down", "Return"], check=True)
         wait(lambda: by_title("Secondary fixture")[2] and not by_title("Secondary fixture")[3])
@@ -278,7 +282,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert by_title("Secondary fixture")[3] and by_title("Preview fixture")[2]
         assert not any(row.get_submenu() for row in dock.menu.get_children())
         canvas = Gdk.get_default_root_window()
-        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev("/qa/dock-window-actions.png", "png", [], [])
+        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(str(captures / "dock-window-actions.png"), "png", [], [])
         subprocess.run(["xdotool", "key", "--clearmodifiers", "Escape"], check=True)
         wait(lambda: dock.menu is None)
         assert by_title("Secondary fixture")[3]
@@ -315,9 +319,9 @@ with tempfile.TemporaryDirectory() as temporary:
         try:
             wait(lambda: all(native_item(window) for window in native))
         except AssertionError:
-            Path('/qa/native-groups-timeout.json').write_text(json.dumps(i3_events.request(path, 4), indent=2))
+            (captures / "native-groups-timeout.json").write_text(json.dumps(i3_events.request(path, 4), indent=2))
             canvas = Gdk.get_default_root_window()
-            Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev('/qa/native-groups-timeout.png', 'png', [], [])
+            Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(str(captures / "native-groups-timeout.png"), 'png', [], [])
             raise
         settings_item, packages_item, chooser_item = map(native_item, native)
         print('NATIVE_DOCK_IDENTITIES', json.dumps([settings_item, packages_item, chooser_item]), flush=True)
@@ -329,7 +333,7 @@ with tempfile.TemporaryDirectory() as temporary:
         sync_dock()
         assert {entry[0] for entry in dock.matches("ooonana-settings")} == {settings_item[0], chooser_item[0]}
         canvas = Gdk.get_default_root_window()
-        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev("/qa/dock-app-groups.png", "png", [], [])
+        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(str(captures / "dock-app-groups.png"), "png", [], [])
         for window in reversed(native):
             window.destroy()
         native.clear()
@@ -454,7 +458,7 @@ with tempfile.TemporaryDirectory() as temporary:
         keyboard_menu()
         # Dock hands off to mapped Gtk menu, last item is Close window.
         canvas = Gdk.get_default_root_window()
-        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev("/qa/dock-keyboard-menu.png", "png", [], [])
+        Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(str(captures / "dock-keyboard-menu.png"), "png", [], [])
         subprocess.run(["xdotool", "key", "--clearmodifiers", "End", "Return"], check=True)
         wait(lambda: by_title("Ooonana Music") is None)
         assert by_title("Preview fixture")[0] == primary[0]
@@ -476,7 +480,7 @@ with tempfile.TemporaryDirectory() as temporary:
                 x, y, width, height = (int(geometry[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
                 assert x >= 0 and y >= 0 and x + width <= canvas.get_width() and y + height <= canvas.get_height(), geometry
                 Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(
-                    "/qa/task-view-overview.png", "png", [], [])
+                    str(captures / "task-view-overview.png"), "png", [], [])
             if query is not None:
                 subprocess.run(["xdotool", "type", "--clearmodifiers", "--", query], check=True)
                 drain()
@@ -484,7 +488,7 @@ with tempfile.TemporaryDirectory() as temporary:
             if query == "Preview fixture":
                 canvas = Gdk.get_default_root_window()
                 Gdk.pixbuf_get_from_window(canvas, 0, 0, canvas.get_width(), canvas.get_height()).savev(
-                    "/qa/task-view.png", "png", [], [])
+                    str(captures / "task-view.png"), "png", [], [])
             subprocess.run(["xdotool", "key", "--clearmodifiers", "Escape" if query is None else "Return"], check=True)
             wait(lambda: not visible_class("Rofi"))
             if process:

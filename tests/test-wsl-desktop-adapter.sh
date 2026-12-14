@@ -78,31 +78,34 @@ awk '
   capture && /^  fi$/ {exit}
 ' "$target" >>"$work/select-runtime.sh"
 printf '}\n' >>"$work/select-runtime.sh"
-is_wsl_session() { return 0; }
-ooonana_wsl_runtime_ready() { [ "${fixture_ready:-1}" = 1 ]; }
-. "$work/select-runtime.sh"
+# Keep the simulated WSL session and readiness check local to this fixture.
 (
-  XDG_RUNTIME_DIR=/home/qa/old-runtime
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/home/qa/old-runtime/bus
-  OOONANA_DBUS_SESSION=1
-  select_runtime
-  [ "$XDG_RUNTIME_DIR" = "/run/user/$fixture_uid" ]
-  [ "${DBUS_SESSION_BUS_ADDRESS+x}" != x ]
-  [ "${OOONANA_DBUS_SESSION+x}" != x ]
-)
-(
-  XDG_RUNTIME_DIR="/run/user/$fixture_uid"
-  DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-  OOONANA_DBUS_SESSION=1
-  select_runtime
-  [ "$DBUS_SESSION_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" ]
-  [ "$OOONANA_DBUS_SESSION" = 1 ]
-)
-(
-  fixture_ready=0
-  XDG_RUNTIME_DIR=/home/qa/old-runtime
-  if select_runtime 2>/dev/null; then exit 1; fi
-  [ "$XDG_RUNTIME_DIR" = /home/qa/old-runtime ]
+  is_wsl_session() { return 0; }
+  ooonana_wsl_runtime_ready() { [ "${fixture_ready:-1}" = 1 ]; }
+  . "$work/select-runtime.sh"
+  (
+    XDG_RUNTIME_DIR=/home/qa/old-runtime
+    DBUS_SESSION_BUS_ADDRESS=unix:path=/home/qa/old-runtime/bus
+    OOONANA_DBUS_SESSION=1
+    select_runtime
+    [ "$XDG_RUNTIME_DIR" = "/run/user/$fixture_uid" ]
+    [ "${DBUS_SESSION_BUS_ADDRESS+x}" != x ]
+    [ "${OOONANA_DBUS_SESSION+x}" != x ]
+  )
+  (
+    XDG_RUNTIME_DIR="/run/user/$fixture_uid"
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    OOONANA_DBUS_SESSION=1
+    select_runtime
+    [ "$DBUS_SESSION_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" ]
+    [ "$OOONANA_DBUS_SESSION" = 1 ]
+  )
+  (
+    fixture_ready=0
+    XDG_RUNTIME_DIR=/home/qa/old-runtime
+    if select_runtime 2>/dev/null; then exit 1; fi
+    [ "$XDG_RUNTIME_DIR" = /home/qa/old-runtime ]
+  )
 )
 compositor="$work/root/usr/local/bin/picom"
 grep -Fq 'exec /usr/bin/picom --no-use-damage "$@"' "$compositor"

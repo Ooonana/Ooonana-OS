@@ -410,6 +410,8 @@ tar -tzf "$core_runtime_archive" | grep './usr/bin/start-ooonana-i3' >/dev/null 
 tar -xOzf "$core_runtime_archive" ./usr/bin/start-ooonana-i3 | grep -F 'Xephyr' >/dev/null || fail "core runtime missing nested display support"
 tar -xOzf "$core_runtime_archive" ./usr/share/icons/OoonanaTailless/cursors/left_ptr | python3 -c 'import sys; raise SystemExit(not sys.stdin.buffer.read().startswith(b"Xcur"))' || fail "core runtime missing tailless cursor"
 core_version="$(sh "$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
+tar -xOzf "$core_runtime_archive" ./var/lib/ooonana/packages/installed/ooonana-core.pkg |
+  cmp -s "$tmp/repo/ooonana-core.pkg" - || fail "runtime would overwrite installed Core with stale factory metadata"
 tar -xOzf "$core_runtime_archive" ./etc/os-release | grep -F "PRETTY_NAME=\"Ooonana OS $core_version\"" >/dev/null || fail "core runtime OS release stale"
 tar -xOzf "$core_runtime_archive" ./etc/ooonana/sources.d/extras1.repo |
   cmp -s "$ROOT/packages/ooonana/etc/ooonana/sources.d/extras1.repo" - || fail "core runtime missing signed extras source"
@@ -479,6 +481,28 @@ chmod 1777 "$core_upgrade_root/var/tmp"
   fail "core migration removed empty legacy manifest guard"
 [[ -x "$core_upgrade_root/usr/bin/ooonana" ]] || fail "core migration removed upgraded CLI"
 assert_contains "$(OOONANA_ROOT="$core_upgrade_root" "$core_upgrade_root/usr/bin/ooonana" version)" "ooonana $core_version"
+# A runtime-only repair must restore the matching bundle record, and a normal
+# upgrade must run both health checks even when the runtime is listed first.
+core_command() {
+  OOONANA_REPO_DIR="$tmp/repo" OOONANA_CACHE_DIR="$tmp/core-upgrade-cache" \
+    OOONANA_SOURCES_DIR="$tmp/empty-sources" OOONANA_ROOT="$core_upgrade_root" \
+    "$ROOT/packages/ooonana/usr/bin/ooonana" "$@"
+}
+core_command fix --reinstall ooonana-core-runtime >"$tmp/runtime-repair.log"
+cmp -s "$tmp/repo/ooonana-core.pkg" "$core_upgrade_state/installed/ooonana-core.pkg" ||
+  fail "runtime repair did not preserve matched Core bundle metadata"
+for order in "ooonana-core-runtime ooonana-core" "ooonana-core ooonana-core-runtime"; do
+  for pkg in ooonana-core ooonana-core-runtime; do
+    sed -i 's/^OOONANA_PKG_VERSION=.*/OOONANA_PKG_VERSION="0.10.0"/' "$core_upgrade_state/installed/$pkg.pkg"
+  done
+  read -r -a targets <<< "$order"
+  paired_upgrade="$(core_command upgrade -y "${targets[@]}")"
+  assert_contains "$paired_upgrade" "OOONANA_CORE_HEALTHCHECK_OK"
+  assert_contains "$paired_upgrade" "OOONANA_CORE_META_HEALTHCHECK_OK"
+  for pkg in ooonana-core ooonana-core-runtime; do
+    cmp -s "$tmp/repo/$pkg.pkg" "$core_upgrade_state/installed/$pkg.pkg" || fail "stale $pkg after upgrade"
+  done
+done
 assert_contains "$(<"$tmp/repo/cloud.repo")" 'OOONANA_REPO_URI="https://example.test/repo"'
 assert_contains "$(<"$tmp/repo/README.txt")" "ooonana update"
 

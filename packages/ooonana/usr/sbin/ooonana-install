@@ -460,13 +460,13 @@ validate_current_root_safety() {
 }
 
 require_writable_unmounted() {
-  local path="$1" mounted_error="$2" mounts readonly
+  local path="$1" mounted_error="$2" mounts read_only
   mounts="$(lsblk -nr -o MOUNTPOINTS -- "$path" 2>/dev/null)" ||
     die "cannot check target mounts: $path"
   [[ "$mounts" != *[![:space:]]* ]] || die "$mounted_error: $path"
-  readonly="$(lsblk -dn -o RO -- "$path" 2>/dev/null)" ||
+  read_only="$(lsblk -dn -o RO -- "$path" 2>/dev/null)" ||
     die "cannot check target write access: $path"
-  [[ "$readonly" == 0 ]] || die "target is read-only or unavailable: $path"
+  [[ "$read_only" == 0 ]] || die "target is read-only or unavailable: $path"
 }
 
 validate_target_unmounted() {

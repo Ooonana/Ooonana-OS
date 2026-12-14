@@ -31,7 +31,7 @@ APPS = {
     "power": ("controls_app", "PowerWindow"),
     "notifications": ("notifications_app", "NotificationsWindow"),
     "health": ("health_app", "HealthWindow"),
-    "updates": ("health_app", "HealthWindow"),
+    "updates": ("packages_app", "PackagesWindow"),
     "wifi-map": ("signal_map", "SignalMapWindow"),
     "bluetooth-map": ("signal_map", "SignalMapWindow"),
     "wifi-credentials": ("wifi_app", "WifiCredentialsDialog"),

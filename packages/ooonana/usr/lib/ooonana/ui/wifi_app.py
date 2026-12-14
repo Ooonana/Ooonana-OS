@@ -132,9 +132,11 @@ WIFI_ACTIVATION_TIMEOUT = 45
 
 def add_grid_row(grid, row, text, widget):
     prompt = label(text)
+    prompt.set_line_wrap_mode(Pango.WrapMode.WORD)
     prompt.set_mnemonic_widget(widget)
     widget.get_accessible().set_name(text)
     widget.set_hexpand(True)
+    widget.set_valign(Gtk.Align.CENTER)
     if getattr(grid, "stacked", False):
         grid.attach(prompt, 0, row * 2, 1, 1)
         grid.attach(widget, 0, row * 2 + 1, 1, 1)
@@ -174,7 +176,10 @@ class WifiCredentialsDialog(Gtk.Dialog):
             0,
         )
         grid = Gtk.Grid(column_spacing=12, row_spacing=10)
-        grid.stacked = self.create_pango_layout("Certificate validation").get_pixel_size()[0] > self.get_default_size().width * .35
+        # Reserve space for the longest option and its dropdown arrow.
+        label_width = self.create_pango_layout("Certificate validation").get_pixel_size()[0]
+        choice_width = self.create_pango_layout("Do not validate certificate (unsafe)").get_pixel_size()[0]
+        grid.stacked = label_width + choice_width + 96 > self.get_default_size().width
         self.form_error = label("", "status-bad")
         self.form_error.set_no_show_all(True)
         self.form_error.set_lines(2)

@@ -131,7 +131,9 @@ class Tooltip:
 
 for kind, title, width in (("wireless", "Wi-Fi signal map", 740), ("bluetooth", "Bluetooth signal map", 444)):
     window = SignalMapWindow(title, kind)
-    window.set_default_size(width, 434)
+    # Exercise wide and narrow layouts within the app's monitor bounds.
+    bounds = window.get_default_size()
+    window.set_default_size(min(width, bounds.width), min(434, bounds.height))
     items = [
         dict(name="Connected / 실행 중인 장치", key="active", signal=86,
              rssi=-57 if kind == "bluetooth" else None, connected=True, detail="Connected"),
@@ -144,9 +146,16 @@ for kind, title, width in (("wireless", "Wi-Fi signal map", 740), ("bluetooth", 
                       lan_peer=kind == "wireless", detail="Paired" if kind == "bluetooth" else "wlan0"))
     window.update_items(items)
     capture(window, f"signal-map-{kind}")
-    assert window.layout.get_orientation() == (Gtk.Orientation.HORIZONTAL if width >= 610 else Gtk.Orientation.VERTICAL)
+    assert window.layout.get_orientation() == (Gtk.Orientation.HORIZONTAL if kind == "wireless" else Gtk.Orientation.VERTICAL)
     assert len(window.node_positions) == len(items) - 1
     assert window.list.get_row_at_index(0).key == "active"
+    # Exercise the keyboard navigation action, including the last offscreen
+    # reading. The plot and Details must follow the focused row.
+    window.list.get_row_at_index(0).grab_focus()
+    window.list.emit("move-cursor", Gtk.MovementStep.BUFFER_ENDS, 1)
+    settle()
+    assert window.list.get_selected_row().key == "unknown"
+    assert "No signal reading" in window.reading_details.get_text()
 
     tooltip = Tooltip()
     x, y, _radius, item = window.node_positions[-1]

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from health_summary import incomplete_repository_check  # noqa: E402
 from common import (  # noqa: E402
     GLib,
     Gtk,
@@ -31,6 +32,7 @@ class PackagesWindow(Gtk.Window):
         self.search_entry = None
         self.install_updates = None
         self.updates_ready = False
+        self.partial_refresh = False
         self.busy = False
         self.closed = False
         self.pulse_source = 0
@@ -54,7 +56,7 @@ class PackagesWindow(Gtk.Window):
         else:
             self.build_package_actions(root)
 
-        status = "Check for updates to see what can be installed." if updates else "Ready"
+        status = "Ready to check for updates" if updates else "Ready"
         self.status = label(status, "muted", wrap=False)
         self.status.set_ellipsize(Pango.EllipsizeMode.END)
         root.pack_start(self.status, False, False, 0)
@@ -70,9 +72,9 @@ class PackagesWindow(Gtk.Window):
         self.output.set_bottom_margin(14)
         self.output.set_pixels_below_lines(3 if updates else 0)
         initial = (
-            "Package updates install in place on installed systems and Persistent Live USB.\n\n"
-            "Normal Live uses temporary RAM storage. Changes disappear after reboot.\n\n"
-            "Kernel and boot changes on Live come with a new ISO."
+            "Installed systems and persistent USBs keep package updates. "
+            "Temporary live sessions lose them on reboot.\n\n"
+            "Live USBs need a fresh image for kernel and boot changes."
             if updates else "Search for a package or view installed packages."
         )
         self.output.get_buffer().set_text(initial)
@@ -188,12 +190,13 @@ class PackagesWindow(Gtk.Window):
             if finished is not None:
                 finished(rc, output)
                 return
-            status = "complete" if rc == 0 else f"failed (exit {rc})"
+            partial = not rc and command == ["ooonana", "update"] and incomplete_repository_check(output)
+            status = f"failed (exit {rc})" if rc else "incomplete" if partial else "complete"
             self.set_output(f"{title}: {status}", output)
             context = self.status.get_style_context()
             for tone in ("muted", "status-good", "status-bad", "status-warn"):
                 context.remove_class(tone)
-            context.add_class("status-bad" if rc else "status-good")
+            context.add_class("status-bad" if rc else "status-warn" if partial else "status-good")
 
         run_async(command, done, admin=admin, timeout=timeout)
 
@@ -246,9 +249,9 @@ class PackagesWindow(Gtk.Window):
                 self.set_output("Update check failed. See details below.", output)
                 self.status.get_style_context().add_class("status-bad")
                 return
-            partial = "source unavailable:" in output
+            self.partial_refresh = incomplete_repository_check(output)
             self.execute("Reading available updates…", ["ooonana", "upgrade", "--dry-run"],
-                         admin=True, timeout=60, finished=lambda code, plan: self.show_update_plan(code, plan, partial))
+                         admin=True, timeout=60, finished=self.show_update_plan)
 
         self.execute("Checking for updates…", ["ooonana", "update"],
                      admin=True, timeout=180, finished=refreshed)
@@ -262,13 +265,14 @@ class PackagesWindow(Gtk.Window):
             else:
                 context.remove_class("suggested-action")
 
-    def show_update_plan(self, rc, output, partial):
+    def show_update_plan(self, rc, output):
         context = self.status.get_style_context()
         if rc:
             self.set_output("Couldn’t read available updates. Check again.", output)
             context.add_class("status-bad")
             return
         lines = output.splitlines()
+        partial = self.partial_refresh or incomplete_repository_check(output)
         changes = [line[6].upper() + line[7:].replace(" -> ", " → ")
                    for line in lines if line.startswith(("would upgrade ", "would install "))]
         boot = [line.removeprefix("Fresh USB image required: ").replace(" -> ", " → ")
@@ -297,7 +301,7 @@ class PackagesWindow(Gtk.Window):
         elif changes:
             status = f"{len(changes)} {'package' if len(changes) == 1 else 'packages'} ready to update"
         else:
-            status = "No updates found" if partial else "Packages are up to date"
+            status = "Update check incomplete" if partial else "Packages are up to date"
         self.set_output(status, "\n\n".join(review) or "Check again when you want to look for newer packages.")
         context.add_class("status-warn" if boot or major or partial else "status-good")
 
@@ -321,6 +325,8 @@ class PackagesWindow(Gtk.Window):
     def preview(self, title, command, action, timeout):
         if self.closed or self.busy or self.review_open:
             return
+        if self.updates:
+            self.updates_ready = False
         self.set_busy(True, "Preparing change review...")
         def done(rc, output):
             if self.closed:
@@ -336,11 +342,14 @@ class PackagesWindow(Gtk.Window):
                 return False
             if command == ["ooonana", "upgrade"]:
                 if self.updates:
-                    self.show_update_plan(0, output, partial=False)
+                    self.show_update_plan(0, output)
                     if not self.updates_ready:
                         return False
-                elif "no upgrades" in output.splitlines():
-                    self.status.set_text("No upgrades available.")
+                elif any(line in ("no upgrades", "no upgrades in available sources") for line in output.splitlines()):
+                    partial = incomplete_repository_check(output)
+                    self.set_output("Update check incomplete" if partial else "No upgrades available.", output)
+                    if partial:
+                        self.status.get_style_context().add_class("status-warn")
                     return False
             self.review_open = True
             try:
@@ -360,6 +369,8 @@ class PackagesWindow(Gtk.Window):
     def update_finished(self, rc, output):
         if rc:
             status = "Updates failed. Check details before retrying."
+        elif "Reboot discards this update:" in output:
+            status = "Updated for this session. Restart affected apps."
         elif any(line.startswith("reboot required:") for line in output.splitlines()):
             status = "Updates installed. Restart to finish."
         else:

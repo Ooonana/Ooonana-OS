@@ -345,6 +345,14 @@ def apply_theme():
         window.queue_draw()
 
 
+def window_is_visible(widget):
+    """Skip periodic backend reads while the window is hidden or minimized."""
+    if not widget.get_mapped():
+        return False
+    window = widget.get_window()
+    return window is not None and not (window.get_state() & Gdk.WindowState.ICONIFIED)
+
+
 def is_wsl_session():
     if os.environ.get("WSL_DISTRO_NAME"):
         return True
@@ -435,6 +443,9 @@ def more_actions(widgets, name="More actions"):
     return control
 
 
+DIALOG_HORIZONTAL_RESERVE = 48
+
+
 def fit_dialog(dialog, width, height=-1):
     """Leave room for WM decorations; do not request an entire display's height."""
     display = Gdk.Display.get_default()
@@ -444,7 +455,7 @@ def fit_dialog(dialog, width, height=-1):
         monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
     if monitor:
         area = monitor.get_workarea()
-        width = min(width, max(1, area.width - 48))
+        width = min(width, max(1, area.width - DIALOG_HORIZONTAL_RESERVE))
         if height > 0:
             # CSD titlebars grow with user text scaling; a fixed reserve can
             # place an otherwise scrollable window outside a small display.
@@ -784,7 +795,10 @@ def message_dialog(parent, title, text, kind=Gtk.MessageType.INFO):
             monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
         # GTK's fixed 64-character natural width can exceed a small monitor at
         # large text scales. Preserve normal density; wrap to the real budget.
-        text_budget = max(1, monitor.get_workarea().width - 160) if monitor else None
+        # A message dialog gets its natural width from the labels, even when
+        # fit_dialog requests no explicit width. Leave space for the frame in
+        # addition to the message icon and GTK padding.
+        text_budget = max(1, monitor.get_workarea().width - DIALOG_HORIZONTAL_RESERVE - 160) if monitor else None
         text_height = 0
         for child in dialog.get_message_area().get_children():
             if isinstance(child, Gtk.Label):

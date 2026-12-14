@@ -134,13 +134,17 @@ assert settings.stack.get_transition_type() == Gtk.StackTransitionType.SLIDE_LEF
 for page_id, _title, _icon in SettingsWindow.PAGES:
     assert settings.stack.get_child_by_name(page_id) is not None, page_id
 settings.resized(settings, SimpleNamespace(width=640))
-assert settings.compact_layout
+assert settings.compact_layout == (True, True)
+assert settings.page_picker.get_visible() and not settings.sidebar.get_visible()
 assert all(row.get_orientation() == Gtk.Orientation.VERTICAL for row in settings.appearance_rows)
 for grid in settings.card_grids:
     for child in grid.get_children():
         assert grid.child_get_property(child, "left-attach") == 0
+settings.resized(settings, SimpleNamespace(width=800))
+assert settings.compact_layout == (True, False)
+assert settings.sidebar.get_visible() and not settings.page_picker.get_visible()
 settings.resized(settings, SimpleNamespace(width=1100))
-assert not settings.compact_layout
+assert settings.compact_layout == (False, False)
 assert all(row.get_orientation() == Gtk.Orientation.HORIZONTAL for row in settings.appearance_rows)
 for grid in settings.card_grids:
     for child in grid.get_children():

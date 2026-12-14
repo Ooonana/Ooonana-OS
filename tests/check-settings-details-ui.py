@@ -128,7 +128,11 @@ with tempfile.TemporaryDirectory(prefix="ooonana-settings-details-") as temporar
         window.choose_wallpaper()
         check(not jobs, "Wallpaper Cancel submitted work")
 
-        selected = "/usr/share/ooonana/wallpapers/ooonana-notes.jpg"
+        wallpaper = Path("/usr/share/ooonana/wallpapers/ooonana-notes.jpg")
+        if not wallpaper.is_file():
+            wallpaper = ROOT / "packages/ooonana" / wallpaper.relative_to("/")
+        assert wallpaper.is_file(), "Missing wallpaper chooser fixture"
+        selected = str(wallpaper)
         def select_image():
             dialog = next(item for item in Gtk.Window.list_toplevels() if isinstance(item, Gtk.Dialog) and item.get_visible())
             chooser = next(child for child in descendants(dialog) if isinstance(child, Gtk.FileChooserWidget))

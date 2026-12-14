@@ -3,6 +3,12 @@ import json
 import math
 
 
+def incomplete_repository_check(output):
+    """An optional source can be offline even when the CLI returns success."""
+    return any(line.startswith(("ooonana repo: source unavailable:", "Refresh incomplete ("))
+               or line == "no upgrades in available sources" for line in output.splitlines())
+
+
 def size_text(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return "Not reported"

@@ -104,6 +104,13 @@ with tempfile.TemporaryDirectory(prefix="ooonana-query-") as temporary:
     # The merged display cache stays stale until update. Upgrade must use the
     # current indexes and skip per-package lookups for unchanged packages.
     warmed = (cache / "index.tsv").read_bytes()
+    broken = sources / "missing-key.repo"
+    broken.write_text(f'OOONANA_REPO_URI="{other}"\nOOONANA_REPO_KEY="{work}/missing.pub"\n')
+    for command in (("sources",), ("update",), ("update-status",), ("upgrade", "--dry-run")):
+        output = query(*command, error="repo key missing")
+        assert "no upgrades" not in output and "No newer versions" not in output
+    assert (cache / "index.tsv").read_bytes() == warmed
+    broken.unlink()
     installed = state / "installed"
     for number in range(96):
         name = f"current-{number}"
@@ -131,6 +138,7 @@ exec "$REAL_AWK" "$@"
     lookups.touch()
     path = env["PATH"]
     env.update(PATH=f"{helpers}:{path}", REAL_AWK=shutil.which("awk"), LOOKUPS=str(lookups))
+    assert "alpha 1.2 -> 1.3 [minor]" in query("update-status")
     assert "would upgrade alpha 1.2 -> 1.3" in query("upgrade", "--dry-run")
     assert not any(line.startswith("id=current-") for line in lookups.read_text().splitlines())
     assert (cache / "index.tsv").read_bytes() == warmed
@@ -139,6 +147,7 @@ exec "$REAL_AWK" "$@"
     index = repo / "index.tsv"
     signed_index = index.read_bytes()
     index.write_bytes(signed_index.replace(b"alpha\t1.3", b"alpha\t1.2"))
+    query("update-status", error="sha256 mismatch: index.tsv")
     query("upgrade", "--dry-run", error="sha256 mismatch: index.tsv")
     index.write_bytes(signed_index)
     updated_metadata = (repo / "alpha.pkg").read_bytes()
@@ -161,7 +170,7 @@ exec "$REAL_AWK" "$@"
         offline_source.write_text(f'OOONANA_REPO_NAME="offline"\nOOONANA_REPO_URI="{address}"\n')
         offline_env = dict(env, OOONANA_DOWNLOAD_RETRIES="0",
                            OOONANA_DOWNLOAD_CONNECT_TIMEOUT="1", OOONANA_DOWNLOAD_MAX_TIME="2")
-        for args in (["update"], ["upgrade", "-y"]):
+        for args in (["update"], ["update-status"], ["upgrade", "-y"]):
             result = subprocess.run(["sh", str(cli), *args], env=offline_env,
                                     capture_output=True, text=True, timeout=30)
             assert result.returncode == 0 and "source unavailable: offline" in result.stderr, result
@@ -186,6 +195,7 @@ exec "$REAL_AWK" "$@"
     (legacy / "alpha.pkg").write_text((installed / "alpha.pkg").read_text().split("OOONANA_PKG_ARCHIVE=")[0]
                                      .replace('"1.3"', '"1.4"'))
     (legacy / "index.tsv").write_text("beta\t1.0\tbundle\tLegacy beta\n")
+    assert "alpha 1.3 -> 1.4 [minor]" in query("update-status")
     assert "would upgrade alpha 1.3 -> 1.4" in query("upgrade", "--dry-run")
     assert not list(work.glob("ooonana-checksums.*"))
 

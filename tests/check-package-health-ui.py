@@ -45,7 +45,8 @@ def capture(window, name):
     screen = Gdk.get_default_root_window()
     rect = window.get_window().get_frame_extents()
     check(0 <= rect.x and rect.x + rect.width <= screen.get_width() and
-          0 <= rect.y and rect.y + rect.height <= screen.get_height(), name + ": frame outside screen")
+          0 <= rect.y and rect.y + rect.height <= screen.get_height(),
+          f"{name}: frame outside screen ({rect.x},{rect.y} {rect.width}x{rect.height})")
     Gdk.pixbuf_get_from_window(screen, 0, 0, screen.get_width(), screen.get_height()).savev(
         str(args.output / (name + ".png")), "png", [], [])
 
@@ -120,11 +121,15 @@ with tempfile.TemporaryDirectory(prefix="ooonana-package-ui-") as temporary:
         check(not jobs and window.status.get_style_context().has_class("status-bad"), "Failed preview submitted mutation")
         original_confirm = window.confirm_plan
         window.confirm_plan = lambda *_args: (_ for _ in ()).throw(AssertionError("No-op/empty plan opened approval"))
-        for output in ("", "no upgrades"):
+        for output in ("", "no upgrades", "no upgrades in available sources"):
             window.upgrade_system()
             jobs.pop()[1](0, output)
             check(not jobs, "No-op/empty plan submitted mutation")
+        check(window.status.get_style_context().has_class("status-warn"), "Partial no-op review looked current")
         window.confirm_plan = original_confirm
+        window.update_repos()
+        jobs.pop()[1](0, "Refresh incomplete (1 cached, 0 skipped).")
+        check(window.status.get_style_context().has_class("status-warn"), "Packages hides cached-only refresh")
         respond(Gtk.ResponseType.CANCEL, "package-recovery-cancel")
         window.recover_updates()
         check(not jobs and not window.review_open, "Recovery Cancel submitted mutation or retained modal state")
@@ -186,6 +191,15 @@ with tempfile.TemporaryDirectory(prefix="ooonana-package-ui-") as temporary:
         plan("Storage: Live RAM. Package changes disappear on reboot.\nno upgrades")
         check(not updates.install_updates.get_sensitive(), "No-op update enables install")
         check("disappear on reboot" in text(updates.output), "RAM Live lost temporary-storage message")
+        plan("ooonana repo: source unavailable: cloud; no cached metadata; skipping\nno upgrades in available sources")
+        check("incomplete" in updates.status.get_text().lower(), "Offline preview claims all packages are current")
+        capture(updates, "updates-incomplete")
+        plan(update_plan)
+        updates.upgrade_system()
+        jobs.pop()[1](1, "Repository changed")
+        check(not updates.install_updates.get_sensitive(), "Failed second review kept a stale install action")
+        updates.update_finished(0, "restart affected apps or sign out. Reboot discards this update: ooonana-core-runtime")
+        check("this session" in updates.status.get_text(), "Temporary upgrade lost session guidance")
         updates.destroy()
 
         closing = packages.PackagesWindow()
@@ -238,6 +252,9 @@ with tempfile.TemporaryDirectory(prefix="ooonana-package-ui-") as temporary:
         command, done, kwargs = jobs.pop()
         check(command == ["ooonana", "update"] and kwargs.get("admin"), "Confirmed metadata update lacks admin helper")
         done(1, "Fixture authentication denied; no command executed.")
+        window.check(True)
+        jobs.pop()[1](0, "ooonana repo: source unavailable: extras; no cached metadata; skipping")
+        check(window.status.get_style_context().has_class("status-warn"), "Health hides unavailable source")
         window.check()
         jobs.pop()[1](0, "not valid JSON")
         check("unrecognized" in window.status.get_text().lower(), "Malformed health output gets a success badge")

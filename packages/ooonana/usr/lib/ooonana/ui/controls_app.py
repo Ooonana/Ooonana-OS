@@ -25,6 +25,7 @@ from common import (  # noqa: E402
     run,
     run_async,
     run_async_task,
+    window_is_visible,
 )
 from ui_preferences import transition_ms  # noqa: E402
 
@@ -750,7 +751,8 @@ class MediaWindow(Gtk.Window):
     def periodic_refresh(self):
         if self.closed:
             return False
-        self.refresh_state()
+        if window_is_visible(self):
+            self.refresh_state()
         return True
 
     def player_unavailable(self, detail):

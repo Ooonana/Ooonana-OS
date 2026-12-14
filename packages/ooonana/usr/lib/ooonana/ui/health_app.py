@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import Gdk, Gtk, Pango, apply_theme, button, confirmation_dialog, flow_row, header, label, load_preferences, more_actions, run_async
-from health_summary import format_snapshot
+from health_summary import format_snapshot, incomplete_repository_check
 
 
 class HealthWindow(Gtk.Window):
@@ -14,9 +14,9 @@ class HealthWindow(Gtk.Window):
         self.raw_output = ""
         self.summary_output = None
         self.set_default_size(820, 590)
-        header(self, self.get_title(), "Read-only checks. No audio playback or disk probing.", "utilities-system-monitor-symbolic")
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.set_border_width(18)
+        header(self, self.get_title(), icon_name="utilities-system-monitor-symbolic")
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        root.set_border_width(14)
         self.add(root)
         actions = (
             ("Health snapshot", "view-refresh-symbolic", lambda *_: self.check(False)),
@@ -24,13 +24,14 @@ class HealthWindow(Gtk.Window):
             ("Upgrade review", "document-properties-symbolic", self.review),
             ("Refresh repository", "folder-download-symbolic", self.refresh_repo))
         self.actions = [button(title, image) for title, image, _callback in actions]
+        self.actions[0].set_tooltip_text("Read-only checks. No audio playback or disk probing.")
         self.more_button = more_actions(self.actions[2:], "Upgrade review and repository refresh")
         for control, (_title, _image, callback) in zip(self.actions, actions):
             control.connect_after("clicked", callback)
         controls = flow_row([*self.actions[:2], self.more_button], max_children=3, min_children=2)
         root.pack_start(controls, False, False, 0)
         policy = Gtk.Expander(label="Update policy and configuration")
-        policy.add(label("Major OS upgrades require explicit approval. Security updates require repository markings. Changed configuration stays intact; new defaults use .ooonana-new.", "muted"))
+        policy.add(label("Major upgrades need approval. Repositories identify security updates. Your settings stay in place. New defaults use .ooonana-new.", "muted"))
         root.pack_start(policy, False, False, 0)
         feedback = Gtk.Box(spacing=8)
         self.spinner = Gtk.Spinner()
@@ -117,15 +118,17 @@ class HealthWindow(Gtk.Window):
             self.summary_output = formatted[0] if formatted else None
             tone = "status-bad" if rc else "status-good"
             status = title + (f": failed (exit {rc})" if rc else ": complete")
+            if not rc and command[0] == "ooonana" and incomplete_repository_check(output):
+                status, tone = f"{title} incomplete", "status-warn"
             if command == ["ooonana-health", "--json"] and rc == 0:
                 if formatted is None:
                     status, tone = "Snapshot returned unrecognized data. Raw output shown.", "status-warn"
                 elif formatted[1]:
                     count = len(formatted[1])
-                    status = f"Snapshot collected · {count} {'item needs' if count == 1 else 'items need'} attention"
+                    status = f"{count} {'item needs' if count == 1 else 'items need'} attention"
                     tone = "status-warn"
                 else:
-                    status = "Snapshot collected · service endpoints ready"
+                    status = "Service endpoints ready"
             self.status.set_text(status)
             self.status.set_tooltip_text(status)
             context = self.status.get_style_context()

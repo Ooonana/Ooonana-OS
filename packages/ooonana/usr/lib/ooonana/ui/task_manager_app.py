@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from common import Gdk, GLib, Gtk, Pango, apply_theme, button, chart_colors, header, label, message, run_async_task  # noqa: E402
+from common import Gdk, GLib, Gtk, Pango, apply_theme, button, chart_colors, header, label, message, run_async_task, window_is_visible  # noqa: E402
 from gi.repository import GObject  # noqa: E402
 from process_control import ProcessChanged, parse_process_stat, terminate_owned_process  # noqa: E402
 from ui_preferences import transition_ms  # noqa: E402
@@ -595,10 +595,7 @@ class TaskManagerWindow(Gtk.Window):
         }
 
     def visible_page(self):
-        if self.closed or not self.get_mapped():
-            return None
-        window = self.get_window()
-        if window is None or window.get_state() & Gdk.WindowState.ICONIFIED:
+        if self.closed or not window_is_visible(self):
             return None
         return self.stack.get_visible_child_name()
 
