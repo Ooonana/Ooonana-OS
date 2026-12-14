@@ -117,6 +117,10 @@ with tempfile.TemporaryDirectory(prefix="ooonana-query-") as temporary:
         text = (installed / "alpha.pkg").read_text().replace("alpha", name)
         (repo / f"{name}.pkg").write_text(text)
         (installed / f"{name}.pkg").write_text(text)
+        # An older mirror must not trigger full lookups for current packages.
+        if number < 3:
+            (other / f"{name}.pkg").write_text(text.replace('"1.2"', '"1.1"'))
+    indexer.index(other, key)
     archive = repo / "alpha.tar.gz"
     payload = work / "payload"
     payload.write_text("updated\n")
@@ -142,6 +146,24 @@ exec "$REAL_AWK" "$@"
     assert "would upgrade alpha 1.2 -> 1.3" in query("upgrade", "--dry-run")
     assert not any(line.startswith("id=current-") for line in lookups.read_text().splitlines())
     assert (cache / "index.tsv").read_bytes() == warmed
+    # A later source can still win after an older offer. Two newer offers
+    # must produce one candidate and retain normal repository selection.
+    earlier = work / "earlier"
+    earlier.mkdir()
+    (earlier / "alpha.pkg").write_text((installed / "alpha.pkg").read_text().replace('"1.2"', '"1.1"'))
+    indexer.index(earlier, key)
+    first = sources / "aaa.repo"
+    first.write_text(f'OOONANA_REPO_NAME="early"\nOOONANA_REPO_URI="{earlier}"\nOOONANA_REPO_KEY="{public}"\n')
+    (other / "alpha.pkg").write_text((installed / "alpha.pkg").read_text().replace('"1.2"', '"1.4"'))
+    indexer.index(other, key)
+    update = query("update")
+    assert update.count("alpha 1.2 ->") == 1 and "alpha 1.2 -> 1.4" in update, update
+    assert "alpha 1.2 -> 1.4 [minor]" in query("update-status")
+    assert "would upgrade alpha 1.2 -> 1.4" in query("upgrade", "--dry-run")
+    assert not any(line.startswith("id=current-") for line in lookups.read_text().splitlines())
+    first.unlink()
+    (other / "alpha.pkg").unlink()
+    indexer.index(other, key)
     env["PATH"] = path
 
     index = repo / "index.tsv"

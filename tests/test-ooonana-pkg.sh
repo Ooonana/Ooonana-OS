@@ -1437,11 +1437,15 @@ OOONANA_PKG_DEPS=""
 OOONANA_PKG_ARCHIVE="updemo.tar.gz"
 OOONANA_PKG_SHA256="$upgrade_sha"
 EOF
+# The network fetcher creates private cache entries via mktemp.
+chmod 0600 "$upgrade_repo/updemo.pkg"
 OOONANA_REPO_DIR="$upgrade_repo" \
   OOONANA_STATE_DIR="$upgrade_state" \
   OOONANA_CACHE_DIR="$upgrade_cache" \
   OOONANA_ROOT="$upgrade_root" \
   "$CLI" get updemo >/dev/null
+[[ "$(stat -c %a "$upgrade_state/installed/updemo.pkg")" == 644 ]] || fail "installed metadata unreadable by desktop"
+[[ "$(stat -c %a "$upgrade_repo/updemo.pkg")" == 600 ]] || fail "install changed private source permissions"
 
 rm -rf "$tmp/upgrade-payload"
 mkdir -p "$tmp/upgrade-payload/usr/share/updemo"
@@ -1482,6 +1486,8 @@ assert_contains "$upgrade_declined" "Continue? [y/N]"
 assert_contains "$upgrade_declined" "Cancelled."
 assert_contains "$(<"$upgrade_state/installed/updemo.pkg")" 'OOONANA_PKG_VERSION="1.0.0"'
 
+# Reproduce an existing record created by the older CLI.
+chmod 0600 "$upgrade_state/installed/updemo.pkg"
 upgrade_run="$(OOONANA_REPO_DIR="$upgrade_repo" \
   OOONANA_STATE_DIR="$upgrade_state" \
   OOONANA_CACHE_DIR="$upgrade_cache" \
@@ -1491,6 +1497,8 @@ assert_contains "${upgrade_run%%Selected update candidates*}" "Checking 100%  1/
 assert_contains "${upgrade_run%%Selected update candidates*}" "Planning upgrade"
 assert_contains "$upgrade_run" "Applying 100%"
 assert_contains "$upgrade_run" "upgraded updemo 1.0.0 -> 2.0.0"
+[[ "$(stat -c %a "$upgrade_state/installed/updemo.pkg")" == 644 ]] || fail "upgrade retained private record permissions"
+[[ "$(stat -c %a "$upgrade_repo/updemo.pkg")" == 600 ]] || fail "upgrade changed private source permissions"
 [[ "$(cat "$upgrade_root/usr/share/updemo/version.txt")" == "two" ]] || fail "upgrade did not replace package files"
 assert_contains "$(<"$upgrade_state/installed/updemo.pkg")" 'OOONANA_PKG_VERSION="2.0.0"'
 

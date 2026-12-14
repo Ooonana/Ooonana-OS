@@ -1386,6 +1386,19 @@ load_pkg() {
   [ -n "$OOONANA_PKG_SUMMARY" ] || die "package missing summary: $id"
 }
 
+store_installed_pkg() {
+  local record staged
+  record="$INSTALLED_DIR/$1.pkg"
+  # Remote cache files are private. Publish just the verified package record
+  # for unprivileged queries, without changing the cache or the caller's umask.
+  staged="$(mktemp "$INSTALLED_DIR/.record.XXXXXXXX")" || return 1
+  if ! cat "$LOADED_PKG_FILE" >"$staged" ||
+     ! chmod 0644 "$staged" || [ -d "$record" ] || ! mv -f "$staged" "$record"; then
+    rm -f "$staged"
+    return 1
+  fi
+}
+
 load_installed_pkg() {
   id="$1"
   reset_pkg_vars
@@ -2452,14 +2465,20 @@ print_update_candidates() (
   write_installed_versions "$INSTALLED_DIR"/*.pkg > "$installed"
 
   if [ -s "$installed" ]; then
-    # Skip unchanged packages in one pass. Resolve differing versions with
-    # the same version and metadata checks that an upgrade uses.
+    # Older mirrors can differ on hundreds of packages. Only resolve all
+    # sources for names with a newer offer, using the real version comparator.
     awk -F '\t' -v OFS='\t' '
       FNR == NR { installed[$1] = $2; next }
-      ($2 in installed) && ($3 "" != installed[$2] "") && !seen[$2]++ {
-        print $2, installed[$2]
+      ($2 in installed) && ($3 "" != installed[$2] "") && !seen[$2,$3]++ {
+        print $2, installed[$2], $3
       }
     ' "$installed" "$index" > "$differing"
+    while IFS="$tab" read -r id old_version new_version; do
+      if version_is_newer "$old_version" "$new_version"; then
+        printf '%s\t%s\n' "$id" "$old_version"
+      fi
+    done < "$differing" > "$stage/newer.tsv"
+    awk -F '\t' '!seen[$1]++' "$stage/newer.tsv" > "$differing"
     while IFS="$tab" read -r id old_version; do
       if new_version="$(available_pkg_version "$id" "$repo_paths")" &&
          version_is_newer "$old_version" "$new_version"; then
@@ -3009,7 +3028,7 @@ install_one_pkg() {
   [ -n "$OOONANA_PKG_ARCHIVE" ] && install_pkg_archive "$id"
   run_pkg_hook "$id" install
   run_pkg_hook "$id" healthcheck
-  cp "$LOADED_PKG_FILE" "$INSTALLED_DIR/$id.pkg"
+  store_installed_pkg "$id"
   record_config_baseline "$id"
   printf 'installed %s %s\n' "$id" "$OOONANA_PKG_VERSION"
   package_applied
@@ -3121,7 +3140,7 @@ upgrade_one_pkg() {
 }
 
 shortlist_upgrades() (
-  local stage sources name source key uri snapshot entry index cached_index id unindexed
+  local stage sources name source key uri snapshot entry index cached_index id old offered
   stage="$1"; shift
   sources="$stage/sources.tsv"
   write_installed_versions "$@" > "$stage/installed.tsv"
@@ -3164,17 +3183,20 @@ shortlist_upgrades() (
       : > "$index"
     fi
 
-    # A version difference only qualifies for further checks. For entries
-    # missing from old indexes, preserve the local package-file fallback.
+    # An older index entry cannot win against the installed version.
+    # Keep the local package-file fallback for incomplete legacy indexes.
     awk -F '\t' '
       FILENAME == ARGV[1] { if (!($1 in indexed)) indexed[$1] = $2; next }
-      $1 in indexed { if (indexed[$1] "" != $2 "") print $1; next }
-      { print $1 "\tunindexed" }
+      $1 in indexed { if (indexed[$1] "" != $2 "") print $1 "\t" $2 "\t" indexed[$1]; next }
+      { print $1 }
     ' "$index" "$stage/installed.tsv" > "$snapshot/check.tsv"
-    while IFS='	' read -r id unindexed; do
-      if [ -z "$unindexed" ] || [ -f "$source/$id.pkg" ]; then
-        printf '%s\n' "$id"
+    while IFS='	' read -r id old offered; do
+      if [ -n "$offered" ]; then
+        version_is_newer "$old" "$offered" || continue
+      elif [ ! -f "$source/$id.pkg" ]; then
+        continue
       fi
+      printf '%s\n' "$id"
     done < "$snapshot/check.tsv"
   done < "$sources" > "$stage/shortlist"
 
@@ -3614,7 +3636,7 @@ replace_pkg_transaction() (
   refresh_pkg_desktop_caches "$transaction/affected"
   run_pkg_hook "$id" install
   run_pkg_hook "$id" healthcheck
-  cp "$LOADED_PKG_FILE" "$INSTALLED_DIR/$id.pkg"
+  store_installed_pkg "$id"
   mark_reboot_required
   sync
   printf 'committed\n' >"$transaction/phase.tmp"
