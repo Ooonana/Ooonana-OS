@@ -69,7 +69,10 @@ assert_contains "$both_profile" "curl"
 assert_contains "$both_profile" "ca-certificates"
 assert_contains "$both_profile" "bubblewrap"
 assert_contains "$both_profile" "xz"
-assert_contains "$both_profile" "nodejs"
+for profile in "$BOTH_PROFILE" "$FULL_I3_PROFILE"; do
+  if grep -Exq 'vim|nodejs' "$profile"; then fail "Optional developer tools in desktop bundle: $profile"; fi
+  grep -Fxq chromium "$profile" || fail "Missing preinstalled browser in $profile"
+done
 assert_contains "$both_profile" "flatpak"
 for package in xdg-desktop-portal xdg-desktop-portal-gtk xdg-document-portal; do
   grep -Fxq "$package" "$FULL_I3_PROFILE" || fail "desktop profile missing $package"
@@ -159,7 +162,7 @@ assert_contains "$full_i3_profile" "mpc"
 assert_contains "$full_i3_profile" "ncmpcpp"
 assert_contains "$full_i3_profile" "ranger"
 assert_contains "$full_i3_profile" "htop"
-assert_contains "$full_i3_profile" "vim"
+grep -Fxq vim "$ROOT/configs/packages/common-tools.list" || fail "Missing optional Vim package"
 assert_contains "$full_i3_profile" "brightnessctl"
 assert_contains "$full_i3_profile" "xrandr"
 assert_contains "$full_i3_profile" "dosfstools"

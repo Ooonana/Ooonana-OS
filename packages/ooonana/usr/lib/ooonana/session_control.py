@@ -192,6 +192,10 @@ def suspend(manager=None, locker=lock_session):
 def main():
     args = sys.argv[1:]
     try:
+        if args == ["--logout"]:
+            from i3_events import request_logout
+            request_logout()
+            return 0
         if args == ["--suspend"]:
             rc, detail = suspend()
             print(detail)
@@ -225,10 +229,10 @@ def main():
             return 0
         if args == ["--watch"]:
             return watch()
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, EOFError, subprocess.SubprocessError) as exc:
         print("Session control unavailable: " + str(exc), file=sys.stderr)
         return 1
-    print("usage: ooonana-session --status|--suspend|--watch [--background]", file=sys.stderr)
+    print("usage: ooonana-session --status|--logout|--suspend|--watch [--background]", file=sys.stderr)
     return 2
 
 

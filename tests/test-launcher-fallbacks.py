@@ -2,6 +2,7 @@
 """Source wrapper fallbacks in private PATH; never executes a browser/editor/shell UI."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -31,4 +32,10 @@ with tempfile.TemporaryDirectory(prefix="ooonana-launch-fallback-") as temporary
     result = subprocess.run([str(work / "ooonana-editor"), target], env=env, capture_output=True, text=True)
     assert result.returncode == 0
     assert json.loads(log.read_text()) == ["-e", "vim", target], "Editor fallback must preserve literal filename argv"
+    (work / "vim").unlink()
+    (work / "busybox").write_text('#!/bin/sh\n[ "$1" = --list ] && echo vi\n')
+    (work / "busybox").chmod(0o755)
+    (work / "grep").symlink_to(shutil.which("grep"))
+    subprocess.run([str(work / "ooonana-editor"), target], env=env, check=True)
+    assert json.loads(log.read_text()) == ["-e", "busybox", "vi", "--", target]
 print("LAUNCHER_FALLBACKS_OK browser/files/editor diagnostics and literal editor filename; no real app launched")

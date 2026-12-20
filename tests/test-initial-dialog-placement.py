@@ -69,7 +69,7 @@ original = (-131, -24, 902, 623)
 assert app_targets(app_tree, {"1"}) == {42: ((12, 58, 616, 458), original, 123)}
 assert app_targets(app_tree, {"2"}) == {}
 for field, value in (("window_type", "dialog"), ("floating", "auto_off"), ("fullscreen_mode", 1),
-                     ("window_properties", {"class": "OoonanaApp"}), ("window_properties", {"class": "XTerm"})):
+                     ("window_properties", {"class": "OoonanaFlyout"}), ("window_properties", {"class": "XTerm"})):
     candidate = deepcopy(app_tree)
     candidate["nodes"][0]["nodes"][0]["floating_nodes"][0][field] = value
     assert app_targets(candidate, {"1"}) == {}, (field, value)
@@ -83,6 +83,9 @@ assert app_targets(negative, {"1"})[42][0] == (-628, -542, 616, 458)
 files = deepcopy(app_tree)
 files["nodes"][0]["nodes"][0]["floating_nodes"][0]["window_properties"] = {"class": "Nemo"}
 assert app_targets(files, {"1"}) == app_targets(app_tree, {"1"})
+native = deepcopy(app_tree)
+native["nodes"][0]["nodes"][0]["floating_nodes"][0]["window_properties"] = {"class": "OoonanaApp"}
+assert app_targets(native, {"1"}) == app_targets(app_tree, {"1"})
 namespace["i3_events"] = SimpleNamespace(socket_path=lambda: "fixture", request=lambda path, kind:
     app_tree if kind == 4 else [{"name": "1", "visible": True}])
 commands.clear()

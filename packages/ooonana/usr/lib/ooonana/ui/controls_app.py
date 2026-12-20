@@ -34,6 +34,7 @@ class ControlWindowState:
     def init_control_state(self):
         self.closed = False
         self.busy = False
+        self.routine_status = False
 
     def add_status(self, root):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -48,9 +49,10 @@ class ControlWindowState:
         row.pack_start(self.status, True, True, 0)
         root.pack_start(row, False, False, 0)
 
-    def feedback(self, text, state="neutral"):
+    def feedback(self, text, state="neutral", *, routine=False):
         if self.closed:
             return
+        self.routine_status = routine
         self.status.set_text(text)
         self.status.set_tooltip_text(text)
         self.status.get_accessible().set_description(text)
@@ -259,7 +261,8 @@ class AudioWindow(ControlWindowState, Gtk.Window):
 
         self.mute_button = button("Mute", "audio-volume-muted-symbolic", self.toggle_mute)
         self.apply_button = button("Apply", "object-select-symbolic", self.apply, "suggested-action")
-        self.apply_button.set_tooltip_text("Use selected devices as defaults and save output volume.")
+        self.apply_button.set_tooltip_text("Save output volume only." if self.volume_only else
+                                           "Use selected devices as defaults and save output volume.")
         self.mute_button.set_tooltip_text("Change mute on selected output without switching default devices.")
         self.repair_button = button("Retry hardware", "view-refresh-symbolic", self.repair_audio)
         self.diagnostics_button = button("Diagnostics", "dialog-information-symbolic", self.show_diagnostics)
@@ -389,7 +392,8 @@ class AudioWindow(ControlWindowState, Gtk.Window):
             self.hardware_status.set_text("ALSA hardware detected" if data["alsa_card_ready"] else "Audio device detected")
             self.feedback(f"Audio ready · {len(outputs)} {'output' if len(outputs) == 1 else 'outputs'}"
                           f" · {len(inputs)} {'input' if len(inputs) == 1 else 'inputs'}. Apply saves "
-                          + ("volume only." if self.volume_only else "routing and volume."))
+                          + ("volume only." if self.volume_only else "routing and volume."),
+                          routine=self.output_ready)
             if self.output_ready and not (self.volume_known and self.mute_known):
                 self.feedback("Audio route available; volume or mute state unavailable. Refresh to retry.", "warn")
             elif self.volume_known and self.scale.get_value() > 100:
@@ -977,7 +981,7 @@ class PowerWindow(Gtk.Window):
         title, command = {"reboot": ("Reboot", ["bunana", "--restart"]),
                           "shutdown": ("Shut down", ["bunana", "--shutdown"]),
                           "suspend": ("Suspend", ["ooonana-session", "--suspend"]),
-                          "logout": ("Log out", ["i3-msg", "exit"])}[action]
+                          "logout": ("Log out", ["ooonana-session", "--logout"])}[action]
         detail = ("Locks this desktop before sleep. Unsupported or unauthorized suspend requests are refused. Unlock normally after wake."
                   if action == "suspend" else "Unsaved work will be lost.")
         dialog = confirmation_dialog(self, f"{title} Ooonana OS?", detail, title)

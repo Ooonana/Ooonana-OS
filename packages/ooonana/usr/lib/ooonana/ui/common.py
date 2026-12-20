@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import json
+import re
 import signal
 import shutil
 import subprocess
@@ -131,7 +132,7 @@ button.window-control:focus { box-shadow: 0 0 0 2px #f5f5f7; }
 # Semantic foregrounds stay readable; primary/destructive actions retain meaning.
 LIGHT_CSS = b"""
 window, dialog, .background { background: #f5f5f7; color: #1b1f26; }
-window.shell-flyout { border-color: #adb7c2; }
+window.shell-flyout { border-color: #85929f; }
 decoration { background: #f5f5f7; border-color: #adb7c2; }
 menu, tooltip, headerbar { background: #ffffff; color: #1b1f26; border-color: #adb7c2; }
 tooltip label, headerbar .subtitle { color: #55616e; }
@@ -246,6 +247,14 @@ window.glass-surface viewport, window.glass-surface scrolledwindow {
   background-color: transparent;
 }
 window.glass-surface .spotlight { border-color: transparent; }
+window.glass-surface.composited-surface.shell-flyout {
+  background-image: linear-gradient(to bottom, rgba(24, 27, 40, 0.90), rgba(16, 19, 27, 0.87));
+}
+window.glass-surface.composited-surface treeview,
+window.glass-surface.composited-surface textview text,
+window.glass-surface.composited-surface entry {
+  background-color: #202434;
+}
 window.glass-surface scrollbar trough { background-color: rgba(105, 117, 145, 0.16); }
 window.glass-surface scrollbar slider {
   min-width: 6px;
@@ -255,6 +264,30 @@ window.glass-surface scrollbar slider {
   background-color: #6b7690;
 }
 """ + GLASS_MATERIAL_CSS
+
+
+def paper_icon(icon_name):
+    """Adapt only the shared Ooonana tile palette. Keep third-party icons intact."""
+    if not icon_name or not re.fullmatch(r"ooonana-[a-z0-9-]+", icon_name):
+        return None
+    asset = Path(__file__).resolve().parents[3] / "share/icons/hicolor/scalable/apps" / (icon_name + ".svg")
+    try:
+        tile = asset.read_bytes()
+    except OSError:
+        return None
+    if b'fill="#1b1f26" stroke="#343b46"' not in tile:
+        return None
+    # The globe uses light blue over a navy fill. Other blue glyphs sit
+    # directly on the tile and need a darker ink on Paper.
+    if icon_name != "ooonana-browser":
+        tile = tile.replace(b"#8cbcff", b"#1956a4")
+    for dark, paper in ((b"#1b1f26", b"#edf1f6"), (b"#343b46", b"#b4beca"),
+                        (b"#c6b4ff", b"#6545a6"), (b"#a3baff", b"#3153a9"),
+                        (b"#c4a9ff", b"#6545a6"), (b"#c0c8d4", b"#354255"),
+                        (b"#ffd079", b"#955500"), (b"#ff9ab2", b"#ae305b"),
+                        (b"#82d2b2", b"#126955"), (b"#93d5e5", b"#176879")):
+        tile = tile.replace(dark, paper)
+    return Gio.BytesIcon.new(GLib.Bytes.new(tile))
 
 
 def light_appearance():
@@ -446,6 +479,25 @@ def more_actions(widgets, name="More actions"):
 DIALOG_HORIZONTAL_RESERVE = 48
 
 
+def desktop_area(monitor):
+    """Intersect the toolkit work area with i3's physical panel and dock gaps."""
+    area = monitor.get_workarea()
+    if not (os.environ.get("I3SOCK") or "i3" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")):
+        return area
+    geometry = monitor.get_geometry()
+    scale = max(1, monitor.get_scale_factor())
+    def logical(pixels):
+        return (pixels + scale - 1) // scale
+    left = max(area.x, geometry.x + logical(12))
+    top = max(area.y, geometry.y + logical(58))
+    right = min(area.x + area.width, geometry.x + geometry.width - logical(12))
+    bottom = min(area.y + area.height, geometry.y + geometry.height - logical(84))
+    if right > left and bottom > top:
+        area.x, area.y = left, top
+        area.width, area.height = right - left, bottom - top
+    return area
+
+
 def fit_dialog(dialog, width, height=-1):
     """Leave room for WM decorations; do not request an entire display's height."""
     display = Gdk.Display.get_default()
@@ -454,13 +506,13 @@ def fit_dialog(dialog, width, height=-1):
     if display:
         monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
     if monitor:
-        area = monitor.get_workarea()
+        area = desktop_area(monitor)
         width = min(width, max(1, area.width - DIALOG_HORIZONTAL_RESERVE))
         if height > 0:
             # CSD titlebars grow with user text scaling; a fixed reserve can
             # place an otherwise scrollable window outside a small display.
             titlebar = dialog.get_titlebar()
-            reserve = max(96, titlebar.get_preferred_height()[1] + 64) if titlebar else 96
+            reserve = max(64, titlebar.get_preferred_height()[1] + 24) if titlebar else 64
             height = min(height, max(1, area.height - reserve))
     dialog.set_default_size(width, height)
     dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT if parent else Gtk.WindowPosition.CENTER)
@@ -479,7 +531,7 @@ def fit_initial_position(window):
     monitor = display.get_monitor_at_window(native)
     if not monitor:
         return False
-    area, frame = monitor.get_workarea(), native.get_frame_extents()
+    area, frame = desktop_area(monitor), native.get_frame_extents()
     x = max(area.x, min(frame.x, area.x + area.width - frame.width))
     y = max(area.y, min(frame.y, area.y + area.height - frame.height))
     if (x, y) != (frame.x, frame.y):
@@ -518,16 +570,16 @@ def header(window, title, subtitle="", icon_name="preferences-system-symbolic"):
     display = Gdk.Display.get_default()
     monitor = (display.get_primary_monitor() or display.get_monitor(0)) if display else None
     if monitor:
-        geometry = monitor.get_geometry()
+        geometry = desktop_area(monitor)
         minimum_width, minimum_height = window.get_size_request()
         window.set_size_request(
-            min(minimum_width, max(320, geometry.width - 64)) if minimum_width > 0 else minimum_width,
-            min(minimum_height, max(240, geometry.height - 144)) if minimum_height > 0 else minimum_height,
+            min(minimum_width, max(1, geometry.width - 48)) if minimum_width > 0 else minimum_width,
+            min(minimum_height, max(1, geometry.height - 80)) if minimum_height > 0 else minimum_height,
         )
         width, height = window.get_default_size()
         window.set_default_size(
-            min(width, max(480, geometry.width - 64)) if width > 0 else width,
-            min(height, max(320, geometry.height - 224)) if height > 0 else height,
+            min(width, max(1, geometry.width - 48)) if width > 0 else width,
+            min(height, max(1, geometry.height - 64)) if height > 0 else height,
         )
     bar = Gtk.HeaderBar()
     bar.set_show_close_button(False)

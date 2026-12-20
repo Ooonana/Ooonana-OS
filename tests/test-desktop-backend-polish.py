@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,6 +22,26 @@ sys.path.insert(0, str(root / "packages/ooonana/usr/lib/ooonana"))
 sys.path.insert(0, str(root / "packages/ooonana/usr/lib/ooonana/ui"))
 from service_status import check_services
 from memory_status import available_ram, memory_caption
+
+# Exercise the post-startup path without importing GTK or opening a display.
+from desktop_launch import supervise
+for expected in (0, 7):
+    with tempfile.TemporaryDirectory(prefix="ooonana-launch-", dir="/tmp") as directory:
+        state = Path(directory)
+        (state / "status").write_text("i3")
+        child = subprocess.Popen([sys.executable, "-c", f"raise SystemExit({expected})"],
+                                 start_new_session=True)
+        result, stopped = supervise(child.pid, state)
+        child.returncode = result  # supervise has already reaped the child.
+        assert (result, stopped) == (expected, False) and not state.exists()
+with tempfile.TemporaryDirectory(prefix="ooonana-launch-", dir="/tmp") as directory:
+    try:
+        supervise(os.getpid(), Path(directory))
+    except ChildProcessError:
+        pass
+    else:
+        raise AssertionError("Accepted an unrelated process")
+assert "gi.repository.Gtk" not in sys.modules
 
 calls = []
 def probe(command):

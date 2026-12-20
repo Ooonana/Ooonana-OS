@@ -42,7 +42,7 @@ def native_control_scale(version):
 
 
 def initial_app_targets(tree, visible):
-    """Fit new browser, editor and file windows while preserving later user moves."""
+    """Fit new floating frames once, preserving later user moves and flyouts."""
     result = {}
     def visit(node, output=None, workspace=None):
         if node.get("type") == "output":
@@ -52,7 +52,7 @@ def initial_app_targets(tree, visible):
         properties = node.get("window_properties") or {}
         if (output and node.get("window") and workspace in visible
                 and str(properties.get("class", "")).casefold() in (
-                    "geany", "nemo", "chromium", "chromium-browser", "google-chrome")
+                    "ooonanaapp", "geany", "nemo", "chromium", "chromium-browser", "google-chrome")
                 and node.get("window_type") == "normal"
                 and node.get("floating") in ("auto_on", "user_on")
                 and not node.get("fullscreen_mode")):
@@ -695,7 +695,14 @@ def main():
         except BlockingIOError:
             return 0
         manager = Manager()
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, Gtk.main_quit)
+        try:
+            import gi
+            gi.require_version("GLibUnix", "2.0")
+            from gi.repository import GLibUnix
+            add_signal = GLibUnix.signal_add
+        except (AttributeError, ImportError, ValueError):
+            add_signal = GLib.unix_signal_add
+        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, Gtk.main_quit)
         try:
             Gtk.main()
         finally:

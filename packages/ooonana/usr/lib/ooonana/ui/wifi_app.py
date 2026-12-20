@@ -574,6 +574,9 @@ class WifiWindow(WirelessWindowState, Gtk.Window):
         root.set_focus_vadjustment(viewport.get_vadjustment())
         self.add(viewport)
         fit_dialog(self, 940, 500)
+        if self.get_default_size()[1] < 460:
+            root.set_spacing(7)
+            root.set_border_width(12)
         root.pack_start(page_intro("Wireless networks", "Nearby access points, saved profiles, and enterprise security."), False, False, 0)
 
         self.service_label = label("Service: checking", "status-warn")

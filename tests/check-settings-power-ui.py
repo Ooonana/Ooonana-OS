@@ -192,7 +192,7 @@ with tempfile.TemporaryDirectory() as temporary:
         response(Gtk.ResponseType.CANCEL, action == "logout")
         power.confirm(action)
         assert not jobs, "Cancel submitted power request"
-    for action, expected in (("logout", ["i3-msg", "exit"]), ("reboot", ["bunana", "--restart"]),
+    for action, expected in (("logout", ["ooonana-session", "--logout"]), ("reboot", ["bunana", "--restart"]),
                              ("shutdown", ["bunana", "--shutdown"]), ("suspend", ["ooonana-session", "--suspend"])):
         response(Gtk.ResponseType.OK)
         power.confirm(action)

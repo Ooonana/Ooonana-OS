@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import i3_events
-from common import GLASS_MATERIAL_CSS, Gdk, GLib, Gtk, Pango, apply_theme, light_appearance, run_async, use_glass_surface
+from common import GLASS_MATERIAL_CSS, Gdk, GLib, Gtk, Pango, apply_theme, light_appearance, paper_icon, run_async, use_glass_surface
 from dock_model import PinStore, app_groups, click_target, stable_key, visible_groups
 from ui_preferences import config_path
 import window_menu
@@ -28,7 +28,9 @@ loader.exec_module(windows)
 NAMES = windows.PIN_NAMES
 ICONS = {"apps": "ooonana-apps", "terminal": "ooonana-terminal", "browser": "ooonana-browser",
          "files": "ooonana-files", "editor": "ooonana-editor", "music": "ooonana-music",
-         "openvino": "ooonana-openvino", "tasks": "ooonana-task-manager", "other": "view-more-symbolic"}
+         "openvino": "ooonana-openvino", "tasks": "ooonana-task-manager", "other": "view-more-symbolic",
+         "ooonana-wi-fi": "ooonana-wifi", "ooonana-control-center": "ooonana-controls",
+         "ooonana-spotlight": "ooonana-apps"}
 DOCK_RADIUS = 16
 CSS = b"""
 .ooonana-dock { background: #1b1f26; background-image: none; box-shadow: none; border: 1px solid #343b46; border-radius: 16px; }
@@ -198,7 +200,10 @@ class Dock(Gtk.Window):
             Gtk.main_quit()
 
     def refresh_theme(self, *_):
-        self.theme_provider.load_from_data(CSS + GLASS_MATERIAL_CSS + (LIGHT_CSS if light_appearance() else b""))
+        self.light = light_appearance()
+        self.theme_provider.load_from_data(CSS + GLASS_MATERIAL_CSS + (LIGHT_CSS if self.light else b""))
+        if hasattr(self, "button_state"):
+            self.queue()
         self.queue_draw()
 
     def catalog_changed(self, *_):
@@ -227,14 +232,16 @@ class Dock(Gtk.Window):
         if saved:
             return self.app_ids.get(saved)
         identity = {"terminal": "xterm", "browser": "chromium", "files": "nemo", "editor": "geany",
-                    "tasks": "ooonana-task-manager", "music": "ooonana-music", "apps": "ooonana-apps"}.get(key, key.removeprefix("class:"))
+                    "tasks": "ooonana-task-manager", "music": "ooonana-music", "apps": "ooonana-apps",
+                    "ooonana-wi-fi": "ooonana-wifi"}.get(key, key.removeprefix("class:"))
         return self.catalog.get(identity)
 
     def app_image(self, key, size):
         icon_name = ICONS.get(key, "ooonana-controls" if key in ("ooonana-sound", "ooonana-brightness", "ooonana-power") else key if key.startswith("ooonana-") else None)
         if icon_name:
             asset = Path(__file__).resolve().parents[3] / "share/icons/hicolor/scalable/apps" / (icon_name + ".svg")
-            image = (Gtk.Image.new_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(str(asset))), Gtk.IconSize.DIALOG)
+            themed = paper_icon(icon_name) if self.light else None
+            image = (Gtk.Image.new_from_gicon(themed or Gio.FileIcon.new(Gio.File.new_for_path(str(asset))), Gtk.IconSize.DIALOG)
                      if asset.is_file() else Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.DIALOG))
         elif (app := self.app_info(key)) and app.get_icon():
             image = Gtk.Image.new_from_gicon(app.get_icon(), Gtk.IconSize.DIALOG)
@@ -322,7 +329,7 @@ class Dock(Gtk.Window):
         self.recent = self.recent[:256]
         keys, self.overflow = visible_groups(self.groups, ["apps", *pin_keys], area.width)
         icon_size = 24 if area.width < 520 else 32
-        state = (tuple(keys), icon_size, tuple(pin_keys))
+        state = (tuple(keys), icon_size, tuple(pin_keys), self.light)
         if self.button_state != state:
             if self.menu:
                 self.menu.destroy()

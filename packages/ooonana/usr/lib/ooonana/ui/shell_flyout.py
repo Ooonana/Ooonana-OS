@@ -302,15 +302,22 @@ class QuickControls(Gtk.Window):
         self.audio, self.brightness = AudioWindow(volume_only=True), BrightnessWindow()
         shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(shell)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        root.set_border_width(12)
+        display = Gdk.Display.get_default()
+        pointer = display.get_default_seat().get_pointer().get_position()
+        monitor = display.get_monitor_at_point(pointer.x, pointer.y)
+        area = monitor.get_workarea()
+        width, height = anchor_geometry((area.x, area.y, area.width, area.height),
+                                        SPECS["controls"][1:3], "right", monitor.get_scale_factor())[2:]
+        compact = height < 340
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4 if compact else 6)
+        root.set_border_width(8 if compact else 10)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_overlay_scrolling(False)
         scroll.add(root)
         root.set_focus_vadjustment(scroll.get_vadjustment())
         shell.pack_start(scroll, True, True, 0)
-        connections = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        connections = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, homogeneous=True)
         for kind, image in (("wifi", "network-wireless-symbolic"), ("bluetooth", "bluetooth-symbolic")):
             control = Gtk.Button()
             control.get_style_context().add_class("shell-connection")
@@ -321,7 +328,7 @@ class QuickControls(Gtk.Window):
             row.pack_start(label(SPECS[kind][0], wrap=False), True, True, 0)
             row.pack_end(icon("go-next-symbolic"), False, False, 0)
             control.add(row)
-            connections.pack_start(control, False, False, 0)
+            connections.pack_start(control, True, True, 0)
         self.audio_device = label("Checking sound…", "muted", wrap=False)
         self.audio_device.set_ellipsize(Pango.EllipsizeMode.END)
         self.audio_device.set_max_width_chars(36)
@@ -343,13 +350,18 @@ class QuickControls(Gtk.Window):
             title_row.pack_start(owner.value_label, True, True, 0)
             title_row.pack_end(details, False, False, 0)
             root.pack_start(title_row, False, False, 0)
-            controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            inline = compact and width >= 380 and owner is self.audio
+            controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if inline else Gtk.Orientation.VERTICAL, spacing=8)
             owner.scale.get_parent().remove(owner.scale)
-            controls.pack_start(owner.scale, False, False, 0)
+            controls.pack_start(owner.scale, inline, inline, 0)
             widgets = [owner.apply_button, owner.mute_button] if owner is self.audio else [owner.apply_button]
             for widget in widgets:
                 widget.get_parent().remove(widget)
-            controls.pack_start(flow_row(widgets, max_children=len(widgets), min_children=1), False, False, 0)
+            if inline:
+                for widget in widgets:
+                    controls.pack_start(widget, False, False, 0)
+            else:
+                controls.pack_start(flow_row(widgets, max_children=len(widgets), min_children=1), False, False, 0)
             root.pack_start(controls, False, False, 0)
             owner.status.get_parent().remove(owner.status)
             if owner is self.brightness:
@@ -365,7 +377,10 @@ class QuickControls(Gtk.Window):
                 root.pack_start(self.brightness_details, False, False, 0)
             else:
                 self._shell_initial_focus = details
-                root.pack_start(self.audio_device, False, False, 0)
+                title_row.pack_start(self.audio_device, True, True, 0)
+                self.audio_device.set_width_chars(4)
+                self.audio_device.set_max_width_chars(14)
+                self.audio_device.set_xalign(1)
                 owner.status.set_lines(2)
                 owner.status.set_max_width_chars(36)
                 root.pack_start(owner.status, False, False, 0)
@@ -373,7 +388,7 @@ class QuickControls(Gtk.Window):
         self.audio.output_combo.connect("changed", self.queue_sync)
         self.settings_button = button("Settings", "preferences-system-symbolic", lambda *_: self.settings(app))
         footer = Gtk.Box(spacing=8)
-        footer.set_border_width(12)
+        footer.set_border_width(8 if compact else 12)
         footer.get_style_context().add_class("shell-footer")
         footer.pack_start(self.settings_button, False, False, 0)
         for kind, image in (("power", "system-shutdown-symbolic"), ("notifications", "dialog-information-symbolic")):
@@ -400,6 +415,10 @@ class QuickControls(Gtk.Window):
         self.audio_device.set_text(name)
         self.audio_device.set_tooltip_text(name)
         self.audio_device.get_accessible().set_description(name)
+        # Keep failures visible. The normal volume hint belongs on Apply.
+        status = self.audio.status
+        status.set_no_show_all(True)
+        status.set_visible(not self.audio.routine_status)
         self.brightness_controls.set_visible(self.brightness.ready or self.brightness.busy)
         self.brightness_details.set_tooltip_text(self.brightness.status.get_text())
         return False

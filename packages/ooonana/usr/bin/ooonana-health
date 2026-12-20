@@ -141,6 +141,7 @@ def report():
     for name, pattern in (("network", "/sys/class/net"), ("audio", "/sys/class/sound"), ("bluetooth", "/sys/class/bluetooth"), ("gpu", "/sys/class/drm")):
         directory = Path(pattern)
         devices[name] = sorted(item.name for item in directory.iterdir()) if directory.is_dir() else []
+    devices["wireless"] = sorted(p.parent.name for p in Path("/sys/class/net").glob("*/wireless"))
     mode = Path("/etc/ooonana/system-mode")
     return dict(kernel=platform.release(), architecture=platform.machine(), mode=mode.read_text().strip() if mode.is_file() else "live / developer", wsl="microsoft" in platform.release().lower(), memory_bytes=memory, zram=zram, compressed_swap_is_extra_ram=False, devices=devices, services=check_services(), helpers={name: bool(shutil.which(name)) for name in ("i3", "NetworkManager", "bluetoothd", "pipewire", "wireplumber", "openvino", "sudo", "ooonana")}, reboot_required=Path("/run/ooonana/reboot-required").is_file(), audio_playback_tested=False, hardware_functionality_tested=False)
 

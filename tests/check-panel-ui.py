@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-panel-ui-") as temporary:
     configuration.read_string(text)
     assert "module/workspaces" not in configuration.sections()
     task_view = configuration["module/task-view"]
-    assert task_view["type"] == "custom/text" and task_view["content-padding"] == "1"
+    assert task_view["type"] == "custom/text" and task_view["format-padding"] == "1"
     assert task_view["click-left"] == "ooonana-window-list --task-view"
     samples = {
         "media": "%{T2}%{T-} " + "Sample track title for layout"[:limit],

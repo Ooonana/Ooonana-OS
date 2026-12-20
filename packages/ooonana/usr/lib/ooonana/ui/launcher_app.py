@@ -6,7 +6,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 if __name__ == "__main__" and sys.argv[1:] in ([], ["--panel"]):
     from shell_client import main as shell_main
     raise SystemExit(shell_main("apps", panel="--panel" in sys.argv))
-from common import Gdk, Gtk, Pango, apply_theme, header, icon, label, launch, message, use_glass_surface  # noqa: E402
+from common import (Gdk, Gtk, Pango, apply_theme, header, icon, is_wsl_session, label,
+                    launch, light_appearance, message, paper_icon, use_glass_surface)  # noqa: E402
 from gi.repository import Gio  # noqa: E402
 
 
@@ -86,15 +87,19 @@ class LauncherWindow(Gtk.Window):
         self.empty_state.set_no_show_all(True)
         root.pack_start(self.empty_state, True, True, 0)
 
+        hidden = {"ooonana-apps.desktop", "yad-settings.desktop", "yad-icon-browser.desktop"}
+        if is_wsl_session():
+            hidden.add("ooonana-installer.desktop")
         apps = [
             app
             for app in Gio.AppInfo.get_all()
-            if app.should_show() and not getattr(app, "get_nodisplay", lambda: False)()
+            if app.get_id() not in hidden and app.should_show() and not getattr(app, "get_nodisplay", lambda: False)()
         ]
         apps.sort(key=lambda app: (
             not (app.get_id() or "").startswith("ooonana-"),
             (app.get_display_name() or app.get_name()).casefold(),
         ))
+        self.light = light_appearance()
         for app in apps:
             self.add_app(app)
         self.result_scroll.show_all()
@@ -106,7 +111,10 @@ class LauncherWindow(Gtk.Window):
 
     def add_app(self, app):
         name = app.get_display_name() or app.get_name()
-        description = app.get_description() or app.get_executable() or "Application"
+        description = app.get_description()
+        if not description and app.get_id() == "ooonana-installer.desktop":
+            description = "Choose a disk and review installation options"
+        description = description or app.get_executable() or "Application"
         row = Gtk.ListBoxRow()
         row.app = app
         row.search_name = name.casefold()
@@ -117,11 +125,15 @@ class LauncherWindow(Gtk.Window):
         image = None
         custom = ICON_OVERRIDES.get((app.get_id() or "").lower())
         theme = Gtk.IconTheme.get_default()
-        if custom and theme and theme.has_icon(custom):
+        names = gicon.get_names() if isinstance(gicon, Gio.ThemedIcon) else []
+        themed = paper_icon(custom or (names[0] if names else None)) if self.light else None
+        if themed:
+            image = Gtk.Image.new_from_gicon(themed, Gtk.IconSize.DIALOG)
+        elif custom and theme and theme.has_icon(custom):
             image = Gtk.Image.new_from_icon_name(custom, Gtk.IconSize.DIALOG)
         elif isinstance(gicon, Gio.ThemedIcon):
             theme = Gtk.IconTheme.get_default()
-            selected = next((name for name in gicon.get_names() if theme and theme.has_icon(name)), None)
+            selected = next((name for name in names if theme and theme.has_icon(name)), None)
             if selected:
                 image = Gtk.Image.new_from_icon_name(selected, Gtk.IconSize.DIALOG)
         elif isinstance(gicon, Gio.FileIcon):

@@ -1,5 +1,6 @@
 # Ooonana combined cloud package repo seed.
-# Minimal CLI seed plus full-i3 desktop seed.
+# Desktop install dependencies. build-package-repo.sh imports Node.js for
+# DeviceChat and Vim for the optional catalog in separate steps.
 # Native OpenVINO Chat is included by the full-i3 wrapper, not imported as an APK.
 nano
 bash
@@ -14,7 +15,6 @@ py3-pip
 py3-cairo
 bubblewrap
 xz
-nodejs
 flatpak
 xdg-desktop-portal
 xdg-desktop-portal-gtk
@@ -150,7 +150,6 @@ mpc
 ncmpcpp
 ranger
 htop
-vim
 brightnessctl
 coreutils
 parted

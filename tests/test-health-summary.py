@@ -25,4 +25,16 @@ assert "No service checks reported" in format_snapshot(json.dumps(report))[1]
 report.update(services=dict(audio=dict(state="ready", probe="no playback")), reboot_required=False,
               memory_bytes=dict(MemTotal=8*1024**3, MemAvailable=3*1024**3, SwapTotal=0, SwapFree=0))
 assert not format_snapshot(json.dumps(report))[1]
+report.update(wsl=True, devices=dict(wireless=[], bluetooth=[]),
+              services={"dbus": dict(state="unreachable"), "bluetooth": dict(state="waiting-for-dbus"),
+                        "NetworkManager": dict(state="waiting-for-dbus"), "audio": dict(state="failed")})
+formatted, attention = format_snapshot(json.dumps(report))
+assert "managed by Windows" in formatted and "waiting for dbus" in formatted
+assert set(attention) == {"dbus: unreachable", "audio: failed"}
+report["devices"]["wireless"] = ["wlan0"]
+assert "managed by Windows" not in format_snapshot(json.dumps(report))[0]
+report.update(wsl=False, devices=dict(wireless=[], bluetooth=[]))
+report["services"]["dbus"]["state"] = "ready"
+formatted, attention = format_snapshot(json.dumps(report))
+assert "managed by Windows" not in formatted and "bluetooth: waiting-for-dbus" in attention
 print("HEALTH_SUMMARY_OK malformed values; honest attention; physical zram; no hardware claim")

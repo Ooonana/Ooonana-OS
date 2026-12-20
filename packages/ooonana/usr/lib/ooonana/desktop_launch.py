@@ -8,8 +8,10 @@ import struct
 import subprocess
 import sys
 import tempfile
-import threading
 import time
+
+
+SESSION_SIGNALS = {signal.SIGCHLD, signal.SIGTERM, signal.SIGHUP, signal.SIGINT}
 
 
 STEP = {
@@ -176,22 +178,81 @@ class DesktopLaunch:
         if result != 0:
             return True
         self.message("Desktop ready", "i3 responded")
-        self.window.hide()
-        threading.Thread(target=self.wait_for_session, daemon=True).start()
-        return False
-
-    def wait_for_session(self):
-        self.glib.idle_add(self.session_ended, self.child.wait())
-
-    def session_ended(self, result):
-        if result == 0:
-            self.result = 0
-            self.close()
+        # Drop GTK, fonts and the display connection while keeping the same
+        # session parent PID. Only the failure path needs to load GTK again.
+        # Carry shutdown requests across exec until the new waiter is ready.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, SESSION_SIGNALS)
+        try:
+            os.execve(sys.executable, [sys.executable, __file__, "--supervise",
+                      str(self.child.pid), str(self.status.parent), *self.command], self.environment)
+        except OSError as error:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+            # A concurrent upgrade may temporarily prevent exec. Keep the
+            # working desktop running even if the lightweight handoff fails.
+            print(f"Desktop supervisor: {error}", file=sys.stderr)
+            self.window.hide()
+            self.glib.child_watch_add(self.child.pid, self.session_ended)
             return False
-        return self.failure(f"i3 exited with status {result}")
+
+    def session_ended(self, _pid, status):
+        self.child.returncode = os.waitstatus_to_exitcode(status)
+        if self.child.returncode:
+            return self.failure(f"i3 exited with status {self.child.returncode}")
+        self.result = 0
+        self.close()
+
+
+def supervise(pid, directory):
+    """Wait without polling. Only signal our own unreaped session leader."""
+    if pid <= 1 or directory.parent != Path("/tmp") or not directory.name.startswith("ooonana-launch-"):
+        raise ValueError("Invalid session")
+    if directory.is_symlink() or directory.stat().st_uid != os.getuid():
+        raise ValueError("Invalid session directory")
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, SESSION_SIGNALS)
+    stopping = None
+    try:
+        while True:
+            # waitpid also rejects callers passing an unrelated PID.
+            ended, status = os.waitpid(pid, os.WNOHANG)
+            if ended:
+                break
+            if stopping is None:
+                number = signal.sigwait(SESSION_SIGNALS)
+                if number == signal.SIGCHLD:
+                    continue
+                stopping = number
+                action = signal.SIGTERM
+            else:
+                if signal.sigtimedwait({signal.SIGCHLD}, 2) is not None:
+                    continue
+                action = signal.SIGKILL
+            try:
+                os.killpg(pid, action)
+            except ProcessLookupError:
+                pass
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+    result = os.waitstatus_to_exitcode(status)
+    for name in ("startup.log", "status", "i3.sock"):
+        (directory / name).unlink(missing_ok=True)
+    try:
+        directory.rmdir()
+    except OSError:
+        pass
+    return (128 + stopping if stopping else result), bool(stopping)
 
 
 def main():
+    command = sys.argv[1:]
+    failure = None
+    if command[:1] == ["--supervise"]:
+        result, stopped = supervise(int(command[1]), Path(command[2]))
+        if stopped or result == 0:
+            return result
+        # The retry UI and any replacement session need normal signal handling.
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SESSION_SIGNALS)
+        command = command[3:]
+        failure = f"i3 exited with status {result}"
     environment = os.environ.copy()
     os.environ["GDK_BACKEND"] = "x11"
     import gi
@@ -210,7 +271,7 @@ def main():
         return 1
 
     with tempfile.TemporaryDirectory(prefix="ooonana-launch-", dir="/tmp") as directory:
-        launch = DesktopLaunch(Gtk, GLib, sys.argv[1:], environment, Path(directory))
+        launch = DesktopLaunch(Gtk, GLib, command, environment, Path(directory))
 
         def interrupted(number):
             launch.result = 128 + number
@@ -220,7 +281,11 @@ def main():
         for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
             add_signal(GLib.PRIORITY_DEFAULT, number, interrupted, number)
         try:
-            launch.start()
+            if failure:
+                launch.stage = "i3"
+                launch.failure(failure)
+            else:
+                launch.start()
             Gtk.main()
             return launch.result
         finally:

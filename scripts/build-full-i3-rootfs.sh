@@ -599,6 +599,11 @@ PY_QTERMINAL_DEFAULTS
     if [ -n "${DISPLAY:-}" ] && [ -f /usr/lib/ooonana/desktop_theme.py ]; then
       python3 /usr/lib/ooonana/desktop_theme.py "$OOONANA_THEME"
     fi
+    # Direct Geany launches (including file associations) need the same first
+    # profile as the launcher. Older helpers lack this option, so check first.
+    if grep -q '^seed_only=' /usr/bin/ooonana-editor 2>/dev/null; then
+      OOONANA_SEED_EDITOR=1 ooonana-editor || true
+    fi
     if command -v ooonana-wallpaper >/dev/null 2>&1 && ooonana-wallpaper --apply-saved; then
       exit 0
     fi
@@ -641,7 +646,7 @@ PY_QTERMINAL_DEFAULTS
        [ ! -L "$legacy" ] && [ -f "$legacy" ] && [ -s "$packaged" ] &&
        [ "$(sha256sum "$compositor" | cut -d' ' -f1)" = 119c7b014d2d4851c9163ddb3b53ea448583b1318f4e79c40abb04e66e2d0675 ]; then
       case "$(sha256sum "$legacy" | cut -d' ' -f1)" in
-        3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c)
+        20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c)
           config="$packaged" ;;
       esac
     fi
@@ -2186,6 +2191,7 @@ EOF
   install -D -m 0755 /dev/stdin "$ROOTFS/usr/bin/ooonana-editor" <<'EOF'
 #!/bin/sh
 set -eu
+seed_only="${OOONANA_SEED_EDITOR:-0}"
 if command -v ooonana-theme-env >/dev/null 2>&1; then
   theme_env="$(ooonana-theme-env client-env)" && eval "$theme_env"
 fi
@@ -2220,13 +2226,21 @@ if command -v geany >/dev/null 2>&1; then
       fi
     fi
   fi
+  [ "$seed_only" != 1 ] || exit 0
   exec geany "$@"
 fi
+[ "$seed_only" != 1 ] || exit 0
 if command -v vim >/dev/null 2>&1; then
   if [ -n "$target" ]; then
     exec ooonana-theme-env xterm -e vim "$target"
   fi
   exec ooonana-theme-env xterm -e vim
+fi
+if command -v busybox >/dev/null 2>&1 && busybox --list | grep -qx vi; then
+  if [ -n "$target" ]; then
+    exec ooonana-theme-env xterm -e busybox vi -- "$target"
+  fi
+  exec ooonana-theme-env xterm -e busybox vi
 fi
 exec ooonana-theme-env xterm -e sh -lc 'echo "editor missing"; echo "run: ooonana get geany vim"; exec sh'
 EOF
@@ -2823,7 +2837,6 @@ font-3 = "Noto Sans CJK KR:size=10;2"
 modules-left = ${env:OOONANA_PANEL_LEFT:brand task-view media}
 modules-center = ai
 modules-right = ${env:OOONANA_PANEL_RIGHT:memory audio battery wifi notifications tray controls date power}
-tray-position = none
 wm-restack = i3
 override-redirect = true
 enable-ipc = true
@@ -2858,51 +2871,51 @@ override-redirect = true
 
 [module/brand]
 type = custom/text
-content = Ooonana
-content-foreground = ${colors.accent}
-content-background = ${colors.background}
-content-padding = 2
+format = Ooonana
+format-foreground = ${colors.accent}
+format-background = ${colors.background}
+format-padding = 2
 click-left = ooonana-shell apps --panel
 click-right = ooonana-settings-launch
 
 [module/launcher]
 type = custom/text
-content = 
-content-foreground = ${colors.cool}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.cool}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-apps
 
 [module/terminal]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-theme-env xterm
 
 [module/browser]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-browser
 
 [module/files]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-files
 
 [module/editor]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-editor
 
 [module/media]
@@ -2921,17 +2934,18 @@ scroll-down = ooonana-media-control volume -5
 
 [module/ai]
 type = custom/text
-content = %{T2}%{T-} AI
-content-foreground = ${colors.accent}
-content-background = ${colors.background}
-content-padding = 2
+format = %{T2}%{T-} AI
+format-foreground = ${colors.accent}
+format-background = ${colors.background}
+format-padding = 2
 click-left = ooonana-ai-launch
 click-right = ooonana-openvino-launch
 
 [module/notifications]
 type = custom/script
-exec = ooonana-notification-status
-interval = 5
+exec = ooonana-notification-status --watch
+tail = true
+interval = 15
 label = %output%
 label-padding = 1
 click-left = ooonana-notifications
@@ -2939,74 +2953,74 @@ click-right = ooonana-notification-status --toggle
 
 [module/tray]
 type = custom/text
-content = %{T2}%{T-}
-content-foreground = ${colors.muted}
-content-padding = 1
+format = %{T2}%{T-}
+format-foreground = ${colors.muted}
+format-padding = 1
 click-left = ooonana-tray --toggle
 click-right = ooonana-tray --toggle
 
 [module/controls]
 type = custom/text
-content = %{T2}%{T-}
-content-foreground = ${colors.accent}
-content-padding = 1
+format = %{T2}%{T-}
+format-foreground = ${colors.accent}
+format-padding = 1
 click-left = ooonana-controls
 click-right = ooonana-shell audio
 
 [module/music]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-music
 click-middle = ooonana-media-control play-pause
 click-right = ooonana-media-control next
 
 [module/processes]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-processes
 click-right = ooonana-process-kill
 
 [module/win-close]
 type = custom/text
-content = 
-content-foreground = #ffaaa3
-content-background = ${colors.background-alt}
-content-padding = 1
+format = 
+format-foreground = #ffaaa3
+format-background = ${colors.background-alt}
+format-padding = 1
 click-left = i3-msg kill
 
 [module/win-min]
 type = custom/text
-content = 
-content-foreground = ${colors.accent}
-content-background = ${colors.background-alt}
-content-padding = 1
+format = 
+format-foreground = ${colors.accent}
+format-background = ${colors.background-alt}
+format-padding = 1
 click-left = i3-msg move scratchpad
 click-right = i3-msg scratchpad show
 
 [module/win-full]
 type = custom/text
-content = 
-content-foreground = #70d69b
-content-background = ${colors.background-alt}
-content-padding = 1
+format = 
+format-foreground = #70d69b
+format-background = ${colors.background-alt}
+format-padding = 1
 click-left = i3-msg fullscreen toggle
 
 [module/logo]
 type = custom/text
-content = Ooonana OS
-content-foreground = ${colors.accent}
+format = Ooonana OS
+format-foreground = ${colors.accent}
 
 [module/task-view]
 type = custom/text
-content = %{T2}%{T-}
-content-foreground = ${colors.foreground}
-content-padding = 1
+format = %{T2}%{T-}
+format-foreground = ${colors.foreground}
+format-padding = 1
 click-left = ooonana-window-list --task-view
 
 [module/title]
@@ -3114,10 +3128,10 @@ scroll-down = ooonana-brightness 5%-
 
 [module/power]
 type = custom/text
-content = 
-content-foreground = ${colors.foreground}
-content-background = ${colors.background-alt}
-content-padding = 2
+format = 
+format-foreground = ${colors.foreground}
+format-background = ${colors.background-alt}
+format-padding = 2
 click-left = ooonana-shell power
 click-right = ooonana-lock
 
@@ -3300,7 +3314,7 @@ rules = (
     match = "_OOONANA_GLASS_APP@ = '1' && !fullscreen && !override_redirect"
             " && (window_type = 'normal' || window_type = 'dialog')"
             " && !(_OOONANA_GLASS@ = '1' || _NET_WM_WINDOW_OPACITY || _NET_WM_WINDOW_OPACITY@)";
-    opacity = 0.88;
+    opacity = 0.96;
     blur-background = true;
   }
 );
@@ -4204,6 +4218,7 @@ EOF
 [Desktop Entry]
 Type=Application
 Name=Install Ooonana OS
+Comment=Choose a disk and review installation options
 Exec=ooonana-installer-gui
 Icon=ooonana-installer
 Terminal=false

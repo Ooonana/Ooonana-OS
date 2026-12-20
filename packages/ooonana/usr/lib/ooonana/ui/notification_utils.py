@@ -235,8 +235,72 @@ def notification_badge():
     return "%{T2}\uf0f3%{T-}" + (" 999+" if count > 999 else f" {count}" if count else "")
 
 
+def watch_badge():
+    """Follow Dunst without reloading Python and GIO for each panel update."""
+    import sys
+    from gi.repository import Gio, GLib
+    loop = GLib.MainLoop()
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    service = "org.freedesktop.Notifications"
+    path = "/org/freedesktop/Notifications"
+    pending = False
+    last = None
+
+    def refresh():
+        nonlocal pending, last
+        pending = False
+        text = notification_badge()
+        if text != last:
+            try:
+                print(text, flush=True)
+            except BrokenPipeError:
+                loop.quit()
+            last = text
+        return False
+
+    def changed(*_args):
+        nonlocal pending
+        if not pending:
+            pending = True
+            GLib.timeout_add(120, refresh)
+
+    for interface, member in (("org.freedesktop.DBus.Properties", "PropertiesChanged"),
+                              (service, "NotificationClosed")):
+        bus.signal_subscribe(service, interface, member, path, None,
+                             Gio.DBusSignalFlags.NONE, changed)
+    bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                         "/org/freedesktop/DBus", service, Gio.DBusSignalFlags.NONE, changed)
+    bus.connect("closed", lambda *_: loop.quit())
+    # When the panel restarts on a theme switch, a quiet watcher would
+    # otherwise never write to its closed pipe and could outlive the bar.
+    GLib.io_add_watch(sys.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_HUP | GLib.IO_ERR,
+                      lambda *_: (loop.quit(), GLib.SOURCE_REMOVE)[1])
+    # Follow atomic renames as well as in-place writes. The first notification
+    # may arrive before the notification center has created its state directory.
+    state = NotificationState()
+    monitor = None
+    try:
+        state.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        monitor = Gio.File.new_for_path(str(state.seen_path)).monitor_file(Gio.FileMonitorFlags.NONE, None)
+        monitor.connect("changed", changed)
+    except (OSError, GLib.Error):
+        pass
+
+    def reconcile():
+        changed()
+        return True
+
+    # Some older daemons omit property signals when replacing an existing item.
+    GLib.timeout_add_seconds(60, reconcile)
+    changed()
+    loop.run()
+
+
 if __name__ == "__main__":
     import sys
+    if "--watch" in sys.argv:
+        watch_badge()
+        raise SystemExit(0)
     if "--badge" in sys.argv:
         print(notification_badge())
         raise SystemExit(0)

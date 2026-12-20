@@ -64,13 +64,22 @@ def format_snapshot(output):
     if not report["services"]:
         lines.append("No service checks reported.")
         attention.append("No service checks reported")
-    for name, service in report["services"].items():
+    services = report["services"]
+    bus = services.get("dbus")
+    bus_down = isinstance(bus, dict) and bus.get("state") == "unreachable"
+    devices = report.get("devices")
+    host_radios = (report.get("wsl") is True and isinstance(devices, dict)
+                   and devices.get("wireless") == [] and devices.get("bluetooth") == [])
+    if host_radios:
+        lines.append("Wi-Fi and Bluetooth are managed by Windows.")
+    for name, service in services.items():
         state = value(service.get("state")) if isinstance(service, dict) else "Not reported"
         probe = value(service.get("probe")) if isinstance(service, dict) else "Not reported"
         lines.append(f"{name}: {state.replace('-', ' ')} — {probe}")
-        if state != "ready":
+        # Count a failed system bus once. Keep each individual probe visible,
+        # including independent service errors and passed-through devices.
+        if state != "ready" and not (bus_down and state == "waiting-for-dbus"):
             attention.append(f"{name}: {state}")
-    devices = report.get("devices")
     if isinstance(devices, dict):
         lines.extend(["", "Detected device nodes"])
         lines.extend(f"{name.title()}: {names(items)}" for name, items in devices.items())

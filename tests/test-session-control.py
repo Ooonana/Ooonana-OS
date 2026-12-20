@@ -3,12 +3,33 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/ooonana/usr/lib/ooonana"))
 from session_control import IdlePolicy, suspend
+import i3_events
 
 
 class SessionPolicy(unittest.TestCase):
+    def test_logout_requires_confirmed_exit(self):
+        ok = (2, {"success": True})
+        for reply, accepted in (((0x80000006, {"change": "exit"}), True),
+                                ((0, [{"success": True}]), True),
+                                ((0x80000006, {"change": "restart"}), False),
+                                ((0, [{"success": False}]), False),
+                                (EOFError("lost connection"), False)):
+            with patch.object(i3_events, "socket_path", return_value="/fixture"), \
+                    patch.object(i3_events.socket, "socket"), \
+                    patch.object(i3_events, "send") as send, \
+                    patch.object(i3_events, "receive", side_effect=[ok, reply]):
+                if accepted:
+                    i3_events.request_logout()
+                else:
+                    with self.assertRaises((ValueError, EOFError)):
+                        i3_events.request_logout()
+                self.assertEqual([c.args[1:] for c in send.call_args_list],
+                                 [(2, b'["shutdown"]'), (0, b"exit")])
+
     def test_once_per_idle_period_and_live_policy_changes(self):
         policy = IdlePolicy()
         self.assertFalse(policy.due(1_000_000, 0))

@@ -4,7 +4,7 @@ ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 work="$(mktemp -d /var/tmp/ooonana-wsl-adapter-test.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/root/etc/ooonana" "$work/root/usr/bin"
-printf 'use-damage = true;\nunredir-if-possible = true;\ncorner-radius = 14;\n' >"$work/root/etc/ooonana/picom.conf"
+printf 'vsync = true;\nuse-damage = true;\nunredir-if-possible = true;\ncorner-radius = 14;\n' >"$work/root/etc/ooonana/picom.conf"
 config_before="$(sha256sum "$work/root/etc/ooonana/picom.conf" | cut -d' ' -f1)"
 printf 'ID=ubuntu\n' >"$work/root/etc/os-release"
 if OOONANA_ROOT="$work/root" sh "$ROOT/scripts/install-wsl-desktop-adapter.sh" >/dev/null 2>&1; then
@@ -111,6 +111,7 @@ compositor="$work/root/usr/local/bin/picom"
 grep -Fq 'exec /usr/bin/picom --no-use-damage "$@"' "$compositor"
 grep -Fq -- '--config /etc/ooonana/picom-wsl.conf --no-use-damage' "$compositor"
 grep -qx 'use-damage = false;' "$work/root/etc/ooonana/picom-wsl.conf"
+grep -qx 'vsync = false;' "$work/root/etc/ooonana/picom-wsl.conf"
 grep -qx 'unredir-if-possible = false;' "$work/root/etc/ooonana/picom-wsl.conf"
 grep -qx 'corner-radius = 14;' "$work/root/etc/ooonana/picom-wsl.conf"
 [ "$config_before" = "$(sha256sum "$work/root/etc/ooonana/picom.conf" | cut -d' ' -f1)" ]

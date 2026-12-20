@@ -53,6 +53,26 @@ def request(path, kind):
         return value
 
 
+def request_logout():
+    """i3 may send shutdown and disconnect before replying to the exit command."""
+    path = socket_path()
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(3)
+        connection.connect(path)
+        send(connection, 2, b'["shutdown"]')
+        kind, reply = receive(connection)
+        if kind != 2 or not isinstance(reply, dict) or reply.get("success") is not True:
+            raise ValueError("Could not subscribe to desktop shutdown")
+        send(connection, 0, b"exit")
+        kind, reply = receive(connection)
+        if kind == 0x80000006 and isinstance(reply, dict) and reply.get("change") == "exit":
+            return
+        if (kind == 0 and isinstance(reply, list) and len(reply) == 1
+                and isinstance(reply[0], dict) and reply[0].get("success") is True):
+            return
+        raise ValueError("Desktop did not confirm logout")
+
+
 def trees():
     path = socket_path()
     with socket.socket(socket.AF_UNIX) as connection:

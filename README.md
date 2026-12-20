@@ -15,13 +15,10 @@ Ooonana OS is a custom Linux distribution built from scratch around its own boot
 
 Ooonana is not a Debian, Ubuntu, Alpine, or Arch derivative. It uses upstream Linux, BusyBox, GRUB, i3, and other open-source components. Ooonana package factory currently imports selected Alpine package payloads into Ooonana `.pkg` repositories while native packages replace them over time.
 
-**Core 0.10.2 candidate.** Updates in Settings and Packages can check, review,
-and install routine releases in place. This includes 0.10.1 fullscreen,
-touchpad, backlight, and Live shutdown fixes.
-The previous 0.10.0 runtime revision `36dbeb5` passed GitHub and GitLab CI.
-Its signed generation `82d298f4ebf5` contains 737 packages, including the
-Nemo integration fixes, graphical sign-in, and updated desktop flyouts.
-Ooonana WSL uses this generation with i3 bundle `0.1.7`.
+**Core 0.10.12.6 source candidate.** Settings and Packages can check, review,
+and install routine releases in place. Run `ooonana version` to see the
+installed version and `ooonana update` to see what your repositories offer.
+Source changes reach existing installations after package publication.
 [Current checks and release gates](docs/release-readiness.md).
 
 Graphical sign-in after logout in an isolated candidate session.
@@ -1027,10 +1024,15 @@ bluez, wpa_supplicant, wireless-regdb, targeted hardware firmware
 linux-firmware-i915, linux-firmware-amdgpu, linux-firmware-brcm
 linux-firmware-rtlwifi, sof-firmware, mesa-dri-gallium
 mesa-va-gallium, mesa-vulkan-intel, alsa-utils
-geany, maim, mpd, mpc, ncmpcpp, ranger, htop, vim
+geany, maim, mpd, mpc, ncmpcpp, ranger, htop
 arandr, xrandr, pavucontrol, brightnessctl
 parted, e2fsprogs, dosfstools, util-linux
 ```
+
+Starting with the 0.1.8 desktop bundle, Vim and Node.js are available
+separately through `ooonana install vim nodejs`. DeviceChat pulls in Node.js
+when installed. Existing installations keep their tools. The editor falls
+back to BusyBox vi when neither Geany nor Vim is available.
 
 Ooonana also ships `hsetroot` and `xsettingsd` fallback commands because Alpine v3.20 does not publish those packages in the enabled main/community repos.
 
@@ -1449,6 +1451,16 @@ ooonana update && ooonana upgrade
 
 Open **Settings → System → Open Updates** for the same workflow on the
 desktop. A major Core upgrade on Live requires a fresh ISO.
+
+Core 0.10.12.6 fits desktop windows around the panel and dock, adjusts the
+Control Center for small screens, and updates Paper icons and Clear Glass
+contrast. The notification badge follows Dunst events and the startup
+window releases GTK after i3 responds. The WSL compositor uses its own
+sync policy. Hardware GLX keeps vsync and partial redraws enabled.
+After upgrading, restart your desktop. On persistent USB, reboot with the
+same persistence store. A regular Live session loses changes on reboot.
+If you customized panel or compositor files, review their `.ooonana-new`
+counterparts before merging new defaults.
 
 Core 0.10.12.5 speeds up package checks and file verification, keeps the
 Core and runtime records in sync, and reports incomplete refreshes in

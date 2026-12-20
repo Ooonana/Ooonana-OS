@@ -198,10 +198,17 @@ def main():
         # Reconcile writes between initial read/claim and watch installation.
         changed()
         descriptor = manager.lib.XConnectionNumber(manager.display)
-        GLib.io_add_watch(descriptor, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, events)
+        GLib.io_add_watch(descriptor, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, events)
         import signal
+        try:
+            import gi
+            gi.require_version("GLibUnix", "2.0")
+            from gi.repository import GLibUnix
+            add_signal = GLibUnix.signal_add
+        except (AttributeError, ImportError, ValueError):
+            add_signal = GLib.unix_signal_add
         for number in (signal.SIGTERM, signal.SIGINT):
-            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, lambda: (loop.quit(), False)[1])
+            add_signal(GLib.PRIORITY_DEFAULT, number, lambda: (loop.quit(), False)[1])
         loop.run()
         return 0
     finally:
