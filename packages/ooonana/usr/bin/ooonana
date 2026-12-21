@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.7"
+VERSION="0.10.12.8"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -1193,13 +1193,17 @@ sync_tarball_repo() (
 )
 
 query_cache_stale() {
-  local system current
+  local system current active cached
   [ -n "$SYSTEM_QUERY_CACHE" ] || return 1
   system="$SYSTEM_QUERY_CACHE/repos/$1/CURRENT"
   current="$CACHE_DIR/repos/$1/CURRENT"
   # Only the generation pointer is public. Never open a privileged generation
   # or copy its ORIGIN, credentials or downloads into a caller's cache.
-  [ -r "$system" ] && [ "$system" -nt "$current" ] && ! cmp -s "$system" "$current"
+  [ -r "$system" ] && [ "$system" -nt "$current" ] || return 1
+  # Minimal installations do not expose a standalone cmp command.
+  IFS= read -r active < "$system" || return 0
+  IFS= read -r cached < "$current" || return 0
+  [ "$active" != "$cached" ]
 }
 
 remote_repo_cached_dir() {

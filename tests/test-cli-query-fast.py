@@ -278,6 +278,25 @@ exec sh "$1" list
     assert private.stat().st_mode & 0o777 == 0o700
     assert (private / "repos/extra/CURRENT").is_file()
 
+    # Minimal WSL and USB images may only expose cmp as a BusyBox applet.
+    # Exercise both outcomes with no external commands on PATH.
+    current = private / "repos/extra/CURRENT"
+    system = system_cache / "repos/extra/CURRENT"
+    system.parent.mkdir(parents=True)
+    os.utime(current, (100, 100))
+    probe = work / "cache-probe.sh"
+    probe.write_text(cli.read_text().rsplit('\nmain "$@"', 1)[0] + '''
+SYSTEM_QUERY_CACHE="$1"
+CACHE_DIR="$2"
+PATH=/no-commands
+if query_cache_stale extra; then echo stale; else echo current; fi
+''')
+    for content, expected in ((current.read_text(), "current"), ("a" * 64 + "\n", "stale")):
+        system.write_text(content)
+        result = subprocess.run(["sh", str(probe), str(system_cache), str(private)],
+                                env=env, capture_output=True, text=True, check=True)
+        assert not result.stderr and result.stdout.strip() == expected, result
+
     # Legacy Core installs could inherit mode 0600. Never chmod other records.
     for name in ("ooonana-core", "ooonana-core-runtime", "unrelated"):
         record = installed / f"{name}.pkg"
