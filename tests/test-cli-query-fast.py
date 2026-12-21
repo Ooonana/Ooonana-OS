@@ -256,4 +256,35 @@ exec sh "$1" list
     assert result.returncode == 0 and work.joinpath("admin-trace").read_text() == "handoff", result.stderr
     assert not list(admin_tmp.iterdir()), "Cache allocated before privilege exec"
 
+    # A preview must fetch its own metadata even with no writable system cache.
+    # Reuse a local tarball so the test needs neither root nor a network.
+    user_cache, system_cache = work / "user-query", work / "missing-system-cache"
+    (installed / "beta.pkg").write_bytes((repo / "beta.pkg").read_bytes())
+    feed = work / "preview.tar.gz"
+    with tarfile.open(feed, "w:gz") as tar:
+        tar.add(other, arcname="preview")
+    (sources / "extra.repo").write_text(
+        f'OOONANA_REPO_NAME="extra"\nOOONANA_REPO_URI="{feed}"\nOOONANA_REPO_KEY="{public}"\n'
+    )
+    trace = work / "preview-admin"
+    preview_env = dict(env, OOONANA_ROOT="/", PATH=str(helpers) + ":" + env["PATH"],
+                       ADMIN_TRACE=str(trace), OOONANA_CACHE_DIR=str(system_cache),
+                       XDG_CACHE_HOME=str(user_cache))
+    result = subprocess.run(["sh", str(cli), "upgrade", "--dry-run"],
+                            env=preview_env, capture_output=True, text=True)
+    assert result.returncode == 0 and "would upgrade beta" in result.stdout, result
+    assert not system_cache.exists() and not trace.exists()
+    private = user_cache / "ooonana/package-queries"
+    assert private.stat().st_mode & 0o777 == 0o700
+    assert (private / "repos/extra/CURRENT").is_file()
+
+    # Legacy Core installs could inherit mode 0600. Never chmod other records.
+    for name in ("ooonana-core", "ooonana-core-runtime", "unrelated"):
+        record = installed / f"{name}.pkg"
+        record.write_text((installed / "beta.pkg").read_text().replace("beta", name))
+        record.chmod(0o600)
+    query("update")
+    for name in ("ooonana-core", "ooonana-core-runtime", "unrelated"):
+        assert (installed / f"{name}.pkg").stat().st_mode & 0o777 == (0o600 if name == "unrelated" else 0o644)
+
 print("ok cli-query-fast: cold/warm/external queries; indexed upgrades; integrity checks; cleanup")

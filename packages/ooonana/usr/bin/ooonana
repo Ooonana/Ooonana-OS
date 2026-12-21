@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.6"
+VERSION="0.10.12.7"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -71,6 +71,7 @@ fi
 SOURCES_DIR="${OOONANA_SOURCES_DIR:-$(root_join /etc/ooonana/sources.d)}"
 STATE_DIR="${OOONANA_STATE_DIR:-$(root_join /var/lib/ooonana/packages)}"
 CACHE_DIR="${OOONANA_CACHE_DIR:-$(root_join /var/cache/ooonana)}"
+SYSTEM_QUERY_CACHE=""
 INSTALLED_DIR="$STATE_DIR/installed"
 DOWNLOAD_CONNECT_TIMEOUT="${OOONANA_DOWNLOAD_CONNECT_TIMEOUT:-10}"
 DOWNLOAD_MAX_TIME="${OOONANA_DOWNLOAD_MAX_TIME:-90}"
@@ -1191,13 +1192,24 @@ sync_tarball_repo() (
   printf '%s\n' "$final"
 )
 
+query_cache_stale() {
+  local system current
+  [ -n "$SYSTEM_QUERY_CACHE" ] || return 1
+  system="$SYSTEM_QUERY_CACHE/repos/$1/CURRENT"
+  current="$CACHE_DIR/repos/$1/CURRENT"
+  # Only the generation pointer is public. Never open a privileged generation
+  # or copy its ORIGIN, credentials or downloads into a caller's cache.
+  [ -r "$system" ] && [ "$system" -nt "$current" ] && ! cmp -s "$system" "$current"
+}
+
 remote_repo_cached_dir() {
   repo_name="$1"
   repo_uri="$2"
   cache_dir="$(repo_cache_dir "$repo_name")"
   cache_dir="$(resolve_repo_generation "$cache_dir")"
-  if [ ! -f "$cache_dir/index.tsv" ] || [ ! -f "$cache_dir/SHA256SUMS" ]; then
-    sync_remote_repo "$repo_name" "$repo_uri" >/dev/null
+  if [ ! -f "$cache_dir/index.tsv" ] || [ ! -f "$cache_dir/SHA256SUMS" ] ||
+     query_cache_stale "$repo_name"; then
+    sync_remote_repo "$repo_name" "$repo_uri" >/dev/null || return 1
     cache_dir="$(resolve_repo_generation "$(repo_cache_dir "$repo_name")")"
   fi
   printf '%s\n' "$cache_dir"
@@ -1208,8 +1220,9 @@ tarball_repo_cached_dir() {
   repo_uri="$2"
   cache_dir="$(repo_cache_dir "$repo_name")"
   cache_dir="$(resolve_repo_generation "$cache_dir")"
-  if [ ! -f "$cache_dir/index.tsv" ] || [ ! -f "$cache_dir/SHA256SUMS" ]; then
-    sync_tarball_repo "$repo_name" "$repo_uri" >/dev/null
+  if [ ! -f "$cache_dir/index.tsv" ] || [ ! -f "$cache_dir/SHA256SUMS" ] ||
+     query_cache_stale "$repo_name"; then
+    sync_tarball_repo "$repo_name" "$repo_uri" >/dev/null || return 1
     cache_dir="$(resolve_repo_generation "$(repo_cache_dir "$repo_name")")"
   fi
   printf '%s\n' "$cache_dir"
@@ -1404,6 +1417,7 @@ load_installed_pkg() {
   reset_pkg_vars
   LOADED_PKG_FILE="$INSTALLED_DIR/$id.pkg"
   [ -f "$LOADED_PKG_FILE" ] || die "package not installed: $id"
+  [ -r "$LOADED_PKG_FILE" ] || die "unreadable installed record: $id. Run 'ooonana update' and retry."
   LOADED_REPO_DIR="$INSTALLED_DIR"
   LOADED_REPO_NAME="installed"
   LOADED_REPO_KEY=""
@@ -2508,9 +2522,17 @@ print_update_candidates() (
 )
 
 cmd_update() (
-  local stage tmp sources_tmp best_tmp repo_paths
+  local stage tmp sources_tmp best_tmp repo_paths record
   local cached_count skipped_count stale_count sync_source transfer_label
   ensure_pkg_dirs
+  # Old updaters copied the private download mode onto the two installed
+  # Core records after running the new hooks. Repair on the next refresh.
+  for record in "$INSTALLED_DIR/ooonana-core.pkg" "$INSTALLED_DIR/ooonana-core-runtime.pkg"; do
+    if [ -f "$record" ] && [ ! -L "$record" ] && [ ! -L "$INSTALLED_DIR" ] &&
+       [ "$(stat -c '%a:%h' "$record")" = 600:1 ]; then
+      chmod 0644 "$record"
+    fi
+  done
   stage="$(mktemp -d "$CACHE_DIR/.update.XXXXXX")"
   trap 'finish_package_progress || true; rm -rf "$stage"' EXIT
   tmp="$stage/index.tsv"
@@ -4207,20 +4229,7 @@ main() {
 
   # Queries may fetch metadata, but must never write a root-owned system cache.
   # Installed package state stays read-only; use caller's private query cache.
-  if [ "$OOONANA_ROOT" = / ] && [ "$(id -u 2>/dev/null || echo 1)" != 0 ] &&
-    [ ! -w "$CACHE_DIR" ]; then
-    case "$cmd" in
-      info|show|depends|files|search|list|verify|check|sources|update-status)
-        CACHE_DIR="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ooonana/package-queries"
-        mkdir -p "$CACHE_DIR"
-        chmod 0700 "$CACHE_DIR"
-        ;;
-    esac
-  fi
-
-  if [ "$OOONANA_ROOT" = "/" ] &&
-    [ "$(id -u 2>/dev/null || echo 1)" != "0" ] &&
-    command -v ooonana-run-admin >/dev/null 2>&1; then
+  if [ "$OOONANA_ROOT" = / ] && [ "$(id -u 2>/dev/null || echo 1)" != 0 ]; then
     # Read-only inspection and dry runs must not discard caller paths or ask
     # for root. Only operations which modify system state need escalation.
     readonly=0
@@ -4228,11 +4237,19 @@ main() {
       [ "$argument" != --dry-run ] || readonly=1
     done
     case "$cmd" in
-      info|show|depends|files) readonly=1 ;;
+      info|show|depends|files|search|list|verify|check|sources|update-status) readonly=1 ;;
     esac
+    if [ "$readonly" = 1 ] && [ ! -w "$CACHE_DIR" ]; then
+      SYSTEM_QUERY_CACHE="$CACHE_DIR"
+      CACHE_DIR="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ooonana/package-queries"
+      mkdir -p "$CACHE_DIR"
+      chmod 0700 "$CACHE_DIR"
+    fi
     case "$cmd:$readonly" in
       update:0|get:0|install:0|add:0|upgrade:0|remove:0|uninstall:0|purge:0|fix:0|reinstall:0|recover:0|repo:0|clean:0)
-        exec ooonana-run-admin "$0" "$cmd" "$@"
+        if command -v ooonana-run-admin >/dev/null 2>&1; then
+          exec ooonana-run-admin "$0" "$cmd" "$@"
+        fi
         ;;
     esac
   fi

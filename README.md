@@ -15,7 +15,7 @@ Ooonana OS is a custom Linux distribution built from scratch around its own boot
 
 Ooonana is not a Debian, Ubuntu, Alpine, or Arch derivative. It uses upstream Linux, BusyBox, GRUB, i3, and other open-source components. Ooonana package factory currently imports selected Alpine package payloads into Ooonana `.pkg` repositories while native packages replace them over time.
 
-**Core 0.10.12.6 source candidate.** Settings and Packages can check, review,
+**Core 0.10.12.7 source candidate.** Settings and Packages can check, review,
 and install routine releases in place. Run `ooonana version` to see the
 installed version and `ooonana update` to see what your repositories offer.
 Source changes reach existing installations after package publication.
@@ -1451,6 +1451,11 @@ ooonana update && ooonana upgrade
 
 Open **Settings → System → Open Updates** for the same workflow on the
 desktop. A major Core upgrade on Live requires a fresh ISO.
+
+Core 0.10.12.7 fixes regular-user upgrade previews. Run `ooonana update`,
+then `ooonana upgrade --dry-run` to check the plan without installing it.
+If you upgraded from 0.10.12.5 or earlier, refresh once more after upgrading
+to repair permissions on older Core package records.
 
 Core 0.10.12.6 fits desktop windows around the panel and dock, adjusts the
 Control Center for small screens, and updates Paper icons and Clear Glass
