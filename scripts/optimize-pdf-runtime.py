@@ -140,8 +140,7 @@ def optimize(path):
       : `Boot: ${elapsed}s | ${k_ips} kIPS`;
     if (typeof boot_status_field === "undefined")
       boot_status_field = globalThis.getField("key_status");
-    let status = vm_boot_complete ? "Keyboard ready"
-      : "Booting Linux; keep PDF tab visible";
+    let status = pdf_boot_status(now);
     if (boot_status_field.value !== status) boot_status_field.value = status;
     if (!vm_serial_seen) {
       terminal_lines[1] = `Booting kernel... ${Math.round((now-vm_started_at)/1000)}s | ${k_ips} kIPS`;
@@ -151,6 +150,33 @@ def optimize(path):
     last_updated = now;
   }
 }''')
+    boot_status = '''function pdf_boot_status(now) {
+  if (vm_boot_complete) return "Shell ready";
+  const tail = vm_serial_tail;
+  const state = pdf_boot_status;
+  if (state.lastOutput === undefined) {
+    state.lastOutput = vm_started_at;
+    state.phase = 0;
+    state.tail = "";
+  }
+  if (tail !== state.tail) {
+    state.tail = tail;
+    state.lastOutput = now;
+  }
+  if (/PDF boot failed:|Kernel panic/i.test(tail)) state.failed = true;
+  if (state.failed) return "Linux boot failed. Reopen PDF to retry.";
+  if (now - state.lastOutput >= 120000) return "No boot output for 2 min. Reopen PDF to retry.";
+  if (vm_serial_seen) state.phase = Math.max(state.phase, 1);
+  if (tail.includes("PDF boot: mounting RAM")) state.phase = Math.max(state.phase, 2);
+  if (/PDF boot: (preparing shell|loading shell)/.test(tail)) state.phase = Math.max(state.phase, 3);
+  if (tail.includes("PDF boot: starting interactive console")) state.phase = 4;
+  return ["Starting Linux emulator", "Kernel starting", "Mounting RAM filesystems",
+      "Preparing shell session", "Starting interactive console"][state.phase];
+}'''
+    if "function pdf_boot_status(" in source:
+        source = replace_function(source, "pdf_boot_status", boot_status)
+    else:
+        source += "\n" + boot_status + "\n"
     Path(path).write_text(source)
 
 

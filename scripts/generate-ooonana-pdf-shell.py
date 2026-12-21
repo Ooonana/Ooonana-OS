@@ -17,6 +17,29 @@ FONT = PdfDict(Type=PdfName.Font, Subtype=PdfName.Type1, BaseFont=PdfName.Helvet
 MONO = PdfDict(Type=PdfName.Font, Subtype=PdfName.Type1, BaseFont=PdfName.Courier)
 FONTS = PdfDict(F1=FONT, FUI=FONT, FMono=MONO)
 
+TOUR_SCRIPT = r'''if (!globalThis.ooonanaTour) {
+  let workspace = 0;
+  let game = false;
+  let taps = 0;
+  const trail = ["Pip found a crumb.", "Pip found a second crumb.", "Pip is saving room for dinner."];
+  const field = name => globalThis.getField("tour_" + name);
+  globalThis.ooonanaTour = function(action) {
+    if (action === "switch") workspace = 1 - workspace;
+    if (action === "demo") { workspace = 0; game = true; }
+    if (action === "tap" && workspace === 0 && game) taps++;
+    field("workspace").value = workspace ? "Workshop workspace" : "Desk workspace";
+    const playing = !workspace && game;
+    field("title").value = workspace ? "Workshop" : playing ? "Duck Desk" : "Your desk";
+    field("line1").value = workspace ? "This tour is local to this PDF."
+      : playing ? (taps ? trail[(taps - 1) % trail.length] : "Pip is waiting for a snack.")
+      : "Open Duck Desk to try a tiny app.";
+    field("line2").value = workspace ? "Boot live Linux to run the real Ooonana shell."
+      : playing ? `Crumbs shared: ${taps}` : "Switch workspaces to see how the tour is built.";
+    field("tap").display = playing ? 0 : 1;
+  };
+}
+globalThis.ooonanaTour("show");'''
+
 
 def rgb(color):
     return " ".join(str(value) for value in color)
@@ -80,13 +103,13 @@ def create_field(name, x, y, width, height, value="", f_type=PdfName.Tx, display
     return field
 
 
-def create_button(name, x, y, width, height, value, accent=False):
+def create_button(name, x, y, width, height, value, accent=False, caption_size=9):
     button = create_field(name, x, y, width, height, f_type=PdfName.Btn)
     background, color = (ACCENT, BG) if accent else (KEY, INK)
     button.Ff = 65536
     button.MK = PdfDict(BG=PdfArray(background), CA=literal(value))
-    button.DA = literal(f"/FUI 9 Tf {rgb(color)} rg")
-    button.AP = PdfDict(N=appearance(width, height, value, background, color, "FUI", 9, True, 5))
+    button.DA = literal(f"/FUI {caption_size} Tf {rgb(color)} rg")
+    button.AP = PdfDict(N=appearance(width, height, value, background, color, "FUI", caption_size, True, 5))
     return button
 
 
@@ -106,9 +129,73 @@ def keyboard_button(key, x, y, width, height, value=None, toggle=False):
     return button
 
 
+def page_button(name, x, y, width, caption, destination, accent=False):
+    button = create_button(name, x, y, width, 34, caption, accent, caption_size=11)
+    button.A = PdfDict(S=PdfName.GoTo, D=PdfArray([destination, PdfName.Fit]))
+    return button
+
+
+def tour_page(terminal):
+    page = create_page(760, 820)
+    page.AA = PdfDict(O=create_script(TOUR_SCRIPT))
+    panels = (("workspace", 550, 769, 182, 24, "Desk workspace", 12),
+              ("title", 50, 468, 428, 42, "Your desk", 24),
+              ("line1", 50, 419, 428, 29, "Open Duck Desk to try a tiny app.", 14),
+              ("line2", 50, 386, 428, 27, "Switch workspaces to see how the tour is built.", 12))
+    fields = []
+    for name, x, y, width, height, value, size in panels:
+        field = create_field("tour_" + name, x, y, width, height, value)
+        field.Ff = 1
+        color = INK if name == "title" else MUTED
+        field.DA = literal(f"/FUI {size} Tf {rgb(color)} rg")
+        field.AP.N = appearance(width, height, value, CARD, color, "FUI", size)
+        fields.append(field)
+    for name, x, y, width, caption, action in (
+        ("demo", 48, 230, 188, "Open Duck Desk", "demo"),
+        ("switch", 250, 230, 188, "Switch workspace", "switch"),
+        ("tap", 54, 326, 132, "Feed Pip", "tap"),
+    ):
+        button = create_button("tour_" + name, x, y, width, 34, caption,
+                               accent=name == "demo", caption_size=11)
+        button.AA = PdfDict(U=create_script(f"globalThis.ooonanaTour({json.dumps(action)})"))
+        if name == "tap":
+            button.F = 2
+        fields.append(button)
+    fields.append(page_button("tour_linux", 452, 230, 204, "Boot live Linux", terminal))
+
+    # Pixel art belongs to the app. Draw it directly so the tour stays tiny.
+    pixels = (
+        "      ####    ", "     ######   ", "     ####o#++ ", "     ######++ ",
+        "  ## ######## ", "  ########### ", "   #########  ", "    #######   ",
+        "      +  +    ",
+    )
+    colors = {"#": ACCENT, "o": BG, "+": (1.0, 0.87, 0.57)}
+    duck = "".join(f"{rgb(colors[pixel])} rg {488 + x*13} {456 - y*13} 13 13 re f\n"
+                   for y, row in enumerate(pixels) for x, pixel in enumerate(row) if pixel != " ")
+    page.Contents = PdfDict(stream="".join([
+        f"{rgb(BG)} rg 0 0 760 820 re f\n",
+        text(28, 776, 23, "OoonanaPDF"),
+        rounded(20, 194, 720, 548, 14, CARD),
+        text(54, 664, 31, "Take a look around"),
+        text(54, 628, 14, "Try a tiny desktop here, then boot Ooonana in the same PDF.", MUTED),
+        f"{rgb(KEY)} RG 1 w 54 585 m 706 585 l S\n",
+        duck,
+        text(54, 151, 10, "Live Linux opens a real RISC-V terminal in this document.", MUTED),
+        text(54, 123, 9, "Open in Chromium to use the tour and terminal controls.", MUTED),
+    ]))
+    page.Annots = PdfArray(fields)
+    return page, fields
+
+
 def build(compiled, output):
     page = create_page(760, 820)
-    page.AA = PdfDict(O=create_script(Path(compiled).read_text()))
+    page.indirect = True
+    # Returning from the tour must reuse the guest and its existing timers.
+    boot = Path(compiled).read_text(encoding="utf-8")
+    page.AA = PdfDict(O=create_script(
+        "if (!globalThis.ooonanaPdfStarted) {\n" + boot +
+        "\nglobalThis.ooonanaPdfStarted = true;\n} // Keep the live guest across page visits\n"
+    ))
     fields = []
     terminal_rows = 30  # OOONANA_SERIAL_TERMINAL_LAYOUT
     for index in range(terminal_rows):
@@ -118,7 +205,7 @@ def build(compiled, output):
     speed = create_field("speed_indicator", 555, 774, 177, 22, "Loading kernel...")
     speed.Ff = 1
     fields.append(speed)
-    status = create_field("key_status", 452, 315, 280, 14, "Booting Linux; keep PDF tab visible")
+    status = create_field("key_status", 455, 730, 277, 20, "Starting Linux emulator")
     status.Ff = 1
     fields.append(status)
     command = create_field("key_input", 28, 282, 608, 26)
@@ -166,14 +253,17 @@ def build(compiled, output):
         fields.extend(keyboard_button(key, x + index * (width + 6), y, width, height)
                       for index, key in enumerate(keys))
 
+    tour, tour_fields = tour_page(page)
+    tour.indirect = True
+    fields.append(page_button("terminal_tour", 438, 770, 104, "Tour workspace", tour))
+
     architecture = "RISC-V64" if os.environ.get("OOONANA_PDF_BITS") == "64" else "RISC-V32"
     page.Contents = PdfDict(stream="".join([
         f"{rgb(BG)} rg 0 0 760 820 re f\n",
         text(28, 784, 24, "OoonanaPDF"),
         text(28, 766, 9, f"Ooonana OS in PDF  /  {architecture}  /  local, disposable session", MUTED),
         rounded(20, 342, 720, 414, 14, CARD),
-        text(32, 737, 9, "TERMINAL", MUTED),
-        text(535, 737, 9, "80 columns  /  30 rows", MUTED),
+        text(32, 737, 9, "LINUX TERMINAL", MUTED),
         f"{rgb(KEY)} RG 1 w 28 725 m 732 725 l S\n",
         text(28, 319, 9, "COMMAND INPUT", MUTED),
         rounded(20, 44, 720, 204, 14, CARD),
@@ -184,10 +274,11 @@ def build(compiled, output):
     ]))
     page.Annots = PdfArray(fields)
     writer = PdfWriter()
+    writer.addpage(tour)
     writer.addpage(page)
     writer.trailer.Info = PdfDict(Title=literal("OoonanaPDF"), Author=literal("Ooonana"),
                                   Subject=literal("Interactive native Linux shell"))
-    writer.trailer.Root.AcroForm = PdfDict(Fields=PdfArray(fields), NeedAppearances=PdfObject("false"),
+    writer.trailer.Root.AcroForm = PdfDict(Fields=PdfArray(tour_fields + fields), NeedAppearances=PdfObject("false"),
                                           DA=literal("/FUI 9 Tf 0.91 0.93 0.96 rg"),
                                           DR=PdfDict(Font=FONTS))
     writer.write(str(output))

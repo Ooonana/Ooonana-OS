@@ -83,12 +83,16 @@ if (shipped) {
   const suffix = "} catch (e) {app.alert(e.stack || e)}";
   if (!source.startsWith("try {") || !source.endsWith(suffix))
     throw new Error("Unrecognized shipped PDF wrapper; refusing instrumentation");
-  source = source.slice(0, -suffix.length) + `
+  const hook = source.startsWith("try {if (!globalThis.ooonanaPdfStarted)")
+    ? source.lastIndexOf("\nglobalThis.ooonanaPdfStarted = true;")
+    : source.length - suffix.length;
+  if (hook < 0) throw new Error("Missing shipped PDF boot hook");
+  source = source.slice(0, hook) + `
 __ooonana_pdf_bind(
   function(wrap) { terminal_write = wrap(terminal_write); },
   function(wrap) { machine_tick = wrap(machine_tick); }
 );
-` + suffix;
+` + source.slice(hook);
 }
 vm.runInContext(source, sandbox, { filename: compiled });
 bindWrite ||= wrap => { sandbox.terminal_write = wrap(sandbox.terminal_write); };

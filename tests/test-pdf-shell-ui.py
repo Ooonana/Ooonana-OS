@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Reopen interactive PDF: canonical fields, appearances, actions and geometry."""
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
 import tempfile
 
 from pdfrw import PdfReader
@@ -12,19 +14,19 @@ shell = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shell)
 with tempfile.TemporaryDirectory() as temporary:
     compiled, output = Path(temporary) / "vm.js", Path(temporary) / "shell.pdf"
-    compiled.write_text("var vm_fixture = true;\n//" + "x" * 10000 + "\n")
+    compiled.write_text("globalThis.vm_fixture = (globalThis.vm_fixture || 0) + 1;\n//" + "x" * 10000 + "\n")
     shell.build(compiled, output)
     assert output.stat().st_size < 180000 + 2 * compiled.stat().st_size, "Duplicated page/script content"
     document = PdfReader(str(output))
-    page = document.pages[0]
+    tour, page = document.pages
     canonical = document.Root.AcroForm.Fields
     assert str(document.Root.AcroForm.NeedAppearances) == "false"
     widgets = page.Annots
     names = [field.T.to_unicode() for field in canonical]
-    assert len(names) == len(set(names)) == 116
+    assert len(names) == len(set(names)) == 125
     assert not any(name.startswith("console_") for name in names)
     assert "Type command" not in page.Contents.stream
-    assert {field.indirect for field in canonical} == {field.indirect for field in widgets}
+    assert {field.indirect for field in canonical} == {field.indirect for field in [*tour.Annots, *widgets]}
     assert {f"field_{index}" for index in range(30)} <= set(names)
     assert {"key_input", "key_status", "speed_indicator", "command_enter", "button_Enter"} <= set(names)
     visible = []
@@ -51,5 +53,35 @@ with tempfile.TemporaryDirectory() as temporary:
         assert by_name[name].AA.D is None
         assert f'button_down("{key}")' in by_name[name].AA.U.JS.to_unicode()
     assert "button_toggle" in by_name["button_Ctrl"].AA.D.JS.to_unicode()
-    assert "vm_fixture" in page.AA.O.JS.to_unicode()
-print("ok pdf-shell-ui: 116 canonical widgets, empty input, appearances, actions, layout")
+    boot_script = page.AA.O.JS.to_unicode()
+    tour_fields = {field.T.to_unicode(): field for field in tour.Annots}
+    assert tour_fields["tour_linux"].A.D[0] is page
+    assert by_name["terminal_tour"].A.D[0] is tour
+    assert all(field.AP.N.stream for field in tour_fields.values())
+    script = tour.AA.O.JS.to_unicode()
+    actions = [tour_fields["tour_" + name].AA.U.JS.to_unicode()
+               for name in ("switch", "demo", "tap", "switch", "switch")]
+    subprocess.run(["node", "-e", f'''
+const assert = require("node:assert/strict");
+const fields = Object.fromEntries({json.dumps(list(tour_fields))}.map(key => [key, {{}}]));
+globalThis.getField = name => fields[name];
+globalThis.app = {{alert: message => {{ throw Error(message); }}}};
+const run = source => eval(source);
+run({json.dumps(boot_script)});
+run({json.dumps(boot_script)});
+assert.equal(globalThis.vm_fixture, 1);
+run({json.dumps(script)});
+assert.equal(fields.tour_tap.display, 1);
+const actions = {json.dumps(actions)};
+run(actions[0]);
+assert.equal(fields.tour_title.value, "Workshop");
+run(actions[1]);
+assert.equal(fields.tour_tap.display, 0);
+run(actions[2]);
+assert.equal(fields.tour_line2.value, "Crumbs shared: 1");
+run(actions[3]);
+assert.equal(fields.tour_tap.display, 1);
+run(actions[4]);
+assert.equal(fields.tour_line2.value, "Crumbs shared: 1");
+'''], check=True, timeout=10)
+print("ok pdf-shell-ui: tour actions, workspace state, page links, canonical widgets and keyboard")

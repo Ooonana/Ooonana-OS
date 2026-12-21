@@ -12,6 +12,7 @@ spec.loader.exec_module(optimizer)
 fixture = '''var lines = [], terminal_height = 2, terminal_lines = ["", ""];
 var terminal_rendered = [null, null], terminal_dirty = 0;
 var vm_serial_seen = true, vm_boot_complete = false, vm_started_at = 0, total_instrs = 0, last_updated = 0;
+var vm_serial_tail = "";
 var input_bytes = "", input_timers = [];
 function set_interval(callback, interval) { input_timers.push(callback); }
 function queue_console_text(text) { input_bytes += text; }
@@ -120,10 +121,15 @@ let ui = {speed_indicator: {value: ""}, key_status: {value: ""}};
 globalThis.getField = name => ui[name];
 clock = 5000; machine_tick(0);
 if (!ui.speed_indicator.value.startsWith("Boot: 5s") ||
-    !ui.key_status.value.startsWith("Booting Linux")) throw Error("Serial warning froze heartbeat");
+    ui.key_status.value !== "Kernel starting") throw Error("Serial warning froze heartbeat");
+vm_serial_tail = "PDF boot: mounting RAM filesystems";
+if (pdf_boot_status(5100) !== "Mounting RAM filesystems") throw Error("Mount milestone missing");
+vm_serial_tail = "PDF boot: preparing shell session";
+if (pdf_boot_status(5300) !== "Preparing shell session") throw Error("Shell preparation milestone missing");
+if (!pdf_boot_status(130000).startsWith("No boot output")) throw Error("Stall recovery missing");
 vm_boot_complete = true; clock = 7000; machine_tick(0);
 if (!ui.speed_indicator.value.startsWith("Speed:") ||
-    ui.key_status.value !== "Keyboard ready") throw Error("Ready status missing");
+    ui.key_status.value !== "Shell ready") throw Error("Ready status missing");
 vm_serial_seen = false;
 terminal_lines[1] = "Booting kernel... 13s";
 terminal_write("kernel warning", true);

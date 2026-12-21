@@ -1,6 +1,9 @@
 # Ooonana OS PDF
 
-`docs/ooonana.pdf` is reserved for the bootable Ooonana OS PDF.
+Open `docs/ooonana.pdf` in Chromium. The first page is an interactive tour.
+Choose **Open Duck Desk** to feed Pip, **Switch workspace** to visit the
+Workshop, or **Boot live Linux** to start the RISC-V shell. **Tour workspace**
+returns to the tour. Reopen the PDF to reset both pages.
 
 Current 0.6 build is based on [ading2210/linuxpdf](https://github.com/ading2210/linuxpdf):
 
@@ -17,7 +20,8 @@ Current 0.6 build is based on [ading2210/linuxpdf](https://github.com/ading2210/
 - Wait for the `ooonana#` prompt, then type in the command field. Enter at the caret submits, clears the field, and returns typing focus.
 - With text selected, use **Run / Enter** or collapse the selection before pressing Enter. PDFium reports Return and deletion with selected text through the same keystroke fields. [PDFium native edit handling](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/fpdfsdk/pwl/cpwl_edit.cpp).
 - Native deletion, tail replacement, and middle-selection edits reach the guest. Virtual Backspace removes the last character from the command field and sends one DEL byte after the field's edit is committed.
-- Kernel log stays visible during boot, then hands off to Ooonana shell.
+- Boot status follows guest output through RAM setup and shell launch. The
+  same status field gives a retry instruction if the guest fails or goes quiet.
 - Full boot logs and fixed 80x30 terminal geometry keep status readable.
 
 Ooonana cannot embed the x86_64 QEMU kernel directly. The current main PDF
