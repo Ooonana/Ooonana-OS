@@ -18,6 +18,9 @@ assert 'font-3 = "Noto Sans CJK KR:size=10;2"' in builder
 assert 'font-4 = "Noto Sans CJK KR:size=11;2"' in builder
 assert "packages/ooonana/etc/environment text eol=lf" in (root / ".gitattributes").read_text()
 assert b"\r" not in (root / "packages/ooonana/etc/environment").read_bytes(), "PAM retains CR in Python UTF8 setting"
+for pattern in ("*.conf", "*.rules", "*.nemo_action", "*.gschema.override"):
+    for path in (root / "packages/ooonana").rglob(pattern):
+        assert b"\r" not in path.read_bytes(), f"Unexpected Windows line endings in {path.name}"
 sys.path.insert(0, str(root / "packages/ooonana/usr/lib/ooonana"))
 sys.path.insert(0, str(root / "packages/ooonana/usr/lib/ooonana/ui"))
 from service_status import check_services
