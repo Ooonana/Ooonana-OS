@@ -1,5 +1,7 @@
 # Persistent live USB safety
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/persistent-usb-safety.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Priority: reliability and data safety. No automatic partitioning, device
 formatting, fsck repair, or deletion of saved overlays. First persistent boot
 may create/format a new storage file after explicit size + `CREATE` confirmation.

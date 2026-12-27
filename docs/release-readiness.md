@@ -1,5 +1,7 @@
 # Core 0.10.0 candidate: remaining acceptance gates
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Updated November 12, 2026. Stable has not been promoted. This checklist replaces
 the repeated 25-item draft; detailed historical receipts remain in
 [current work](current-work.md) and [UI review](ui-whole-os-review.md).

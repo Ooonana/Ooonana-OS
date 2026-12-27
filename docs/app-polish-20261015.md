@@ -1,5 +1,7 @@
 # October 15 native application polish
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Impeccable-guided refinement preserves Ooonana's opaque graphite/amber theme
 and native GTK behavior. No replacement editor, transparency or UI fork.
 

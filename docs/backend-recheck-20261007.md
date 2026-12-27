@@ -1,5 +1,7 @@
 # Backend recheck - 2026-10-07
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Scope: repository backend sources, generated core runtime, existing signed package
 generation and available isolated Linux/VM regressions. No production ISO/kernel
 build, audible/recording test, host radio change, raw host disk operation, model

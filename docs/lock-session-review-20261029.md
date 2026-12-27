@@ -1,5 +1,7 @@
 # Item 10.5: lock, sign-in and session review
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 October 29, 2026. Core 0.10.0 candidate; stable not promoted.
 
 Source and disposable packaged-session work is completed below. Installed

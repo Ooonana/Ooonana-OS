@@ -1,5 +1,7 @@
 # Computer junk and RAM review - 2026-10-14
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 ## Scan coverage
 
 Read-only file metadata walk; no personal file contents uploaded or cloud

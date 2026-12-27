@@ -1,5 +1,7 @@
 # Build verification and cleanup - 2026-10-14
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 ## Final closure: existing ISO verified and published
 
 Assistant resumed the user-built ISO, not a fresh construction. Static/Rufus,

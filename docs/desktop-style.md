@@ -1,5 +1,7 @@
 # Ooonana desktop style and placement
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/desktop-style.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 User direction, October 27: Ooonana owns its visual language and composition.
 Reference screenshots explain useful behavior; they do not prescribe layout,
 sizes, branding, colors or a Windows/macOS clone.

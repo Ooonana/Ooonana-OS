@@ -1,5 +1,7 @@
 # Items1–15 follow-up — November4,2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core0.10.0 candidate; stable unpromoted. Completed1–10.5 software/private
 checks remain completed. This pass addresses actual remaining software rather
 than rerunning every passed screen. OpenVINO, audible tests and ISO creation

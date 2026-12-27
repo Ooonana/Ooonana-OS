@@ -1,5 +1,7 @@
 # Ooonana Rufus USB
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Use `ooonana-full-i3.iso` for normal USB boot.
 
 Rufus settings:

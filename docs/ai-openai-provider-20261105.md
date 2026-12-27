@@ -1,5 +1,7 @@
 # OpenAI provider follow-up — November5,2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core0.10.0 remains a candidate. A new key was created only after the user
 confirmed its local `.env.local` destination. Git's local exclusion protects
 that untracked file; no credential is added to source, packages or WSL config.

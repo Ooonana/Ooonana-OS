@@ -1,5 +1,7 @@
 # Dock alignment and native app details - October 13
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate. Impeccable-guided refinement of existing native GTK3
 surfaces, not a replacement theme. Original assets, opaque palette and actions
 remain intact. Windows dock reference informs compact proportions and centered

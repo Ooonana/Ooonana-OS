@@ -1,5 +1,7 @@
 # Full I3 GUI Design
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 ## Current Truth
 
 `ooonana get` and `ooonana install` already exist and call the same package install path.

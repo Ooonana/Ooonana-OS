@@ -1,5 +1,7 @@
 # Package archive publication — November 3, 2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Package builders previously redirected `tar | gzip` into the final archive path.
 Rebuilding could change other hardlinked snapshots; producer/compressor failure
 could leave a partial archive. The APK importer also deleted an old archive

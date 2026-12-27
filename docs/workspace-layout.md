@@ -1,5 +1,7 @@
 # Local workspace layout
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/workspace-layout.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Active source remains `C:\Users\7ryan\OneDrive\문서\Ooonana OS`.
 `F:\Ooonana\ooonana-os\source` is a Windows junction to the same checkout.
 Use one branch history for active work; this alias is not an independent copy.

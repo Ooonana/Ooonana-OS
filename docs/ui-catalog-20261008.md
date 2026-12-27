@@ -1,5 +1,7 @@
 # UI and optional catalog refresh — October 8
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.9.9 source refresh, not production ISO or physical hardware certification.
 
 ## Design verification

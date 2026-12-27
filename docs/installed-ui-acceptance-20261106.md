@@ -1,5 +1,7 @@
 # Installed UI and candidate checkpoint — November 6, 2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate; stable unpromoted. Runtime source freeze:
 `d9b4ae59f0df9798ae6e8a02db7902d07e74b92c`.
 

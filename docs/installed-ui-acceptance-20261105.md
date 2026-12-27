@@ -1,5 +1,7 @@
 # Installed UI acceptance checkpoint — 2026-11-05
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate. Stable promotion remains held. Work paused at user request before internet disconnection.
 
 ## Verified

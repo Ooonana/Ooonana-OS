@@ -11,6 +11,35 @@ Ooonana OS
           |        |
 ```
 
+**[Current Ooonana OS documentation](docs/README.md)** ·
+[Download the USB candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1) ·
+[Printable field guide](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-guide.pdf)
+
+Ooonana OS is a lightweight Linux system with an i3 desktop, its own installer,
+a package manager and a [bootable PDF tour](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-pdf-os.md).
+
+## Choose the matching guide
+
+| Goal | Where to start |
+| --- | --- |
+| Try the published 0.10.12.1 image | [Join the two downloads, verify SHA-256 and prepare a USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md) |
+| Update an existing installation | [Preview packages and recover interrupted updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) |
+| Build Core 0.10.12.8 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
+| Open the Ooonana WSL desktop | [Nested desktop and workspace guide](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/workspace-layout.md) |
+
+The active candidate uses the `codex/supported-base-0-10` branch. This
+`main` checkout contains the earlier 0.10.0 source. Use the active branch
+for the SSD launcher. [Release checks](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md)
+track what still needs testing before stable promotion.
+
+![Ooonana desktop in the earlier nested session](docs/assets/ooonana-desktop-20261103.png)
+
+<details>
+<summary>Archived 0.10.0 source reference and test history</summary>
+
+The commands, installation status and storage paths below belong to the older
+checkout. Follow the guides above for the current build.
+
 Ooonana OS is a custom Linux distribution built from scratch around its own boot flow, init path, installer, desktop integration, package manager, and package repository. It targets lightweight operation, low overhead, responsive desktop performance, and AI-first local or cloud-assisted work.
 
 Ooonana is not a Debian, Ubuntu, Alpine, or Arch derivative. It uses upstream Linux, BusyBox, GRUB, i3, and other open-source components. Ooonana package factory currently imports selected Alpine package payloads into Ooonana `.pkg` repositories while native packages replace them over time.
@@ -1779,3 +1808,5 @@ docs/ooonana-ai.env.example
 docs/jarvis-agi-research.md
 docs/superpowers/plans/2026-05-21-rootfs-qemu.md
 ```
+
+</details>

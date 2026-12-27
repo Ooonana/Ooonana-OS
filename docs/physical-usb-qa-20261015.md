@@ -1,5 +1,7 @@
 # Physical USB and remaining GUI gates - 2026-10-15
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 ## Completed from Windows
 
 Confirmed local target: Disk 2, G:, VendorCo ProductCode, 31.5 GB,

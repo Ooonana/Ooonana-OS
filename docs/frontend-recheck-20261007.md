@@ -1,5 +1,7 @@
 # Frontend recheck - 2026-10-07
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Targeted source/installed-WSL verification, not hardware certification. No audio playback, user-model changes, production ISO build or private-key enrollment.
 
 | Requested area | Verified | Still requires verification |

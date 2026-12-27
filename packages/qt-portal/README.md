@@ -1,5 +1,7 @@
 # Qt portal live-palette candidate
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/packages/qt-portal/README.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Unpublished native Qt6.11.1 plugin fix. Not installed in WSL or published repo.
 Final ISO must wait for package/provenance integration and release validation.
 

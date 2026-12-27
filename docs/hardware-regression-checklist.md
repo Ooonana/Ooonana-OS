@@ -1,5 +1,7 @@
 # Hardware regression gate
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/hardware-regression-checklist.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Run on newly built physical USB, then confirmed installed target. WSL/VM tests
 prove software paths only. Keep screenshots/logs private unless sanitized.
 Audio backend stays enabled. Automated checks never play sound.

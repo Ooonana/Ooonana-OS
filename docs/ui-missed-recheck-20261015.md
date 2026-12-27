@@ -1,5 +1,7 @@
 # October 15 broader UI recheck
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Second bounded Impeccable pass covers previously missed pages and states,
 then confirms the earlier fixes. Opaque graphite/amber identity preserved.
 

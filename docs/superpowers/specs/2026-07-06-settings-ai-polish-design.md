@@ -1,5 +1,7 @@
 # Ooonana Settings And AI App Polish Design
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 ## Goal
 
 Upgrade the full-i3 Ooonana desktop apps so Settings feels like a real Linux control center and Ooonana AI feels like a chat-first desktop assistant.

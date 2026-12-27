@@ -1,5 +1,7 @@
 # Ooonana OS Roadmap
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-roadmap.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Selected next work from the current build pass:
 
 1. Keep minimal scratch OS bootable and separate from full-i3.

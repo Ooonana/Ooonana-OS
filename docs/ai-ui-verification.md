@@ -1,5 +1,7 @@
 # Native AI UI verification
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ai-ui-verification.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Design reference: [Ooonana AI concept](assets/ooonana-ai-concept.png). Current [rendered native interface](assets/ooonana-ai-chat.png) implements GTK3, not a web page. Browser rendering cannot exercise GTK windows; isolated Xvfb screenshots and GTK interaction tests are used instead.
 
 Tokens: opaque graphite `#101317`, sidebar `#171b21`, surfaces `#1b1f26`, user bubble `#272c34`, border `#343b46`, text `#f5f5f7`, orange `#ffb21a`. Compact chrome follows existing 10.5pt GTK typography; wide screens use 14.5pt content. Layout uses one sidebar, open conversation area, message bubbles, and one composer. No raster screenshot is shipped as interactive UI.

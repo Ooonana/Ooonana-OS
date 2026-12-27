@@ -1,5 +1,7 @@
 # Rootfs QEMU Design
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Goal: build Ooonana OS as a Debian rootfs in WSL, boot it with QEMU, then make ISO only after boot proof.
 
 ## Approach

@@ -1,5 +1,7 @@
 # Frontend micro-polish - 2026-10-13
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate, native GTK3/i3/Polybar. Narrow Impeccable refinement,
 not a redesign. Original wallpaper, cursor, icon assets, opaque palette and
 window-management behavior are unchanged.

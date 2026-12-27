@@ -1,5 +1,7 @@
 # Deep software recheck - 2026-10-12
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/deep-recheck-20261012.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Core 0.10.0 candidate, branch `codex/supported-base-0-10`. This is source,
 fixture and isolated actual-userspace validation, not a zero-bug guarantee.
 Installed Ooonana WSL/stable 0.9.9 remain untouched. No ISO or sound tests.

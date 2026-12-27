@@ -1,5 +1,7 @@
 # OpenVINO runtime replacement - 2026-10-09
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/openvino-runtime-safety.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Applies to the Ooonana `openvino setup` wrapper, not Windows standalone setup.
 Source/candidate core remains 0.10.0; installed Ooonana WSL/stable remains 0.9.9.
 Models, sessions and user configuration outside the runtime stay separate.

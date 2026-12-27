@@ -1,5 +1,7 @@
 # Ooonana UI Cloud Repo Implementation Plan
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add stable text GRUB progress, improve full-i3 panel/app UX, and wire cloud package repo defaults for `ooonana update && ooonana upgrade`.

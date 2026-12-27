@@ -1,5 +1,7 @@
 # Backend fixes in core 0.8.26
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Wi-Fi fixes preserve SSID whitespace and Unicode identity through scan parsing,
 grouping, hidden-network entry and profile naming. Wi-Fi-only repair no longer
 unblocks Bluetooth or cellular radios; Bluetooth-only repair leaves Wi-Fi alone.

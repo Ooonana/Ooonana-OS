@@ -1,5 +1,7 @@
 # Ooonana OS PDF
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-pdf-os.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 `docs/ooonana.pdf` is reserved for the bootable Ooonana OS PDF.
 
 Current 0.6 build is based on [ading2210/linuxpdf](https://github.com/ading2210/linuxpdf):

@@ -1,5 +1,7 @@
 # Both-distro cleanup and disk optimization — November 2, 2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Ubuntu and Ooonana were inspected separately with mount-bounded native disk
 inventories, cache classification, process/open-reference checks and receipts.
 This follow-up includes installed Ooonana; the earlier C:/F: scan did not start it.

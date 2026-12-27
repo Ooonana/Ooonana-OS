@@ -1,5 +1,7 @@
 # Boot UI refinement — October 15
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Impeccable refinement preserves opaque graphite/amber and the existing mascot.
 No ISO was built. A fresh user build is required to include these changes.
 

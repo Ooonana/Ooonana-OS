@@ -1,5 +1,7 @@
 # Backend update policy - core 0.9.9
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 ## Core 0.10.0 candidate boundary
 
 Stable behavior below remains applicable. Candidate adds `OOONANA_PKG_BASE` provenance and a source-only manifest userland marker. Mixed APK branches refuse release. Manifestless install/upgrade/reinstall also refuses an APK from another declared base on an installed Ooonana root.

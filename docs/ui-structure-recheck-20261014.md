@@ -1,5 +1,7 @@
 # Startup, Power and Settings recheck - October 14
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate. Impeccable-guided detail pass preserves opaque theme,
 original logo, wallpaper, cursor and desktop/window-management behavior.
 

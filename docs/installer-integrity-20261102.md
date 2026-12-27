@@ -1,5 +1,7 @@
 # Installed candidate integrity — November 2, 2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Core 0.10.0 candidate; stable is not promoted. This continues items10–15.
 Installed Ooonana WSL release sync, remote push/CI, production publication,
 signing enrollment and ISO creation remain held. No sound or models are used.

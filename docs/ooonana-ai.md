@@ -1,5 +1,7 @@
 # Ooonana AI CLI
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-ai.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 Ooonana AI is the terminal assistant for Ooonana. It is currently a standalone Ooonana CLI, not a literal checked-in fork of Gemini CLI source. It borrows the useful product shape from Gemini CLI and free-claude-code: terminal chat, provider separation, streaming chat completions, config files, model aliases, and an explicit system prompt.
 
 ## What It Does

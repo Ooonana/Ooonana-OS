@@ -1,5 +1,7 @@
 # Current work - 2026-11-06
 
+> This file accompanies the older 0.10.0 source. See [the active version](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md) and [current guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) for Core 0.10.12.8.
+
 ## Notification acceptance and Nemo candidate — November6
 
 Source freeze d9b4ae5 is pushed to both candidate branches; both CIs passed.

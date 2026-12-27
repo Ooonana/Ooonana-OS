@@ -1,5 +1,7 @@
 # WSL /var/tmp cleanup — November 3, 2026
 
+> Historical record for the original build. Use the [active guides](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/README.md) before running any setup or cleanup commands.
+
 Both distributions were inspected separately. Ubuntu used about22.7GiB in
 `/var/tmp`; Ooonana used3.2MiB. Age and temporary-directory placement alone did
 not establish that files were disposable.
