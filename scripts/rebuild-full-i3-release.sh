@@ -6,9 +6,9 @@ ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/f-build-budget.sh"
 # shellcheck source=lib/verification-media.sh
 source "$ROOT/scripts/lib/verification-media.sh"
-BUILD_DIR="${OOONANA_BUILD_DIR:-/mnt/winf/Ooonana/ooonana-os/build}"
+BUILD_DIR="${OOONANA_BUILD_DIR:-$OOONANA_STORAGE_ROOT/build}"
 REPO_OVERRIDE="${OOONANA_RELEASE_REPO:-}"
-RELEASE_DIR="${OOONANA_RELEASE_DIR:-/mnt/winf/Ooonana/ooonana-os/release-current}"
+RELEASE_DIR="${OOONANA_RELEASE_DIR:-$OOONANA_STORAGE_ROOT/release-current}"
 STAGE_DIR="${OOONANA_STAGE_DIR:-/var/tmp/ooonana-release-stage}"
 KERNEL_WORK_DIR="${OOONANA_KERNEL_WORK_DIR:-/var/tmp/ooonana-kernel-work}"
 KERNEL_SOURCE_VERSION="${OOONANA_KERNEL_SOURCE_VERSION:-6.18.66}"
@@ -20,6 +20,7 @@ browser_options=()
 PREFLIGHT_ONLY=0
 RESUME_AFTER_ROOTFS=0
 RESUME_AFTER_ISO=0
+REPLACE_CHECKPOINT=0
 VERIFY_IN_RAM=0
 VERIFY_DISK_DIR=''
 BOOT_MEMORY=2048
@@ -36,18 +37,20 @@ Usage:
 
 Options:
   --build-dir PATH       Build/cache directory
-  --repo PATH            Signed package repository (default: BUILD_DIR/full-i3-repo)
+  --repo PATH            Signed repository (default: matching Core version, then full-i3-repo)
   --release-dir PATH     Release output directory
   --without-chromium    Build ooonana-full-i3-slim.iso; default includes Chromium
   --skip-boot-matrix     Skip direct BIOS and UEFI QEMU boots
   --preflight-only       Verify inputs and source without building
   --resume-after-rootfs  Reuse completed scratch and full rootfs
   --resume-after-iso     Reuse completed .iso.new and continue verification
+  --replace-checkpoint   Discard a pending ISO and start a new build
   --verify-in-ram        Mirror verification media in guarded nonswappable RAM
-  --verify-on-disk PATH  Temporary ISO copy (F-backed WSL default: Windows temp on C:)
+  --verify-on-disk PATH  Temporary ISO copy (WSL default: Windows temp on C:)
   -h, --help             Show help
 
 Environment:
+  OOONANA_STORAGE_ROOT=PATH     SSD workspace root (WSL default /mnt/c/Ooonana/ooonana-os)
   OOONANA_AUTO_REBUILD_KERNEL=0  Refuse stale kernel cache instead of rebuilding
   OOONANA_KERNEL_WORK_DIR=PATH   Native Linux kernel source/build cache
   OOONANA_KERNEL_SOURCE_VERSION  Kernel source version (default: 6.18.66)
@@ -71,6 +74,7 @@ while [[ $# -gt 0 ]]; do
     --preflight-only) PREFLIGHT_ONLY=1; shift ;;
     --resume-after-rootfs) RESUME_AFTER_ROOTFS=1; shift ;;
     --resume-after-iso) RESUME_AFTER_ISO=1; shift ;;
+    --replace-checkpoint) REPLACE_CHECKPOINT=1; shift ;;
     --verify-in-ram) VERIFY_IN_RAM=1; shift ;;
     --verify-on-disk) [[ $# -ge 2 && -n "$2" ]] || die "--verify-on-disk requires a directory"; VERIFY_DISK_DIR="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -78,6 +82,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+(( RESUME_AFTER_ROOTFS + RESUME_AFTER_ISO + REPLACE_CHECKPOINT <= 1 )) ||
+  die 'choose one resume or replacement option'
 [[ "$VERIFY_IN_RAM" -eq 0 || -z "$VERIFY_DISK_DIR" ]] || die "choose RAM or disk verification, not both"
 
 [[ "${EUID:-$(id -u)}" -eq 0 ]] || die "run as root"
@@ -89,29 +95,15 @@ esac
   die "OOONANA_RELEASE_KERNEL_JOBS must be a positive integer"
 [[ "$KERNEL_SOURCE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+[-._+a-zA-Z0-9]*$ ]] || die 'invalid Linux source version'
 
-ensure_default_build_mount() {
-  case "$BUILD_DIR" in
-    /mnt/winf|/mnt/winf/*)
-      mkdir -p /mnt/winf
-      if ! mountpoint -q /mnt/winf; then
-        mount -t drvfs F: /mnt/winf -o metadata,uid=0,gid=0,umask=022 ||
-          die "could not mount F: at /mnt/winf"
-      fi
-      mount_source="$(findmnt -n -o SOURCE --target /mnt/winf 2>/dev/null || true)"
-      mount_type="$(findmnt -n -o FSTYPE --target /mnt/winf 2>/dev/null || true)"
-      [[ "$mount_source" == "F:" && "$mount_type" == "9p" ]] ||
-        die "/mnt/winf is not the F: drvfs mount (source=$mount_source type=$mount_type)"
-      ;;
-  esac
-}
-
-for command_name in findmnt mount mountpoint; do
-  command -v "$command_name" >/dev/null 2>&1 || die "missing command: $command_name"
+# Explicit native Linux paths are still supported outside the WSL launcher.
+for directory in "$BUILD_DIR" "$RELEASE_DIR"; do
+  if [[ "$directory" == "$OOONANA_STORAGE_ROOT/"* ]]; then
+    check_storage_root
+    [[ "$(realpath -m "$directory")" == "$directory" ]] || die "unexpected storage link: $directory"
+  fi
 done
 
-ensure_default_build_mount
-
-for command_name in awk cmp cp dd df du find flock grep install mv python3 qemu-system-x86_64 realpath sha256sum sort stat sync tee timeout xargs; do
+for command_name in awk cmp cp dd df du find findmnt mount mountpoint flock grep install mv python3 qemu-system-x86_64 realpath sha256sum sort stat sync tee timeout xargs; do
   command -v "$command_name" >/dev/null 2>&1 || die "missing command: $command_name"
 done
 
@@ -158,6 +150,10 @@ KERNEL_CONFIG="$KERNEL_CACHE_DIR/config-ooonana"
 KERNEL_FRAGMENT="$ROOT/configs/kernel/ooonana-minimal-x86_64.fragment"
 KERNEL_CACHE_ERROR=""
 REPO="${REPO_OVERRIDE:-$BUILD_DIR/full-i3-repo}"
+source_core_version="$("$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
+if [[ -z "$REPO_OVERRIDE" && -d "$BUILD_DIR/full-i3-repo-$source_core_version-signed" ]]; then
+  REPO="$BUILD_DIR/full-i3-repo-$source_core_version-signed"
+fi
 if [[ -f "$REPO/CURRENT" ]]; then
   IFS= read -r repo_generation <"$REPO/CURRENT"
   repo_generation="$(printf '%s' "$repo_generation" | tr -d '\r')"
@@ -280,37 +276,66 @@ refresh_cached_kernel() {
 }
 
 release_input_fingerprint() {
+  # v2 uses relative source paths and fixed input order, independent of SSD
+  # location. v1 remains readable at its original location.
+  local format="${1:-v2}" root="$ROOT" file
   {
     printf 'iso-name=%s\n' "$ISO_NAME"
     if [[ -n "${OOONANA_PERSONAL_CURSOR_DIR:-}" ]]; then
-      find "$OOONANA_PERSONAL_CURSOR_DIR" -type f -print0 | sort -z | xargs -0 sha256sum
+      if [[ "$format" == v2 ]]; then
+        (cd "$OOONANA_PERSONAL_CURSOR_DIR" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) || return 1
+      else
+        find "$OOONANA_PERSONAL_CURSOR_DIR" -type f -print0 | sort -z | xargs -0 sha256sum || return 1
+      fi
       local cursor_size="${OOONANA_PERSONAL_CURSOR_SIZE:-}"
       if [[ -z "$cursor_size" && -f "$OOONANA_PERSONAL_CURSOR_DIR/cursor-size" ]]; then
         IFS= read -r cursor_size <"$OOONANA_PERSONAL_CURSOR_DIR/cursor-size" || true
       fi
       printf 'personal-cursor-size=%s\n' "${cursor_size:-32}"
     fi
-    find \
-      "$ROOT/branding" \
-      "$ROOT/packages/ooonana" \
-      "$ROOT/configs/packages/full-i3.list" \
-      "$ROOT/scripts/check-release-repo.py" \
-      "$ROOT/scripts/build-scratch-rootfs.sh" \
-      "$ROOT/scripts/build-scratch-initramfs.sh" \
-      "$ROOT/scripts/build-full-i3-rootfs.sh" \
-      "$ROOT/scripts/build-full-i3-live-initramfs.sh" \
-      "$ROOT/scripts/lib/live-boot-storage.sh" \
-      "$ROOT/scripts/lib/live-persistence-file.sh" \
-      "$ROOT/scripts/lib/live-shutdown.sh" \
-      "$ROOT/scripts/build-full-i3-disk.sh" \
-      "$ROOT/scripts/build-full-i3-iso.sh" \
-      "$ROOT/scripts/install-intel-wireless-firmware.sh" \
-      -type d -name __pycache__ -prune -o \
-      -type f ! -name '*.pyc' ! -name '*.pyo' -print0 |
-      sort -z |
-      xargs -0 sha256sum
-    sha256sum "$KERNEL" "$KERNEL_CONFIG" "$REPO/SHA256SUMS" "$REPO/i3.pkg"
+    if [[ "$format" == v2 ]]; then
+      printf 'source-v2\n'
+      root=.
+    fi
+    (
+      cd "$ROOT" || exit 1
+      if [[ "$format" == v2 ]]; then export LC_ALL=C; fi
+      find \
+        "$root/branding" \
+        "$root/packages/ooonana" \
+        "$root/configs/packages/full-i3.list" \
+        "$root/scripts/check-release-repo.py" \
+        "$root/scripts/build-scratch-rootfs.sh" \
+        "$root/scripts/build-scratch-initramfs.sh" \
+        "$root/scripts/build-full-i3-rootfs.sh" \
+        "$root/scripts/build-full-i3-live-initramfs.sh" \
+        "$root/scripts/lib/live-boot-storage.sh" \
+        "$root/scripts/lib/live-persistence-file.sh" \
+        "$root/scripts/lib/live-shutdown.sh" \
+        "$root/scripts/build-full-i3-disk.sh" \
+        "$root/scripts/build-full-i3-iso.sh" \
+        "$root/scripts/install-intel-wireless-firmware.sh" \
+        -type d -name __pycache__ -prune -o \
+        -type f ! -name '*.pyc' ! -name '*.pyo' -print0 |
+        sort -z | xargs -0 sha256sum
+    ) || return 1
+    if [[ "$format" == v2 ]]; then
+      for file in "$KERNEL" "$KERNEL_CONFIG" "$REPO/SHA256SUMS" "$REPO/i3.pkg"; do
+        sha256sum <"$file" || return 1
+      done
+    else
+      sha256sum "$KERNEL" "$KERNEL_CONFIG" "$REPO/SHA256SUMS" "$REPO/i3.pkg"
+    fi
   } | sha256sum | awk '{ print $1 }'
+}
+
+release_inputs_match() {
+  local expected="$1" digest
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || return 1
+  digest="$(release_input_fingerprint)" || return 1
+  [[ "$digest" == "$expected" ]] && return 0
+  digest="$(release_input_fingerprint v1)" || return 1
+  [[ "$digest" == "$expected" ]]
 }
 
 verify_iso_resume_inputs() {
@@ -320,13 +345,34 @@ verify_iso_resume_inputs() {
      -f "$STAGE_DIR/.ooonana-rootfs-complete" ]] ||
     die "ISO resume lacks completed build provenance; rerun without resume"
   expected="$(<"$STAGE_DIR/.release-inputs.sha256")"
-  [[ "$expected" =~ ^[0-9a-f]{64}$ &&
-     "$expected" == "$(release_input_fingerprint)" ]] ||
+  release_inputs_match "$expected" ||
     die "ISO resume inputs changed; rerun without resume or select original signed generation"
 }
 
+guard_pending_iso() {
+  # A fresh run removes the entire stage, including the other ISO variant.
+  if (( ! PREFLIGHT_ONLY && ! RESUME_AFTER_ISO && ! REPLACE_CHECKPOINT )); then
+    if [[ -e "$STAGE_DIR/ooonana-full-i3.iso.new" || -e "$STAGE_DIR/ooonana-full-i3-slim.iso.new" || -e "$NEW_ISO" ]]; then
+      die 'Pending ISO preserved. Use --resume-after-iso or explicitly --replace-checkpoint for a fresh build.'
+    fi
+  fi
+}
+
+verify_pending_iso() {
+  # Pre-migration checkpoints may predate the image digest.
+  local pending_sha
+  if [[ -e "$STAGE_DIR/.release-iso.sha256" ]]; then
+    pending_sha="$(<"$STAGE_DIR/.release-iso.sha256")"
+    [[ "$pending_sha" =~ ^[0-9a-f]{64}$ ]] || die 'malformed pending ISO checksum'
+    printf '%s  %s\n' "$pending_sha" "$VERIFY_ISO" | sha256sum -c - >/dev/null ||
+      die 'pending ISO checksum mismatch'
+    printf '[resume] Verified pending ISO SHA-256 %s\n' "$pending_sha"
+  fi
+}
+
 mkdir -p "$BUILD_DIR" "$RELEASE_DIR"
-check_f_build_budget || die "insufficient F: backing capacity"
+guard_pending_iso
+check_build_budget || die "insufficient Windows backing capacity"
 if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   kernel_refresh_needed=0
   if ! kernel_cache_matches_fragment; then
@@ -347,7 +393,6 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
     *' dbus-daemon-launch-helper '*) ;;
     *) die "stale i3.pkg dependency bundle; run import-i3-package-set.sh --metadata-only" ;;
   esac
-  source_core_version="$("$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
     "${browser_options[@]}" \
@@ -366,13 +411,12 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   check_stage_space
   if [[ "$kernel_refresh_needed" -eq 1 ]]; then
     refresh_cached_kernel
-    # Kernel and rootfs may share F-backed scratch; don't overcommit after compile.
+    # Kernel and rootfs may share SSD-backed scratch; don't overcommit after compile.
     check_stage_space
   fi
 else
   check_stage_space
   verify_iso_resume_inputs
-  source_core_version="$("$ROOT/packages/ooonana/usr/bin/ooonana" version | awk '{print $2}')"
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
     "${browser_options[@]}" \
@@ -384,6 +428,7 @@ else
   else
     die "missing completed ISO: $STAGED_ISO"
   fi
+  verify_pending_iso
 fi
 
 printf '[1/7] Preflight\n'
@@ -430,7 +475,7 @@ bash "$ROOT/tests/test-logo-sync.sh"
 PYTHONDONTWRITEBYTECODE=1 bash "$ROOT/tests/test-installer.sh"
 bash "$ROOT/tests/test-gui-installer.sh"
 bash "$ROOT/tests/test-ooonana-setup.sh"
-# Small UI fixtures include bounded fsync tests. Keep them off the F: loopback.
+# Small UI fixtures include bounded fsync tests. Keep them off the release loopback.
 native_ui_tmp="${TMPDIR:-/tmp}"
 if [[ -n "${OOONANA_STAGE_BACKING_IMAGE:-}" ]]; then
   native_ui_tmp=/tmp
@@ -462,7 +507,7 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
         die "resume stage is incomplete; rerun without --resume-after-rootfs"
       printf '[resume] Recovering completed rootfs after interrupted optional export\n'
     fi
-    [[ "$(cat "$STAGE_DIR/.release-inputs.sha256" 2>/dev/null || true)" == "$input_fingerprint" ]] ||
+    release_inputs_match "$(cat "$STAGE_DIR/.release-inputs.sha256" 2>/dev/null || true)" ||
       die "resume stage inputs changed; rerun without --resume-after-rootfs"
     [[ -s "$STAGE_DIR/ooonana-kernel/vmlinuz-ooonana" ]] ||
       die "resume stage missing kernel; rerun without --resume-after-rootfs"
@@ -473,13 +518,13 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   fi
 
   printf '[2/7] Scratch rootfs\n'
-  check_f_build_budget || die "F: backing space changed"
+  check_build_budget || die "Windows backing space changed"
   if [[ "$RESUME_AFTER_ROOTFS" -eq 0 ]]; then
     bash "$ROOT/scripts/build-scratch-rootfs.sh" --work-dir "$STAGE_DIR" --force
     bash "$ROOT/scripts/build-scratch-initramfs.sh" --work-dir "$STAGE_DIR" --force
 
     printf '[3/7] Full rootfs\n'
-    check_f_build_budget || die "F: backing space changed"
+    check_build_budget || die "Windows backing space changed"
     # Bash loads the whole sourced script before the long package install.
     bash -c 'source "$0" "$@"' "$ROOT/scripts/build-full-i3-rootfs.sh" \
       --work-dir "$STAGE_DIR" \
@@ -572,24 +617,26 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
   fi
 
   printf '[4/7] Live and installer images\n'
-  check_f_build_budget || die "F: backing space changed"
+  check_build_budget || die "Windows backing space changed"
   bash "$ROOT/scripts/build-full-i3-live-initramfs.sh" --work-dir "$STAGE_DIR" --force
   bash "$ROOT/scripts/build-full-i3-disk.sh" --work-dir "$STAGE_DIR" --force
 
   printf '[5/7] ISO\n'
-  check_f_build_budget || die "F: backing space changed"
+  check_build_budget || die "Windows backing space changed"
   printf '[iso] Building in WSL-native storage: %s\n' "$STAGED_ISO"
   bash "$ROOT/scripts/build-full-i3-iso.sh" \
     --work-dir "$STAGE_DIR" \
     --iso "$STAGED_ISO" \
     --force
+  sha256sum "$STAGED_ISO" | awk '{print $1}' >"$STAGE_DIR/.release-iso.sha256"
+  sync -f "$STAGE_DIR"
   VERIFY_ISO="$STAGED_ISO"
 else
   printf '[2-5/7] Reusing completed ISO: %s\n' "$VERIFY_ISO"
 fi
 
 printf '[6/7] Verification\n'
-check_f_build_budget || die "F: backing space changed"
+check_build_budget || die "Windows backing space changed"
 if [[ "$VERIFY_IN_RAM" -eq 1 ]]; then
   verification_guest_mib="${OOONANA_QEMU_MEMORY:-1536}"
   [[ "$verification_guest_mib" =~ ^[1-9][0-9]*$ ]] &&
@@ -692,7 +739,7 @@ if [[ "$RUN_BOOT_MATRIX" -eq 1 ]]; then
 fi
 
 printf '[7/7] Promote\n'
-check_f_build_budget || die "F: backing space changed"
+check_build_budget || die "Windows backing space changed"
 iso_sha256="$(sha256sum "$VERIFY_ISO" | awk '{ print $1 }')"
 iso_size="$(stat -c %s "$VERIFY_ISO")"
 if [[ "$VERIFY_ISO" != "$NEW_ISO" ]]; then
@@ -701,6 +748,8 @@ if [[ "$VERIFY_ISO" != "$NEW_ISO" ]]; then
   [[ "$(stat -c %s "$NEW_ISO")" == "$iso_size" ]] ||
     die "release ISO copy is incomplete"
   sync "$NEW_ISO"
+  printf '%s  %s\n' "$iso_sha256" "$NEW_ISO" | sha256sum -c - >/dev/null ||
+    die "release ISO copy hash mismatch; refusing promotion"
 fi
 cleanup_ram_media || die "verification media still busy; refusing promotion"
 cleanup_disk_media || die "disk verification media cleanup failed; refusing promotion"

@@ -8,9 +8,10 @@ export OOONANA_INSTALLED_QA_PASS="$pass"
 if [[ "${1:-}" != --worker ]]; then
   [[ $# == 4 && $EUID == 0 ]] || { echo 'Usage: ROOTFS PREVIOUS_QA_UPPER UNSIGNED_STAGE OUTPUT'; exit 2; }
   base="$(realpath "$1")"; previous="$(realpath "$2")"; stage="$(realpath "$3")"; output="$(realpath "$4")"
+  source "$SOURCE/scripts/lib/build-storage.sh"
+  check_build_workspace "$stage" build native-source-stage- || exit 2
   [[ "$base" == /var/tmp/ooonana-*/rootfs-stage/full-i3-rootfs &&
      "$previous" == /var/tmp/ooonana-native-upgrade-*/upper &&
-     "$stage" == /mnt/winf/Ooonana/ooonana-os/build/native-source-stage-* &&
      "$output" == /var/tmp/ooonana-installed-desktop-* && ! -e "$output/rootfs-stage" &&
      -f "$stage/STAGING-ONLY.txt" && ! -e "$stage/CURRENT" ]] || exit 2
   exec unshare --mount --net --pid --fork --kill-child --propagation private \

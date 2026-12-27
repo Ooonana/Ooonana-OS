@@ -16,6 +16,17 @@ with tempfile.TemporaryDirectory() as temporary:
     repo.mkdir()
     profile = Path(temporary) / "profile"
     profile.write_text("openssl\n")
+    (repo / "escape").symlink_to(profile)
+    (repo / "escape-dir").symlink_to(profile.parent, target_is_directory=True)
+    for name in ("escape", "escape-dir/profile", "../profile", str(profile), "missing", "."):
+        try:
+            gate.safe_file(repo, name)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Accepted invalid repository path {name}")
+    (repo / "escape-dir").unlink()
+    (repo / "escape").unlink()
     def package(name, deps="", version="1.0", kind="bundle", base=""):
         (repo / f"{name}.pkg").write_text(
             f'OOONANA_PKG_ID="{name}"\nOOONANA_PKG_VERSION="{version}"\n'

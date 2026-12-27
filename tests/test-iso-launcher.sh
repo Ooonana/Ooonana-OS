@@ -6,20 +6,21 @@ SCRIPT="$ROOT/scripts/run-iso-build-wsl.sh"
 [[ -f "$SCRIPT" ]] || { echo 'missing WSL ISO launcher' >&2; exit 1; }
 bash -n "$SCRIPT"
 source="$(<"$SCRIPT")"
-[[ "$source" == *'mount -t drvfs F: "$MOUNT_DIR"'* ]]
-[[ "$source" == *'findmnt -n -o SOURCE --target "$MOUNT_DIR"'* ]]
+[[ "$source" != *'mount -t drvfs'* && "$source" != *'/mnt/winf'* ]]
 [[ "$source" == *'exec bash "$SCRIPT_DIR/rebuild-full-i3-release.sh" "${release_args[@]}"'* ]]
 [[ "$source" == *'exec bash "$SCRIPT_DIR/with-f-build-storage.sh"'* ]]
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/ooonana-iso-cursor-test.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
-export ISO_TEST_MOUNT="$work/f"
-sed 's|^MOUNT_DIR=/mnt/winf$|MOUNT_DIR="$ISO_TEST_MOUNT"|' "$SCRIPT" >"$work/launcher.sh"
+export OOONANA_STORAGE_ROOT="$work/SSD test"
+mkdir "$work/lib"
+cp "$ROOT/scripts/lib/build-storage.sh" "$work/lib/"
+cp "$SCRIPT" "$work/launcher.sh"
 cat >"$work/with-f-build-storage.sh" <<'STORAGE'
 printf 'cursor=%s size=%s\n' "${OOONANA_PERSONAL_CURSOR_DIR:-unset}" "${OOONANA_PERSONAL_CURSOR_SIZE:-unset}"
 printf 'arg=%s\n' "$@"
 STORAGE
-personal="$ISO_TEST_MOUNT/Ooonana/ooonana-os/build/personal-cursor/WindowsCursorConceptPersonal"
+personal="$OOONANA_STORAGE_ROOT/build/personal-cursor/WindowsCursorConceptPersonal"
 mkdir -p "$personal/cursors"
 printf '[Icon Theme]\n' >"$personal/index.theme"
 printf 'Xcur' >"$personal/cursors/left_ptr"
@@ -27,10 +28,7 @@ printf '21\n' >"$personal/cursor-size"
 
 run_launcher() (
   id() { printf '0\n'; }
-  mountpoint() { [[ "$*" == "-q $ISO_TEST_MOUNT" ]]; }
-  findmnt() { printf 'F:\n'; }
-  mount() { return 1; }
-  export -f id mountpoint findmnt mount
+  export -f id
   bash "$work/launcher.sh" "$@"
 )
 

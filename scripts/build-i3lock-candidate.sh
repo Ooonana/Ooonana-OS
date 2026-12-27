@@ -3,9 +3,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ $# == 2 && $EUID == 0 && "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)" ]] || exit 2
-workspace="$(realpath "$1")"; image="$(realpath "$2")"
-[[ "$workspace" == /mnt/winf/Ooonana/ooonana-os/qa-i3lock-* && ! -L "$1" ]] || exit 2
-[[ "$image" == /mnt/winf/Ooonana/ooonana-os/qa-i3-controls-*/build-root.ext4 && -f "$image" && ! -L "$2" ]] || exit 2
+source "$ROOT/scripts/lib/build-storage.sh"
+workspace="$1"; image="$2"
+check_build_workspace "$workspace" qa qa-i3lock- || exit 2
+check_native_cache "$image" || exit 2
 [[ "$(blkid -p -s LABEL -o value "$image")" == OOONANA_I3_BUILD && "$(stat -c %s "$image")" == 3221225472 ]] || exit 2
 [[ -z "$(losetup -j "$image")" && ! -e "$workspace/out" ]] || { echo 'Build cache busy or candidate output already exists; preserve it' >&2; exit 2; }
 archive="$workspace/i3lock-2.16.tar.xz"

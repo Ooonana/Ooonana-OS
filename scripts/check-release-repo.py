@@ -7,6 +7,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shlex
+import stat
 import subprocess
 import tarfile
 
@@ -38,10 +39,25 @@ def safe_file(repo, relative):
     path = PurePosixPath(relative)
     if path.is_absolute() or ".." in path.parts or "\\" in relative:
         raise ValueError(f"Unsafe repository path: {relative}")
-    target = repo / relative
-    if not target.resolve().is_relative_to(repo.resolve()) or not target.is_file():
-        raise ValueError(f"Repository file missing/outside root: {relative}")
-    return target
+    # Avoid walking every ancestor of the WSL mount twice per manifest entry.
+    # Inspect every component below the repository, retaining the full
+    # containment check for paths that actually include links.
+    target = repo / path
+    item = repo
+    try:
+        for part in path.parts:
+            item = item / part
+            mode = item.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                if target.resolve().is_relative_to(repo.resolve()) and target.is_file():
+                    return target
+                break
+        else:
+            if path.parts and stat.S_ISREG(mode):
+                return target
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    raise ValueError(f"Repository file missing/outside root: {relative}")
 
 
 def validate_native_controls(repo, package):
@@ -115,8 +131,17 @@ QT_INPUTS = ("scripts/patch-qt-portal.py", "scripts/build-qt-portal-candidate.sh
 QT_DOC = "usr/share/doc/qt6/ooonana-portal/"
 QT_PLUGIN = "usr/lib/qt6/plugins/platformthemes/libqxdgdesktopportal.so"
 
+# The existing signed Qt archive embeds the pre-SSD build script. The only
+# changes to that script are host workspace checks before the chroot starts.
+# Bind all three digests. New builds must match the current checkout exactly.
+QT_STORAGE_MIGRATION = (
+    "a1e5affce54d66bf250b4d2302a37b8d1861ef6159d1133645c2a2ee2685408d",
+    "2f94e400f4bfc6a305971f8c0c27a7a5c4d9be28f97cdd8a7b75446bc708585e",
+    "cd0f97c5c5753d00bed28a72a92134aa6270f769e5ad75ccec2a2ec14186d327",
+)
 
-def validate_qt_manifest(manifest, binary):
+
+def validate_qt_manifest(manifest, binary, *, archive_sha256=None):
     pins = json.loads((ROOT / "packages/qt-portal/source-pins.json").read_text())
     if (not isinstance(manifest, dict) or len(binary) < 20 or binary[:6] != b"\x7fELF\x02\x01"
             or int.from_bytes(binary[16:18], "little") != 3 or int.from_bytes(binary[18:20], "little") != 62
@@ -124,9 +149,14 @@ def validate_qt_manifest(manifest, binary):
             or manifest.get("compile_network") != "disabled"
             or manifest.get("binary_sha256") != hashlib.sha256(binary).hexdigest()):
         raise ValueError("Native Qt source/ABI/binary provenance differs")
+    inputs = manifest.get("inputs")
     for name in QT_INPUTS:
-        inputs = manifest.get("inputs")
-        if not isinstance(inputs, dict) or inputs.get(name) != hashlib.sha256((ROOT / name).read_bytes()).hexdigest():
+        recorded = inputs.get(name) if isinstance(inputs, dict) else None
+        current = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        if (name == "scripts/build-qt-portal-candidate.sh" and
+                (archive_sha256, recorded, current) == QT_STORAGE_MIGRATION):
+            continue
+        if recorded != current:
             raise ValueError("Native Qt build inputs stale: " + name)
 
 
@@ -150,7 +180,7 @@ def validate_native_qt(repo, package):
             return bundle.extractfile(item).read(limit + 1)
         binary = read(QT_PLUGIN, 8 * 1024 * 1024)
         manifest = json.loads(read(QT_DOC + "build-manifest.json"))
-        validate_qt_manifest(manifest, binary)
+        validate_qt_manifest(manifest, binary, archive_sha256=package["SHA256"])
         provenance = json.loads(read(QT_DOC + "package-provenance.json"))
         if provenance.get("upstream_sha256") != QT_UPSTREAM_SHA or provenance.get("packager_sha256") != hashlib.sha256((ROOT / "scripts/build-qt-portal-package.py").read_bytes()).hexdigest():
             raise ValueError("Native Qt package provenance differs")

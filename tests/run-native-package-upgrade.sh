@@ -3,10 +3,12 @@
 set -euo pipefail
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "${1:-}" != --worker ]]; then
+  source "$SOURCE/scripts/lib/build-storage.sh"
   [[ $# == 3 && $EUID == 0 ]] || { echo 'Usage (root): run-native-package-upgrade.sh ROOTFS UNPUBLISHED_STAGE OUTPUT'; exit 2; }
   rootfs="$(realpath "$1")"; stage="$(realpath "$2")"; output="$(realpath "$3")"
+  check_build_workspace "$stage" build native-source-stage- || exit 2
   [[ "$rootfs" == /var/tmp/ooonana-*/rootfs-stage/full-i3-rootfs && "$output" == /var/tmp/ooonana-native-upgrade-* &&
-     "$stage" == /mnt/winf/Ooonana/ooonana-os/build/native-source-stage-* && ! -e "$stage/CURRENT" &&
+     ! -e "$stage/CURRENT" &&
      -f "$stage/STAGING-ONLY.txt" && -f "$stage/SHA256SUMS" && ! -e "$output/root" ]] || exit 2
   grep -qx 'ID=ooonana' "$rootfs/etc/os-release"
   unshare --mount --net --pid --fork --kill-child bash "$0" --worker "$rootfs" "$stage" "$output"

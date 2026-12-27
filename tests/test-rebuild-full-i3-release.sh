@@ -186,11 +186,43 @@ printf '19\n' >"$OOONANA_PERSONAL_CURSOR_DIR/cursor-size"
 fingerprint_before="$(release_input_fingerprint)"
 OOONANA_PERSONAL_CURSOR_SIZE=20
 [[ "$(release_input_fingerprint)" != "$fingerprint_before" ]] || fail "Personal cursor size missing from release inputs"
+eval "$(sed -n '/^release_inputs_match() {$/,/^}$/p' "$SCRIPT")"
+portable="$(release_input_fingerprint)"
+legacy="$(release_input_fingerprint v1)"
+release_inputs_match "$legacy" || fail "original legacy checkpoint rejected"
+(
+  cp -a "$ROOT" "$fingerprint_work/moved source"
+  cp -a "$REPO" "$fingerprint_work/moved repo"
+  cp "$KERNEL" "$fingerprint_work/moved kernel"
+  ROOT="$fingerprint_work/moved source"
+  REPO="$fingerprint_work/moved repo"
+  KERNEL="$fingerprint_work/moved kernel"
+  release_inputs_match "$portable" || fail "portable checkpoint rejected after move"
+  if release_inputs_match "$legacy"; then fail "legacy paths silently ignored"; fi
+  printf 'changed\\n' >>"$REPO/SHA256SUMS"
+  if release_inputs_match "$portable"; then fail "changed repository accepted"; fi
+)
 eval "$(sed -n '/^verify_iso_resume_inputs() {$/,/^}$/p' "$SCRIPT")"
+eval "$(sed -n '/^guard_pending_iso() {$/,/^}$/p; /^verify_pending_iso() {$/,/^}$/p' "$SCRIPT")"
 die() { fail "$*"; }
 kernel_cache_matches_fragment() { [[ "${fixture_kernel_current:-1}" == 1 ]]; }
 STAGE_DIR="$fingerprint_work/stage"
 mkdir "$STAGE_DIR"
+(
+  PREFLIGHT_ONLY=0 RESUME_AFTER_ISO=0 REPLACE_CHECKPOINT=0
+  NEW_ISO="$fingerprint_work/other.iso.new"
+  VERIFY_ISO="$STAGE_DIR/ooonana-full-i3.iso.new"
+  guard_pending_iso
+  printf 'staged media' >"$VERIFY_ISO"
+  if (guard_pending_iso) 2>/dev/null; then fail 'fresh build would delete pending media'; fi
+  RESUME_AFTER_ISO=1 guard_pending_iso
+  PREFLIGHT_ONLY=1 guard_pending_iso
+  REPLACE_CHECKPOINT=1 guard_pending_iso
+  sha256sum "$VERIFY_ISO" | awk '{print $1}' >"$STAGE_DIR/.release-iso.sha256"
+  verify_pending_iso
+  printf 'changed' >>"$VERIFY_ISO"
+  if (verify_pending_iso) 2>/dev/null; then fail 'modified pending ISO accepted'; fi
+)
 release_input_fingerprint >"$STAGE_DIR/.release-inputs.sha256"
 : >"$STAGE_DIR/.ooonana-rootfs-complete"
 verify_iso_resume_inputs

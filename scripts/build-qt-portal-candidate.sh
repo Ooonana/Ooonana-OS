@@ -3,9 +3,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ $# == 2 && $EUID == 0 && "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)" ]] || exit 2
-workspace="$(realpath "$1")"; image="$(realpath "$2")"
+source "$ROOT/scripts/lib/build-storage.sh"
+workspace="$(realpath "$1")"; image="$2"
 [[ "$workspace" == /var/tmp/ooonana-qt-portal-* && ! -L "$1" && ! -e "$workspace/out" ]] || exit 2
-[[ "$image" == /mnt/winf/Ooonana/ooonana-os/qa-i3-controls-*/build-root.ext4 && -f "$image" && ! -L "$2" ]] || exit 2
+check_native_cache "$image" || exit 2
 [[ "$(blkid -p -s LABEL -o value "$image")" == OOONANA_I3_BUILD && "$(stat -c %s "$image")" == 3221225472 ]] || exit 2
 [[ -z "$(losetup -j "$image")" ]] || { echo 'Build cache busy; preserved'; exit 2; }
 if [[ -n "${OOONANA_QT_BUILD_REUSE:-}" ]]; then

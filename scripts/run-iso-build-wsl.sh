@@ -2,18 +2,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MOUNT_DIR=/mnt/winf
+# shellcheck source=lib/build-storage.sh
+source "$SCRIPT_DIR/lib/build-storage.sh"
 
 if [[ "$(id -u)" != 0 ]]; then
-  printf 'run-iso-build-wsl: root required for F: mount\n' >&2
-  exit 1
-fi
-mkdir -p "$MOUNT_DIR"
-if ! mountpoint -q "$MOUNT_DIR"; then
-  mount -t drvfs F: "$MOUNT_DIR"
-fi
-if [[ "$(findmnt -n -o SOURCE --target "$MOUNT_DIR")" != "F:" ]]; then
-  printf 'run-iso-build-wsl: %s is not F:\n' "$MOUNT_DIR" >&2
+  printf 'run-iso-build-wsl: root required for ext4 staging\n' >&2
   exit 1
 fi
 public_cursor=0
@@ -33,11 +26,12 @@ for argument in "${release_args[@]}"; do
   fi
 done
 
+check_storage_root
 if [[ "$public_cursor" -eq 1 || ( "$use_personal_cursor" -eq 0 && -z "${OOONANA_PERSONAL_CURSOR_DIR:-}" ) ]]; then
   unset OOONANA_PERSONAL_CURSOR_DIR OOONANA_PERSONAL_CURSOR_SIZE
   printf '[cursor] official OoonanaTailless cursor\n'
 else
-  personal_cursor="${OOONANA_PERSONAL_CURSOR_DIR:-$MOUNT_DIR/Ooonana/ooonana-os/build/personal-cursor/WindowsCursorConceptPersonal}"
+  personal_cursor="${OOONANA_PERSONAL_CURSOR_DIR:-$OOONANA_STORAGE_ROOT/build/personal-cursor/WindowsCursorConceptPersonal}"
   [[ -s "$personal_cursor/index.theme" && -s "$personal_cursor/cursors/left_ptr" ]] || {
     printf 'run-iso-build-wsl: incomplete personal cursor theme\n' >&2
     exit 1

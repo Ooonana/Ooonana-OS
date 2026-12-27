@@ -2,11 +2,12 @@
 # Build-only musl sandbox. Never install into Ooonana/Ubuntu or touch real disks.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/build-storage.sh"
 workspace="${1:-}"
 resume="${2:-}"
 if [[ "$workspace" == --help || -z "$workspace" ]]; then
   printf '%s\n' 'Usage (private mount/PID namespace, root): build-i3-controls-candidate.sh WORKSPACE [--resume|--refresh-source|--prepared-empty]' \
-    'WORKSPACE: owned /mnt/winf/Ooonana/ooonana-os/qa-i3-controls-* directory.' \
+    'WORKSPACE: owned $OOONANA_STORAGE_ROOT/qa/qa-i3-controls-* directory.' \
     'On NTFS, prepare an empty sparse build-root.ext4 with fsutil before --prepared-empty.' \
     'Requires pinned source/rootfs archives. Build only; no ISO or installed changes.'
   exit 0
@@ -14,8 +15,7 @@ fi
 [[ $EUID -eq 0 && "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)" ]] || {
   echo 'Use a private mount namespace; refusing host namespace' >&2; exit 2;
 }
-workspace="$(realpath "$workspace")"
-case "$workspace" in /mnt/winf/Ooonana/ooonana-os/qa-i3-controls-*) ;; *) echo 'Unsafe candidate workspace' >&2; exit 2 ;; esac
+check_build_workspace "$workspace" qa qa-i3-controls- || { echo 'Unsafe candidate workspace' >&2; exit 2; }
 [[ -d "$workspace" && ! -L "$workspace" && ( -z "$resume" || "$resume" == --resume || "$resume" == --refresh-source || "$resume" == --prepared-empty ) ]]
 lock_id="$(printf '%s' "$workspace" | sha256sum | awk '{print $1}')"
 exec 9>"/var/tmp/ooonana-i3-builder-$lock_id.lock"

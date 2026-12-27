@@ -56,6 +56,7 @@ esac
 
 if [[ "${1:-}" != --worker ]]; then
   [[ $# -eq 2 && $EUID -eq 0 ]] || { printf 'Usage (root): %s CANDIDATE_ROOTFS OUTPUT_DIR\n' "$0" >&2; exit 2; }
+  source "$SOURCE/scripts/lib/build-storage.sh"
   rootfs="$(realpath "$1")"
   output="$(realpath "$2")"
   [[ "$rootfs" == /var/tmp/* && "$output" == /var/tmp/* && "$rootfs" != "$output" ]] || exit 2
@@ -63,13 +64,15 @@ if [[ "${1:-}" != --worker ]]; then
   grep -qx 'OOONANA_USERLAND_BASE="alpine-v3.24"' "$rootfs/etc/os-release"
   if [[ -n "$i3_candidate" ]]; then
     i3_candidate="$(realpath "$i3_candidate")"
-    [[ "$i3_candidate" == /mnt/winf/Ooonana/ooonana-os/qa-i3-controls-*/out/i3 && -f "$i3_candidate" && -x "$i3_candidate" ]] || exit 2
+    check_build_workspace "${i3_candidate%/out/i3}" qa qa-i3-controls- || exit 2
+    [[ "$i3_candidate" == */out/i3 && -f "$i3_candidate" && -x "$i3_candidate" ]] || exit 2
     [[ "${OOONANA_GUI_I3_SHA256:-}" =~ ^[a-f0-9]{64}$ && "$(sha256sum "$i3_candidate" | awk '{print $1}')" == "$OOONANA_GUI_I3_SHA256" ]] || exit 2
     export OOONANA_GUI_I3_CANDIDATE="$i3_candidate"
   fi
   if [[ -n "$lock_candidate" ]]; then
     lock_candidate="$(realpath "$lock_candidate")"
-    [[ "$only" == lock-ui && "$lock_candidate" == /mnt/winf/Ooonana/ooonana-os/qa-i3lock-*/out/i3lock && -f "$lock_candidate" && -x "$lock_candidate" ]] || exit 2
+    check_build_workspace "${lock_candidate%/out/i3lock}" qa qa-i3lock- || exit 2
+    [[ "$only" == lock-ui && "$lock_candidate" == */out/i3lock && -f "$lock_candidate" && -x "$lock_candidate" ]] || exit 2
     [[ "${OOONANA_GUI_LOCK_SHA256:-}" =~ ^[a-f0-9]{64}$ && "$(sha256sum "$lock_candidate" | awk '{print $1}')" == "$OOONANA_GUI_LOCK_SHA256" ]] || exit 2
     export OOONANA_GUI_LOCK_CANDIDATE="$lock_candidate"
   fi
@@ -105,7 +108,8 @@ if [[ "${1:-}" != --worker ]]; then
     else
     image="$(realpath "${OOONANA_FIREFOX_TEST_IMAGE:?Owned test image required}")"
     # Regular, bounded QA file only. Never a disk, symlink or user installation.
-    [[ "$image" == /mnt/winf/Ooonana/ooonana-os/qa-firefox-*/flatpak.ext4 && -f "$image" && ! -L "$OOONANA_FIREFOX_TEST_IMAGE" ]] || exit 2
+    check_build_workspace "${image%/flatpak.ext4}" qa qa-firefox- || exit 2
+    [[ "$image" == */flatpak.ext4 && -f "$image" && ! -L "$OOONANA_FIREFOX_TEST_IMAGE" ]] || exit 2
     [[ "$(stat -c %s "$image")" -le 8589934592 ]] || exit 2
     [[ "$(blkid -p -s TYPE -o value "$image")" == ext4 ]] || exit 2
     export OOONANA_FIREFOX_TEST_IMAGE="$image"

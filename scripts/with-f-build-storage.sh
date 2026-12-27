@@ -1,37 +1,39 @@
 #!/usr/bin/env bash
-# Native Linux scratch on F:; never relocates or modifies a WSL distro disk.
+# Native Linux scratch on the Windows SSD. Keep the old entry point and lock
+# name so older wrappers cannot start a competing build during migration.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/f-build-budget.sh
 source "$SCRIPT_DIR/lib/f-build-budget.sh"
 
-die() { printf 'F build storage: %s\n' "$*" >&2; exit 1; }
+die() { printf 'Build storage: %s\n' "$*" >&2; exit 1; }
 [[ "$(id -u)" == 0 ]] || die 'root required'
 [[ $# -gt 0 ]] || die 'command required'
 for tool in awk blkid df findmnt flock losetup ls mkfs.ext4 mount mountpoint mv realpath rm stat sync truncate umount wslpath; do
   command -v "$tool" >/dev/null || die "missing command: $tool"
 done
-[[ "$(findmnt -n -o SOURCE --target /mnt/winf)" == F: &&
-   "$(findmnt -n -o FSTYPE --target /mnt/winf)" == 9p ]] || die '/mnt/winf must be F: drvfs'
+check_storage_root
+check_c_backing "$OOONANA_STORAGE_ROOT" || die 'WSL staging requires C: DrvFS'
 check_wsl_system_headroom || die 'insufficient Windows system-drive headroom'
 
-storage=/mnt/winf/Ooonana/ooonana-os/build-storage
+storage="$OOONANA_STORAGE_ROOT/build-storage"
 image="$storage/release-stage.ext4"
 identity="$storage/release-stage.identity"
 partial="$image.creating"
-native=/var/tmp/ooonana-f-build-storage
-size_gib="${OOONANA_F_STAGE_SIZE_GIB:-21}"
+native=/var/tmp/ooonana-build-storage
+size_gib="${OOONANA_STAGE_SIZE_GIB:-${OOONANA_F_STAGE_SIZE_GIB:-21}}"
 if [[ ! "$size_gib" =~ ^[1-9][0-9]?$ ]] || (( size_gib < 21 )); then
   die 'workspace size must be 21-99 GiB'
 fi
 size_bytes=$((size_gib * 1024 * 1024 * 1024))
-reserve_kb=$((8 * 1024 * 1024))
+reserve_kb=$BUILD_RESERVE_KB
 [[ "$(realpath -m "$storage")" == "$storage" ]] || die 'storage path contains a symlink'
 [[ "$(realpath -m "$native")" == "$native" ]] || die 'mount path contains a symlink'
 mkdir -p /var/lock
 exec 8>/var/lock/ooonana-f-build-storage.lock
-flock -n 8 || die 'another F-backed build is running'
+flock -n 8 || die 'another storage-backed build is running'
 mkdir -p "$storage" "$native"
+check_c_backing "$storage" || die 'unexpected storage filesystem'
 mountpoint -q "$native" && die 'workspace already mounted; do not detach an unknown mount'
 [[ -z "$(ls -A "$native")" ]] || die 'mount directory not empty'
 
@@ -45,7 +47,7 @@ cleanup() {
     if mountpoint -q "$native"; then
       mounted_source="$(findmnt -n -o SOURCE --target "$native")"
       [[ "$mounted_source" == "$loop" ]] || {
-        printf 'F build storage: mount ownership changed; leaving it untouched\n' >&2
+        printf 'Build storage: mount ownership changed; leaving it untouched\n' >&2
         exit 1
       }
       sync -f "$native" || exit 1
@@ -56,7 +58,7 @@ cleanup() {
         (( attempt == 5 )) || sleep 1
       done
       if (( ! detached )); then
-        printf 'F build storage: unmount busy after bounded retries; workspace retained, loop %s\n' "$loop" >&2
+        printf 'Build storage: unmount busy after bounded retries; workspace retained, loop %s\n' "$loop" >&2
         findmnt -R "$native" >&2 || true
         if command -v fuser >/dev/null; then fuser -vm "$native" >&2 || true; fi
         exit 1
@@ -72,15 +74,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-available_kb="$(df -Pk /mnt/winf | awk 'NR == 2 {print $4}')"
-[[ "$available_kb" =~ ^[0-9]+$ ]] || die 'cannot read physical F: free space'
+available_kb="$(df -Pk "$storage" | awk 'NR == 2 {print $4}')"
+[[ "$available_kb" =~ ^[0-9]+$ ]] || die 'cannot read physical C: free space'
 if [[ ! -e "$image" ]]; then
   [[ ! -L "$image" && ! -e "$identity" && ! -L "$identity" && ! -e "$partial" && ! -L "$partial" ]] ||
     die 'incomplete/unknown workspace exists; refusing to overwrite'
   (( available_kb >= size_bytes / 1024 + reserve_kb )) ||
-    die "need $((size_gib + 8)) GiB free on F: for initial workspace plus output reserve"
+    die "need $((size_gib + 9)) GiB free on C: for workspace, output and host reserve"
   [[ -x /mnt/c/Windows/System32/fsutil.exe ]] || die 'Windows fsutil required for sparse NTFS scratch'
-  printf '[storage] Creating %s GiB sparse ext4 workspace on F: (one-time)\n' "$size_gib"
+  printf '[storage] Creating %s GiB sparse ext4 workspace on C: (one-time)\n' "$size_gib"
   (set -o noclobber; : >"$partial")
   creating=1
   # Without this flag NTFS zero-fills the entire gap before end-of-file writes.
@@ -108,8 +110,8 @@ validate_workspace() {
 }
 validate_workspace
 [[ -z "$(losetup -j "$image")" ]] || die 'workspace already attached; refusing to steal a loop device'
-available_kb="$(df -Pk /mnt/winf | awk 'NR == 2 {print $4}')"
-(( available_kb >= reserve_kb )) || die 'keep at least 8 GiB free on F: for release output'
+export OOONANA_STAGE_BACKING_IMAGE="$image"
+check_build_budget || die 'insufficient physical C: backing capacity'
 loop="$(losetup --find --show "$image")"
 mount -t ext4 -o rw,noatime "$loop" "$native" || die 'mount failed; no automatic fsck/reformat'
 [[ "$(findmnt -n -o SOURCE --target "$native")" == "$loop" &&
@@ -120,7 +122,5 @@ export TMPDIR="$native/tmp"
 export PYTHONDONTWRITEBYTECODE=1
 export OOONANA_STAGE_DIR="$native/release-stage"
 export OOONANA_KERNEL_WORK_DIR="$native/kernel-work"
-export OOONANA_STAGE_BACKING_IMAGE="$image"
-check_f_build_budget || die 'insufficient physical F: backing capacity'
-printf '[storage] F: ext4 staging: %s; WSL distro disk unchanged\n' "$OOONANA_STAGE_DIR"
+printf '[storage] C: ext4 staging: %s (%s)\n' "$OOONANA_STAGE_DIR" "$image"
 "$@"

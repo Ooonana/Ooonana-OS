@@ -80,6 +80,25 @@ class QtPackage(unittest.TestCase):
                 self.assertFalse((values[3] / "qt6-qtbase-x11.pkg").exists())
                 self.assertEqual(list(values[3].iterdir()), [])
 
+    def test_storage_migration_accepts_only_the_exact_archived_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = self.fixture(root)[1].read_bytes()
+            manifest = json.loads((root / "build-manifest.json").read_text())
+            archive, previous, current = release.QT_STORAGE_MIGRATION
+            builder = "scripts/build-qt-portal-candidate.sh"
+            (root / builder).write_bytes((ROOT / builder).read_bytes())
+            self.assertEqual(digest((root / builder).read_bytes()), current)
+            manifest["inputs"][builder] = previous
+            with patch.object(release, "ROOT", root):
+                release.validate_qt_manifest(manifest, binary, archive_sha256=archive)
+                for other in (None, "f" * 64):
+                    with self.assertRaisesRegex(ValueError, "stale"):
+                        release.validate_qt_manifest(manifest, binary, archive_sha256=other)
+                (root / builder).write_bytes(b"different builder")
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    release.validate_qt_manifest(manifest, binary, archive_sha256=archive)
+
     def test_publication_output_refused(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); values = self.fixture(root)

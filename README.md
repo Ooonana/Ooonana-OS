@@ -342,7 +342,7 @@ ISO remake. [Current checks and remaining gates](docs/ci-smoke-repair-20261015.m
 
 This branch stages **core 0.10.0**, a coherent Alpine v3.24 imported-userland candidate. Installed Ooonana WSL is 0.10.0; stable package channel remains 0.9.9. Chromium's optional shader disk cache triggered a syscall-sandbox crash; disabling that cache fixes isolated window tests without disabling sandbox or normal GPU selection. Kernel-reported renderer/GPU seccomp and privilege-lock checks passed. User's October 14 F-backed ISO build passed full-rootfs audit (174 scripts / 524 ELF files). Assistant resumed that existing ISO: disk-backed static/Rufus, service, BIOS/UEFI and final checksum/promotion passed. Independent Windows SHA256 matched the published `F:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso`. Legacy virtual-NIC Tx-hang warnings prompted a host-only `e1000e` harness repair; actual published-image service/fault/shutdown retest passed without those errors. No fresh ISO construction or packaged-input change. Experimental WSL was subsequently replaced with explicit backup waiver. Physical hardware gates remain untested. See [build recheck](docs/build-verification-recheck-20261014.md) and [remaining gates](docs/remaining-closure-20261008.md).
 
-October 14 storage update: sparse ext4 scratch on F: works without moving any WSL distro disk. Full accessible C:/F: metadata scan covered 1,660,467 files; protected/reparse paths skipped. Both native WSL roots reviewed: Ubuntu retains a testing-only SmolLM2-360M store (~214 MiB); no weights found in inspected Ooonana native paths, not a blanket emptiness guarantee. Windows model stores/history/keys preserved. Latest ~652 MiB confirmed QA junk removal was policy-blocked; no bypass. Existing ISO is published, but future fresh full-workspace launches still need guarded F: capacity. [Computer scan and RAM accounting](docs/computer-junk-review-20261014.md); [earlier inventory and policy](docs/wsl-model-storage-20261014.md).
+October 14 storage update: sparse ext4 scratch on F: works without moving any WSL distro disk. Full accessible C:/F: metadata scan covered 1,660,467 files; protected/reparse paths skipped. Both native WSL roots reviewed: Ubuntu retains a testing-only SmolLM2-360M store (~214 MiB); no weights found in inspected Ooonana native paths, not a blanket emptiness guarantee. Windows model stores/history/keys preserved. Latest ~652 MiB confirmed QA junk removal was policy-blocked; no bypass. Existing ISO is published, and the [current storage guide](docs/build-storage.md) supersedes the October drive layout. [Computer scan and RAM accounting](docs/computer-junk-review-20261014.md); [earlier inventory and policy](docs/wsl-model-storage-20261014.md).
 
 October 9 follow-up: GTK file pickers no longer open above the display. Actual Geany cancel/open and window controls passed on isolated 1280x800 and 1024x768 displays; ordinary alerts retain their size. OpenVINO low-memory failures now return typed JSON/SSE errors, including CPU-fallback and generation allocation failures; OOM never triggers grammar retry. Real pinned Linux runtime/tokenizer, strict RAM refusal and API crash/restart passed without loading heavyweight model weights; inference remains pending. [Evidence and limits](docs/remaining-closure-20261008.md#october-9-follow-up).
 
@@ -444,26 +444,14 @@ Latest GitHub release:
 https://github.com/Ooonana/Ooonana-OS/releases/tag/v0.1.8-ui-hardware
 ```
 
-Current release artifacts on this machine live in:
+The WSL builder writes the full live/install image here after verification.
 
 ```text
-F:\Ooonana\ooonana-os\release-current
-/mnt/winf/Ooonana/ooonana-os/release-current
+C:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso
+/mnt/c/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
 ```
 
-For direct WSL access to F:, mount it at `/mnt/winf`:
-
-```bash
-sudo mkdir -p /mnt/winf
-sudo mount -t drvfs F: /mnt/winf
-```
-
-Main full-i3 live/install ISO:
-
-```text
-F:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso
-/mnt/winf/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
-```
+See [the SSD workspace guide](docs/build-storage.md) for setup, preflight and recovery.
 
 GitHub release download is split because GitHub rejects single release assets over 2 GiB:
 
@@ -541,9 +529,8 @@ qemu-full-i3-vnc.png               full-i3 VNC screenshot proof
 Verify files:
 
 ```bash
-cd /mnt/winf/Ooonana/ooonana-os/release-current
-sha256sum -c SHA256SUMS
-sha256sum -c SHA256SUMS.full-i3
+cd /mnt/c/Ooonana/ooonana-os/release-current
+sha256sum -c ooonana-full-i3.iso.sha256
 ```
 
 ## What Ooonana Is
@@ -708,7 +695,7 @@ Desktop workspace/window shortcuts:
 - `Alt+F9` or `Super+M` minimizes, including from fullscreen. Dock actions restore the selected session. `Alt+F4` closes.
 
 Current local WSL installation uses an independently installed adapter for cold
-F: reads (60-second bounded Xephyr wait, nested X11/XCB). Existing privileged
+startup (60-second bounded Xephyr wait, nested X11/XCB). Existing privileged
 socket setup prepares private `/run/user/UID` for document-portal file access;
 unsafe paths/owners are refused. Changing from the old home runtime drops only
 the inherited session-bus address so the desktop starts its matching bus.
@@ -1255,8 +1242,8 @@ WSL uses its host kernel, not the ISO kernel. `ooonana-memory status` may show z
 Use the full-i3 ISO:
 
 ```text
-F:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso
-/mnt/winf/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
+C:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso
+/mnt/c/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
 ```
 
 Compatibility:
@@ -1339,7 +1326,7 @@ Verify before uploading or flashing:
 
 ```bash
 bash scripts/verify-rufus-iso.sh \
-  --iso /mnt/winf/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
+  --iso /mnt/c/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso
 ```
 
 Expected marker:
@@ -1608,25 +1595,22 @@ docs/jarvis-agi-research.md
 
 ## Build From Source
 
-Build a fresh ISO with the Core 0.10.12.1 candidate packages. The launcher verifies
-the signed repository and the F: workspace before building. It replaces the
-previous release ISO after verification.
-
-For prepared Windows/WSL release workspace, run in PowerShell:
+Use the [SSD workspace guide](docs/build-storage.md) to prepare the matching
+signed repository, kernel and firmware on C:. From the checkout in PowerShell,
+run the preflight separately. This command creates or reuses the staging
+filesystem and checks the inputs without building an ISO.
 
 ```powershell
-# First run needs 29 GiB free on F:; launcher also checks backing capacity on reuse.
-$workspace = 'F:\Ooonana\ooonana-os\build-storage\release-stage.ext4'
-$required = if (Test-Path -LiteralPath $workspace) { 8GB } else { 29GB }
-if ((Get-PSDrive F).Free -lt $required) { throw 'Insufficient F: space for build workspace/output.' }
-$repo = '/mnt/winf/Ooonana/ooonana-os/build/full-i3-repo-0.10.12.1-signed'
-& 'F:\Ooonana\ooonana-os\Build-ISO.ps1' --repo $repo --preflight-only
-if ($LASTEXITCODE -eq 0) {
-    & 'F:\Ooonana\ooonana-os\Build-ISO.ps1' --repo $repo
-}
+& '.\scripts\Build-ISO.ps1' --preflight-only
 ```
 
-Output: `F:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso`.
+For a new build, run `& '.\scripts\Build-ISO.ps1'`. To verify an existing
+completed checkpoint, run `& '.\scripts\Build-ISO.ps1' --resume-after-iso`.
+Add `--preflight-only` to the resume command to validate the checkpoint
+without booting a VM or publishing output. A pending ISO blocks a fresh build
+until you explicitly choose `--replace-checkpoint`.
+
+The default output is `C:\Ooonana\ooonana-os\release-current\ooonana-full-i3.iso`.
 Chromium is preinstalled by default. Add `--without-chromium` to both commands
 for `ooonana-full-i3-slim.iso`. To add Chromium after booting or installing the
 slim edition, run `ooonana update && ooonana get chromium` with network access.
@@ -1634,36 +1618,14 @@ The launcher defaults to OoonanaTailless. Add `--personal-cursor` to both
 commands to select the local Windows cursor for personal use.
 `--public-cursor` explicitly selects OoonanaTailless, including when
 `OOONANA_PERSONAL_CURSOR_DIR` is set.
-Core 0.10 source needs its separate, verified candidate package repository.
-The default `build/full-i3-repo` still contains stable 0.9.9 packages; the release
-guard correctly refuses that ABI/version mismatch. This is not an Ooonana
-package-manager failure. Alpine supplies imported third-party binaries/libraries;
-Ooonana owns `.pkg` metadata, dependency handling, signatures, install/update and
-rollback. Do not relabel old archives or bypass provenance checks.
-`--repo` selects a repository without changing the stable `CURRENT` pointer or
-installed WSL. It must exist and pass signatures, checksums and dependency checks;
-selecting it does not certify a release. Other machines must supply their own path.
-The Windows launcher now places rootfs, installer images, temporary files and
-future kernel work in a separate F-backed ext4 workspace:
-`F:\Ooonana\ooonana-os\build-storage\release-stage.ext4`. Ubuntu's distro VHD
-stays on C:; no distro relocation, reimport or migration occurs. First use needs
-29 GiB free on F: (21 GiB sparse scratch capacity plus 8 GiB output reserve).
-Windows sparse-file setup avoids slow zero-filling of the entire workspace.
-Later runs require free F: space plus already allocated workspace extents to
-cover those 29 GiB, with at least 8 GiB actually free. The launcher and each
-release phase check this physical budget; guest `df` alone is insufficient.
-Keep normal Windows free-space headroom
-on C: too; the launcher refuses below 1 GiB even when bulk staging stays on F:.
-This is a minimum guard, not a recommended operating target.
-The ext4 workspace is mounted only during the command and flushed/
-unmounted afterward; UUID, label, size and exclusive-use checks refuse foreign
-or damaged images rather than formatting them. Failed scratch can be retried
-normally; mounted leftovers and insufficient capacity fail closed.
-Do not delete the workspace while a build runs. It is reusable build storage,
-not a moved WSL disk or a release backup. Raw rootfs trees must not live directly
-on NTFS/DrvFS: Unix permissions and links need ext4. Direct Linux invocation of
-`rebuild-full-i3-release.sh` still uses its configured native staging filesystem;
-the F-backed behavior belongs to `run-iso-build-wsl.sh` / `Build-ISO.ps1`.
+
+The launcher selects `build/full-i3-repo-<core-version>-signed` when present
+and otherwise checks `build/full-i3-repo`. An explicit `--repo` overrides
+both. Version, signature, native provenance and dependency checks still apply.
+Ubuntu mounts a separate sparse ext4 file on C: for Linux permissions and links.
+First creation needs at least 30 GiB free, including output and host reserves.
+Direct Linux builds can set `OOONANA_BUILD_DIR` and `OOONANA_RELEASE_DIR`.
+
 An interrupted first-time setup can leave `release-stage.ext4.creating`.
 The launcher refuses to overwrite it. Stop its owning setup/build before
 removing that incomplete scratch file; never remove a mounted finalized image
@@ -1676,7 +1638,7 @@ input fingerprint, signed repository and mounted-child safety before proceeding.
 The release script validates package checksums and kernel config, builds in WSL,
 and verifies the ISO before replacing the previous release.
 
-F-backed Windows builds make a temporary ISO copy in the Windows temp
+Windows builds make a temporary ISO copy in the Windows temp
 directory on C: and check its SHA-256 before QEMU boots it. The copy is removed
 after use. To resume after an interrupted verification, add
 `--resume-after-iso` to the same build command. Use `--verify-on-disk PATH` to

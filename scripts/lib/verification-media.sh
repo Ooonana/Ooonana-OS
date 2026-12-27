@@ -149,7 +149,7 @@ prepare_disk_media() {
   windows_disk_kb=0
   if grep -qi microsoft /proc/sys/kernel/osrelease; then
     wsl_disk_media_on_c "$disk_root" || {
-      echo 'FAIL: WSL disk verification needs C: DrvFS; no distro VHD growth or F: remirroring' >&2; return 1;
+      echo 'FAIL: WSL disk verification needs C: DrvFS; keep temporary media off the distro VHD' >&2; return 1;
     }
     windows_disk_bytes="$("$VERIFICATION_WINDOWS_PS" -NoProfile -NonInteractive -Command \
       '(Get-PSDrive -Name C).Free' </dev/null | tr -d '[:space:]')" || return 1
