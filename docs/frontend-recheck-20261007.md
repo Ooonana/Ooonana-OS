@@ -1,5 +1,7 @@
 # Frontend recheck - 2026-10-07
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Targeted source/installed-WSL verification, not hardware certification. No audio playback, user-model changes, production ISO build or private-key enrollment.
 
 | Requested area | Verified | Still requires verification |

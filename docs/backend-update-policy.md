@@ -1,12 +1,51 @@
-# Backend update policy - core 0.9.9
+# Updating Core 0.10
 
-## Core 0.10.0 candidate boundary
+## Review and install changes
 
-Stable behavior below remains applicable. Candidate adds `OOONANA_PKG_BASE` provenance and a source-only manifest userland marker. Mixed APK branches refuse release. Manifestless install/upgrade/reinstall also refuses an APK from another declared base on an installed Ooonana root.
+Run these commands inside Ooonana. Use the configured repositories unless
+you have a reason to change them. A full refresh downloads catalogs and
+lists newer versions. It does not install packages.
+
+```sh
+ooonana version
+ooonana sources
+ooonana update
+ooonana upgrade --dry-run
+```
+
+Resolve a partial refresh or an unavailable source before interpreting the
+preview. `ooonana repo doctor` helps identify the source. Read the package
+plan and select one of the following actions.
+
+| Goal | Command |
+| --- | --- |
+| Apply the available routine upgrades | `ooonana upgrade` |
+| Update Core with its required dependencies | `ooonana upgrade ooonana-core` |
+| Check update category and restart requirements | `ooonana update-status` |
+| Inspect installed packages | `ooonana list --installed` |
+
+An interactive change asks `Continue? [y/N]`. Review third-party and local
+configuration before merging `.ooonana-new` files. From 0.10.12.5 or earlier,
+refresh once more after upgrading to repair old package-record permissions.
+If a new source such as `extras1` was installed, that refresh also loads it.
+Restart the desktop for compositor and panel changes.
+
+Regular Live discards package changes. Use the same persistence store on
+the next boot to keep changes in Persistent USB. Replacing the USB kernel,
+GRUB or initramfs requires [new media](rufus-usb.md). Back up saved data
+first. Installed systems and WSL can retain ordinary package updates.
+
+## Base changes and recovery
+
+Core 0.10.12.8 is a candidate. The installed development WSL instance reports
+that version. Stable promotion is a separate decision. The package builder
+records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
+Mixed APK branches fail validation. Installation and repair also reject
+payloads that conflict with the declared base.
 
 Cross-base migration requires whole-world `upgrade --allow-major` from an independent host against an offline target, after a separately verified full backup. Live `/` replacement is refused. Preflight requires every installed package to exist in candidate; retired/renamed APKs need an explicit replacement plan. Same/lower package versions are replaced when their ABI base changed. Unknown provenance is not release-certified.
 
-Private migration journal pins complete repository checksum set; interrupted migration blocks partial/security-only updates and successful verification until same generation completes. `ooonana recover` restores per-package checkpoints, not whole-world ABI state. Successful migration retains completion journal; it does not provide an automatic full-distro rollback. Installed WSL migration and stable channel promotion remain deferred; see [candidate gates](supported-base-20261008.md).
+Private migration journal pins complete repository checksum set; interrupted migration blocks partial/security-only updates and successful verification until same generation completes. `ooonana recover` restores per-package checkpoints, not whole-world ABI state. Successful migration retains completion journal; it does not provide an automatic full-distro rollback. See [release checks](release-readiness.md) for current acceptance and [the migration record](supported-base-20261008.md) for the original base change.
 
 ## Verified behavior
 
@@ -32,13 +71,15 @@ New RSA-3072 repository key was generated locally on 2026-10-02. Private key sta
 
 Public PEM SHA-256: `951dabde44988d9db87ed146f483322a5830c8ceaaad07dde4e75aeca42ae34d`.
 
-Existing installed clients must obtain the public key through a trusted channel, verify this fingerprint, then enroll it explicitly before using newly signed repositories:
+Check `ooonana sources` before adding a feed. For an older client missing the
+candidate feed, obtain the public key independently and verify the fingerprint
+above. Use this command only with that verified key at the installed path.
 
 ```sh
-ooonana repo add cloud https://ooonana.gitlab.io/ooonana-repo /trusted/path/repository-20261002.pub
+ooonana repo add candidate-0.10 https://gitlab.com/Ooonana/ooonana-repo/-/raw/codex/ooonana-updates-0.10 /etc/ooonana/trusted-keys/repository-20261002.pub
 ```
 
-Set `OOONANA_REQUIRE_SIGNED_REPOS=1` once every configured source is signed. Legacy unsigned sources remain compatible by default; bundling a key alone does not prohibit signature stripping on an unsigned-compatible source. CI signing secrets were not uploaded by this pass. Public Pages deployment still needs signing-key configuration and successful CI verification. GitLab Pages replaces the whole deployment; retention of old remote generations depends on hosting/artifact retention, unlike append-only local/R2 publication.
+Set `OOONANA_REQUIRE_SIGNED_REPOS=1` once every configured source is signed. Legacy unsigned sources remain compatible by default; bundling a key alone does not prohibit signature stripping on an unsigned-compatible source. Keep private signing material local. Verify each published source separately before requiring signatures globally. GitLab Pages replaces the whole deployment; retention of old remote generations depends on hosting/artifact retention, unlike append-only local/R2 publication.
 
 Build in a staging directory, then publish:
 
@@ -68,7 +109,7 @@ Core/branding/app archives normalize ordering, ownership and timestamps. Reposit
 
 ## Installed login and live safety
 
-Installer requires username and nonempty password before any formatting. Installed system removes live passwordless sudo/doas rules, locks root password login, and uses console authentication before desktop startup. Graphical sudo uses a private password prompt; passwords are neither stored nor logged. Live media retains its explicit passwordless administration policy without broad environment preservation. No SSH/telnet listener was added.
+Installer requires username and nonempty password before any formatting. Installed system removes live passwordless sudo/doas rules, locks root password login, and requires authentication before desktop startup. Graphical sudo uses a private password prompt; passwords are neither stored nor logged. Live media retains its explicit passwordless administration policy without broad environment preservation. No SSH/telnet listener was added.
 
 Existing systems without an installed-mode marker are not silently converted to password login during package upgrades. Systems already marked installed now use BusyBox init/getty rather than the old root-shell loop. Diskless QEMU authentication test rejected a wrong fixture password and started the desktop launcher as UID 1000 after correct login. Actual nonroot Xorg still requires a newly built image/hardware check. Third-party titlebar buttons passed isolated i3 close/minimize/fullscreen/restore checks; native and dock/window controls remain available.
 

@@ -1,5 +1,7 @@
 # Startup, Power and Settings recheck - October 14
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.10.0 candidate. Impeccable-guided detail pass preserves opaque theme,
 original logo, wallpaper, cursor and desktop/window-management behavior.
 

@@ -1,5 +1,18 @@
 # Whole-OS UI review
 
+## Current review scope
+
+Use [the desktop guide](desktop-style.md) and [candidate checks](release-readiness.md)
+for the next full-i3 run. Include Glass, Paper and Graphite, normal and large
+text, an open GTK and Qt dialog, the dock, flyouts, lock and login, installer
+target selection and recovery. Record the image hash, display scale and session
+type. Keep physical monitor changes and wake tests separate from WSLg results.
+
+## Earlier review notes
+
+> The catalog below records earlier candidates, including passes made before
+> the Glass theme. Its open tasks and screenshots refer to those builds.
+
 Goal: inspect and improve the whole Ooonana OS UI, especially small details.
 This goal remains **active**. A passing catalog is not whole-OS completion.
 Preserve opaque graphite/amber, paper light mode, rounded controls and current

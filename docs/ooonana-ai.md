@@ -1,11 +1,22 @@
 # Ooonana AI CLI
 
-Ooonana AI is the terminal assistant for Ooonana. It is currently a standalone Ooonana CLI, not a literal checked-in fork of Gemini CLI source. It borrows the useful product shape from Gemini CLI and free-claude-code: terminal chat, provider separation, streaming chat completions, config files, model aliases, and an explicit system prompt.
+The full desktop includes a native chat app and a command-line client.
+Use `ooonana ai status` for a local check. The [configuration example](ooonana-ai.env.example)
+shows provider-specific variables. Store credentials only in your private
+environment or user configuration. Review environment context and attachments
+before sending them to a provider.
+
+For OpenAI, use `OOONANA_AI_PROVIDER=openai` and a private `OPENAI_API_KEY`.
+Set `OOONANA_OPENAI_MODEL` to a model available to that account. A provider
+setup check cannot confirm paid quota or a successful reply. Use mock mode
+below for offline UI checks. For local model setup see
+[OpenVINO runtime safety](openvino-runtime-safety.md).
 
 ## What It Does
 
 - Runs as `ooonana ai ...` or `ooonana-ai ...`
-- Opens as a full-i3 terminal dashboard through `ooonana-ai-app`
+- Opens the native desktop dashboard through `ooonana-ai-app`
+- Supports OpenAI separately from NVIDIA credentials
 - Uses NVIDIA NIM's OpenAI-compatible chat completions API
 - Uses Google Gemini's `generateContent` and `streamGenerateContent` REST API
 - Uses local OpenVINO Chat through an OpenAI-compatible localhost API
@@ -17,10 +28,12 @@ Ooonana AI is the terminal assistant for Ooonana. It is currently a standalone O
 - Provides offline Intel package/runtime/model controls in the native app
 - Keeps a BusyBox/scratch shell fallback for `provider`, `status`, `tools`, and basic inspection when `python3` is not present
 
-## Quick Start
+## Optional developer setup in WSL
+
+For an already configured full desktop, skip installation and use the installed commands.
 
 ```bash
-cd "/mnt/c/Users/<windows-user>/path/to/Ooonana OS"
+# From the Ooonana OS checkout in Ubuntu WSL
 bash scripts/install-ooonana-ai-wsl.sh
 ooonana-ai setup
 nano ~/.config/ooonana/ai.env
@@ -44,7 +57,7 @@ OOONANA_AI_MOCK=1 ooonana-ai ask --no-stream "who are you?"
 From this repo inside WSL:
 
 ```bash
-cd "/mnt/c/Users/<windows-user>/path/to/Ooonana OS"
+# From the Ooonana OS checkout in Ubuntu WSL
 bash scripts/install-ooonana-ai-wsl.sh
 ```
 
@@ -61,8 +74,7 @@ If `~/.local/bin` is not in `PATH`, add this to `~/.profile` or `~/.bashrc`:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-In scratch Ooonana WSL, `python3` is intentionally absent for now. These still
-work through the shell fallback:
+On a minimal system without `python3`, these commands use the shell fallback.
 
 ```bash
 ooonana ai provider

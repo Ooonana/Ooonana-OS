@@ -1,5 +1,14 @@
 # Ooonana OS PDF
 
+[Download the interactive PDF](ooonana.pdf) and open the local file in
+Chromium's built-in viewer. GitHub's preview cannot run the guest.
+The [field guide](ooonana-guide.pdf) is a printable manual and
+[the 0.5 lite edition](ooonana-lite.pdf) is retained for comparison.
+The PDF guest has its own version and kernel. Changing x86-64 ISO storage
+does not rebuild or update the embedded RISC-V system.
+
+## Try the tour and shell
+
 Open `docs/ooonana.pdf` in Chromium. The first page is an interactive tour.
 Choose **Open Duck Desk** to feed Pip, **Switch workspace** to visit the
 Workshop, or **Boot live Linux** to start the RISC-V shell. **Tour workspace**

@@ -1,73 +1,78 @@
-# Ooonana Rufus USB
+# Prepare a USB drive
 
-Use `ooonana-full-i3.iso` for normal USB boot.
+Use an x86-64 computer and a USB drive you can erase. Back up files and
+any persistence store **before** flashing. Unplug unrelated removable drives
+to make selection easier. The flashing tool overwrites the selected device.
 
-Rufus settings:
+## Download and verify
 
-```text
-Boot selection: ooonana-full-i3.iso
-Image mode: Write in ISO Image mode (Recommended)
-Secure Boot: off
-Target system: BIOS or UEFI
+**Already built locally?** Use the ISO and checksum in `release-current` only
+after `OOONANA_REBUILD_COMPLETE`. Skip the download and join steps.
+[Build and recovery](build-storage.md) explains how to finish a checkpoint.
+
+For the [published 0.10.12.1 candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1),
+download both `.part.00` and `.part.01` plus `ooonana-full-i3.iso.sha256`
+into a new empty directory. The 0.10.12.8 build has a different checksum.
+In PowerShell, from the download directory, join the parts in order.
+
+```powershell
+if (Test-Path -LiteralPath '.\ooonana-full-i3.iso') { throw 'Choose an empty output folder.' }
+cmd.exe /d /c 'copy /b ooonana-full-i3.iso.part.00+ooonana-full-i3.iso.part.01 ooonana-full-i3.iso'
+if ($LASTEXITCODE -ne 0) { throw 'Joining the two parts failed.' }
 ```
 
-If Rufus shows `ISOHybrid image detected`, choose `Write in ISO Image mode (Recommended)`.
-Use DD Image mode only as fallback if ISO mode fails on a specific machine.
+For either route, run this check in the folder containing the ISO and
+its own checksum. Stop if the checksum is missing or different.
 
-Ooonana ISO layout:
-
-```text
-BIOS boot: GRUB MBR path
-UEFI boot: /efi.img path from grub-mkrescue
-GRUB menu: live, persistent live, installer, safe graphics installer
-Volume label: OOONANAUSB
-Payload limit: every copied file stays below the FAT32 4GiB limit
+```powershell
+$expected = ((Get-Content -LiteralPath '.\ooonana-full-i3.iso.sha256' -Raw -ErrorAction Stop).Trim() -split '\s+')[0]
+$actual = (Get-FileHash -LiteralPath '.\ooonana-full-i3.iso' -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($expected -notmatch '^[a-f0-9]{64}$' -or $actual -ne $expected) { throw 'ISO checksum mismatch' }
+'ISO checksum verified'
 ```
 
-Persistence:
+## Flash and boot
 
-```text
-GRUB entry: Persistent USB
-Writable ISO-mode USB: ooonana-persistence.ext4 (first-boot size + CREATE prompt)
-DD-mode USB / partition alternative: OOONANA_PERSIST ext4 partition
-```
+1. In Rufus, match the target USB by model and capacity. Select the complete
+   `ooonana-full-i3.iso`. Check that no files you need remain on the device.
+2. Prefer **ISO Image mode** and keep the volume label `OOONANAUSB`. Use
+   writable FAT32 for first-boot file setup. DD mode is a fallback and needs
+   a separate ext4 partition for persistence.
+3. Boot the USB via the firmware boot menu. The image has BIOS and UEFI
+   paths. Secure Boot support is unverified. Check the [hardware checklist](hardware-regression-checklist.md)
+   before treating a new image as tested.
 
-On a writable FAT32/ext4 ISO-mode USB labeled `OOONANAUSB`, first persistent
-boot asks for storage size in MiB, then exact `CREATE` confirmation. It creates
-one ext4 filesystem inside `ooonana-persistence.ext4`; no manual partitioning.
-Later boots reuse it automatically. FAT32 caps the file at 4095 MiB; 256 MiB
-remains outside it. It is fully allocated, not sparse. Cancel/invalid input
-does not change boot storage; missing storage stops in recovery, never fake
-persistence in RAM. Prompts time out after two minutes without input.
+| GRUB choice | What happens |
+| --- | --- |
+| Live | A temporary session uses RAM if no verified storage exists. With existing storage it uses a separate scratch overlay cleared on the next normal boot. |
+| Persistent USB | Files, settings, packages and pairings live in a saved overlay on the boot USB. |
+| Install or safe graphics install | The installer can change the selected destination disk. Check the full target path and preview before confirming. |
 
-DD mode leaves boot ISO9660 read-only. For this path, or larger partition-backed
-AI storage, create a second ext4 partition labeled `OOONANA_PERSIST` in verified
-unused space using Linux/GParted. Ooonana never repartitions automatically.
-Do not keep both storage backends on one USB: ambiguous saved sessions refuse.
+## Create persistent storage
 
-Both paths use a full writable live-root overlay: user files, settings, Wi-Fi,
-Bluetooth pairings, installed packages and system changes survive reboot.
-Writes go directly to USB, not a shutdown-only RAM snapshot. Save app work and
-shut down normally before unplugging. UUID verification restricts writes to
-boot USB; same-label internal/unrelated disks are ignored.
+On a writable FAT32 or ext4 ISO-mode USB, select **Persistent USB**. If
+no store exists, check the device, choose the size in MiB and type `CREATE`
+exactly. The minimum is 256 MiB. Setup reserves 256 MiB outside the file
+and limits FAT32 files to 4095 MiB. It creates `ooonana-persistence.ext4`
+on that USB. You do not need a separate partition for this path.
 
-Disk-write safety:
+For the partition alternative, use an existing suitable ext4 partition
+labeled `OOONANA_PERSIST` on the same USB. Keep only one storage method.
+Ambiguous identity, a mismatched base or inaccessible storage needs
+[offline recovery](persistent-usb-safety.md). Never format a saved store
+as a troubleshooting step.
 
-- Live rootfs image remains read-only. File-backed storage requires boot filesystem writable; partition-backed storage leaves boot filesystem read-only.
-- Normal live mode uses a separate temporary overlay inside existing verified persistence storage, cleared at next normal boot. No storage means RAM; normal mode never creates a storage file.
-- Persistent live mode writes only to verified boot-USB persistence. File setup formats only its newly created temporary file, publishing it after verification; it never reformats existing files/devices.
-- Neither live mode partitions, formats, or installs to internal disks. Saved overlays are not reset/repaired automatically.
-- Installer entries can write selected target only after installer confirmation.
+Check `ooonana-persistence status`, save a small file, shut down cleanly
+and boot the same menu choice again. Persistent writes happen during use.
+Normal Live never creates a store and cannot be used as a secure erase.
 
-Verify an ISO:
+## Inspect a finished image in Ubuntu
 
 ```bash
 bash scripts/verify-rufus-iso.sh \
-  --iso /var/tmp/ooonana-os/release/ooonana-full-i3.iso
+  --iso /mnt/c/Ooonana/ooonana-os/release-current/ooonana-full-i3.iso \
+  --edition full-i3
 ```
 
-Expected marker:
-
-```text
-OOONANA_RUFUS_ISO_OK
-```
+`OOONANA_RUFUS_ISO_OK` confirms the image layout. Firmware boot and device
+behavior require separate checks.

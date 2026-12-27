@@ -1,5 +1,7 @@
 # Items1–15 follow-up — November4,2026
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core0.10.0 candidate; stable unpromoted. Completed1–10.5 software/private
 checks remain completed. This pass addresses actual remaining software rather
 than rerunning every passed screen. OpenVINO, audible tests and ISO creation

@@ -1,5 +1,7 @@
 # October 15 broader UI recheck
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Second bounded Impeccable pass covers previously missed pages and states,
 then confirms the earlier fixes. Opaque graphite/amber identity preserved.
 

@@ -1,5 +1,7 @@
 # Full I3 First Pass Implementation Plan
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add Ooonana branding assets, an i3 package-set automation path, and a full-i3 rootfs skeleton so UI work can continue on top.

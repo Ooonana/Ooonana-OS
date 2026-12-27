@@ -1,5 +1,15 @@
 # Hardware regression gate
 
+## Record the image before testing
+
+Record the actual ISO SHA-256, firmware mode, Live or Persistent USB choice,
+`uname -r`, `ooonana version` and the device model. The Core package version
+alone cannot identify boot media. Match the image against its own checksum
+in [the USB guide](rufus-usb.md). The [candidate record](release-readiness.md)
+separates host preflights from actual hardware tests.
+
+## Test boundaries
+
 Run on newly built physical USB, then confirmed installed target. WSL/VM tests
 prove software paths only. Keep screenshots/logs private unless sanitized.
 Audio backend stays enabled. Automated checks never play sound.

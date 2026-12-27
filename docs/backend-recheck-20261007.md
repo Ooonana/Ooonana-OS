@@ -1,5 +1,7 @@
 # Backend recheck - 2026-10-07
 
+> Historical package and base notes. Check [current update policy](backend-update-policy.md) before changing an installed system.
+
 Scope: repository backend sources, generated core runtime, existing signed package
 generation and available isolated Linux/VM regressions. No production ISO/kernel
 build, audible/recording test, host radio change, raw host disk operation, model

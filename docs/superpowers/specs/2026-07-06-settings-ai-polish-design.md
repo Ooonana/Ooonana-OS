@@ -1,5 +1,7 @@
 # Ooonana Settings And AI App Polish Design
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 ## Goal
 
 Upgrade the full-i3 Ooonana desktop apps so Settings feels like a real Linux control center and Ooonana AI feels like a chat-first desktop assistant.

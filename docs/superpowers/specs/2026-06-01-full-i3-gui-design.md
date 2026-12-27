@@ -1,5 +1,7 @@
 # Full I3 GUI Design
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 ## Current Truth
 
 `ooonana get` and `ooonana install` already exist and call the same package install path.
@@ -170,4 +172,3 @@ First implementation pass:
 3. Add full-i3 package metadata.
 4. Add package manager tests proving `ooonana get i3` path.
 5. Add full-i3 rootfs skeleton builder.
-

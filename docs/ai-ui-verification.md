@@ -1,5 +1,10 @@
 # Native AI UI verification
 
+These captures describe the original Graphite pass. Check Paper and Clear
+Glass against [the current desktop guide](desktop-style.md). Provider selection
+and error handling are covered by [the OpenAI report](ai-openai-provider-20261105.md).
+A mock response or a working UI does not establish live inference.
+
 Design reference: [Ooonana AI concept](assets/ooonana-ai-concept.png). Current [rendered native interface](assets/ooonana-ai-chat.png) implements GTK3, not a web page. Browser rendering cannot exercise GTK windows; isolated Xvfb screenshots and GTK interaction tests are used instead.
 
 Tokens: opaque graphite `#101317`, sidebar `#171b21`, surfaces `#1b1f26`, user bubble `#272c34`, border `#343b46`, text `#f5f5f7`, orange `#ffb21a`. Compact chrome follows existing 10.5pt GTK typography; wide screens use 14.5pt content. Layout uses one sidebar, open conversation area, message bubbles, and one composer. No raster screenshot is shipped as interactive UI.

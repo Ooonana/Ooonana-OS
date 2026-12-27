@@ -1,5 +1,7 @@
 # Ooonana Settings And AI App Polish Implementation Plan
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make Ooonana Settings feel like an XFCE-style control center and make Ooonana AI feel like a ChatGPT-style desktop chat app while preserving terminal fallbacks.

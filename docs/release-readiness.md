@@ -1,4 +1,54 @@
-# Core 0.10.0 candidate: remaining acceptance gates
+# Core 0.10.12.8 release checks
+
+**December 27, 2026 · Candidate staged on C: · Stable promotion pending**
+
+The prepared full-i3 image has passed input and static media checks. Use
+[the resume command](build-storage.md#prepared-workstation) to run service and
+boot checks before using the resulting ISO. The
+[published USB candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1)
+has a different version and checksum.
+
+## What was checked
+
+| Item | Result |
+| --- | --- |
+| Installed Ooonana WSL | `ooonana version` returned 0.10.12.8. The nested i3 launcher is present. |
+| Transferred files | All 1,487 files outside the image and identity pair matched the transfer manifest. The writable container has its own identity check. |
+| Builder | The C: launcher passed fresh preflight. The resume preflight passed with both other drives hidden, verified the pending digest and released its loop mount. The signed full-i3 set has 737 packages and 633 dependency nodes. |
+| Staging | The 21 GiB sparse ext4 image matched its recorded UUID and byte length. The pending ISO passed its SHA-256 check. |
+| Boot layout | With the archive and secondary drives hidden, `verify-rufus-iso.sh` found BIOS and UEFI paths, kernel, initramfs, live system, installer, GRUB choices and volume labels. |
+| Edition | Standard full-i3 with Chromium and the official OoonanaTailless cursor. Linux 6.18.66 and Intel firmware 20260622-r0. |
+
+## Checkpoint identity
+
+- Core source [4487876](https://github.com/Ooonana/Ooonana-OS/commit/448787612f28b6bb391fe8631ad84c72a487b16a)
+- Storage scripts [347fda1](https://github.com/Ooonana/Ooonana-OS/commit/347fda144383760475913a10ed76bd5a67537144)
+- Signed generation `b62bf853f1502ed32c141f1a1af7090d4716410d0e48a8b01de502df11d911cd`
+- Portable input digest `58920ea6856499f8975b0ad9613012fa04270722885c8282cd791bb2ae54df0e`
+- Pending media, 2,685,210,624 bytes, SHA-256 `0d83064e7f0ec0f55d68c9cb27993ff02977e95a2c84aafad06574c5593d609c`
+
+## What still needs evidence
+
+1. Allow about 4 GiB available RAM for the disk verifier. Run `--resume-after-iso`. Require the service smoke check, BIOS and UEFI
+   starts and `OOONANA_REBUILD_COMPLETE`. Verify the promoted checksum before
+   flashing. If verification stops, preserve the output and inspect the stage.
+2. On disposable media, follow [USB preparation](rufus-usb.md) and the
+   [hardware checklist](hardware-regression-checklist.md). Check actual login,
+   wake, input, graphics, radio reconnect, silent audio routing and shutdown.
+   Validate [persistence recovery](persistent-usb-safety.md) separately.
+3. Record new-image screenshots and results separately from earlier fixtures.
+   Test interruption and rollback only on disposable targets. Review licensing,
+   trust enrollment, release notes and final checksums before any public or
+   stable release. Keep the signing key local.
+
+---
+
+## Historical acceptance record
+
+> The following November report applies to 0.10.0. Its paths, holds and
+> test receipts describe that earlier build. They do not certify this image.
+
+### Core 0.10.0 acceptance gates
 
 Updated November 12, 2026. Stable has not been promoted. This checklist replaces
 the repeated 25-item draft; detailed historical receipts remain in

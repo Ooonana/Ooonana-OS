@@ -1,5 +1,7 @@
 # Both-distro cleanup and disk optimization — November 2, 2026
 
+> Archive only. These machine paths and cleanup decisions are specific to the original run. Do not replay them. See the [current storage map](workspace-layout.md).
+
 Ubuntu and Ooonana were inspected separately with mount-bounded native disk
 inventories, cache classification, process/open-reference checks and receipts.
 This follow-up includes installed Ooonana; the earlier C:/F: scan did not start it.

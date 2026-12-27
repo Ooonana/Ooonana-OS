@@ -1,5 +1,7 @@
 # Rootfs Tarball And Logo Implementation Plan
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Sync the Ooonana ASCII logo across boot/install surfaces and publish a chroot-ready rootfs tarball like Alpine/Debian rootfs downloads.

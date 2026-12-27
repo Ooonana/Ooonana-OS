@@ -1,5 +1,7 @@
 # Remaining-work closure - 2026-10-08
 
+> Historical record for the build described below. See [the active release checklist](release-readiness.md) for current results and commands.
+
 ## October 15 latest status
 
 Installed Ooonana WSL is 0.10.0 after completed fresh replacement; stable channel

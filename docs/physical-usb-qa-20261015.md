@@ -1,5 +1,7 @@
 # Physical USB and remaining GUI gates - 2026-10-15
 
+> Earlier media record. Use [the USB guide](rufus-usb.md) for current media and [the hardware checklist](hardware-regression-checklist.md) for new tests.
+
 ## Completed from Windows
 
 Confirmed local target: Disk 2, G:, VendorCo ProductCode, 31.5 GB,

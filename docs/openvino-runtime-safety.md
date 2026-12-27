@@ -1,13 +1,14 @@
-# OpenVINO runtime replacement - 2026-10-09
+# OpenVINO runtime safety
 
-Applies to the Ooonana `openvino setup` wrapper, not Windows standalone setup.
-Source/candidate core remains 0.10.0; installed Ooonana WSL/stable remains 0.9.9.
-Models, sessions and user configuration outside the runtime stay separate.
+The following checks concern Ooonana's `openvino setup` wrapper. The host
+storage migration moved build inputs only. Keep active model stores on C:
+and use a mounted path when sharing Windows models with WSL. Avoid copying
+production weights into either distribution. Runtime generations and wheels
+are separate from the model store. No new inference or runtime upgrade is
+part of the 0.10.12.8 storage check.
 
-October 14 WSL policy: reuse explicit mounted model paths from existing Windows
-stores; no duplicate production-weight download into native WSL. Ubuntu retains
-one small QA model (~214 MiB); stopped Ooonana WSL was not inspected. Runtime
-generations/wheels are not weights. [Inventory and limits](wsl-model-storage-20261014.md).
+[Earlier model inventory](wsl-model-storage-20261014.md) describes an October
+test environment. Check current free space before any install.
 
 ## Replacement flow
 
@@ -39,7 +40,7 @@ userspace but still retains the previous runtime. It is not a model/profile rese
   not promises that every future package set fits. Retained generations consume
   disk; no automatic history deletion or unsafe in-place fallback is used.
 - WSL virtual filesystem free space does not establish Windows backing-drive
-  headroom. Check C:/F: separately before a real setup/backup/release build.
+  headroom. Check the SSD and Linux filesystem separately before a real setup/backup/release build.
 - A low-physical-RAM warning cannot be suppressed by large free swap. Swap is
   reported separately, never described as extra physical RAM. Model-specific
   allocation preflight and JSON/SSE insufficient-memory handling remain separate.

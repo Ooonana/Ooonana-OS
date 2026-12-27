@@ -1,5 +1,7 @@
 # Deep software recheck - 2026-10-12
 
+> Historical record for the build described below. See [the active release checklist](release-readiness.md) for current results and commands.
+
 Core 0.10.0 candidate, branch `codex/supported-base-0-10`. This is source,
 fixture and isolated actual-userspace validation, not a zero-bug guarantee.
 Installed Ooonana WSL/stable 0.9.9 remain untouched. No ISO or sound tests.
@@ -106,7 +108,7 @@ feature fixes. Any subsequent shipped runtime/kernel/package fix requires a fres
 ISO; documentation/test-only changes do not. User performs ISO build.
 
 Current launcher uses F-backed native scratch, not the historical C: 20 GiB
-staging requirement above. See [current build instructions](../README.md#build-from-source).
+staging requirement above. See [current build instructions](build-storage.md#choose-the-command).
 Do not rerun this command while the user's October 14 build is active.
 
 PowerShell, using the separate signed candidate:

@@ -1,5 +1,7 @@
 # Ooonana WSL replacement - 2026-10-14
 
+> Archive only. These machine paths and cleanup decisions are specific to the original run. Do not replay them. See the [current storage map](workspace-layout.md).
+
 ## Authority and boundary
 
 User explicitly requested replacing experimental `Ooonana` and waived its

@@ -1,5 +1,7 @@
 # GitLab smoke repair - 2026-10-15
 
+> Historical record for the build described below. See [the active release checklist](release-readiness.md) for current results and commands.
+
 ## Finding and boundary
 
 User screenshot reports [pipeline 2948699262](https://gitlab.com/Ooonana/ooonana-repo/-/pipelines/2948699262)

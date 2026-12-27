@@ -4,638 +4,211 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
+<< /Type /Pages /Kids [7 0 R 9 0 R 11 0 R 13 0 R] /Count 4 >>
 endobj
 3 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
 endobj
 4 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
 endobj
 5 0 obj
-<< /Length 3578 >>
-stream
-0.065 0.075 0.09 rg 0 754 612 38 re f
-BT /F2 12 Tf 1 0.70 0.10 rg 54 769 Td (OOONANA / FIELD GUIDE) Tj ET
-BT /F1 9 Tf 0.36 0.39 0.44 rg 54 36 Td (Core 0.10.0 - 1 / 4) Tj ET
-BT
-/F1 9.5 Tf
-13 TL
-54 728 Td
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ooonana OS) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(      __________________) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(     |    __      __    |) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(     |   /  \\    /  \\   |) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(   / |                  |\\) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(  /  |     \\______/     | \\) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(     |__________________|) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(          |        |) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ooonana OS 0.10.0 field guide) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Evidence refreshed 2026-11-04; core and installed WSL 0.10.0 candidate; stable) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(unpromoted.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(What it is) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ooonana OS is a scratch-built Linux project with its own rootfs, boot flow, installer) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(experiments, WSL export, and custom ooonana package manager.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Debian or Ubuntu are host build tools only. Alpine APKs are imported into Ooonana .pkg) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(repos; the target OS installs Ooonana packages, not live Alpine APKs.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Core 0.10.0 is a supported-base candidate, not a stable release. Imported payloads use) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(one Alpine v3.24 branch. Stable 0.9.9 installations and public update channel remain) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(separate during validation.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Private native VM checksum installation/reinstallation, BIOS/UEFI boot, UUID EFI/swap) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(mounts, nonroot login/sudo and clean shutdown pass. Signed fixture health rollback,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(prepared-checkpoint power-loss recovery and bounded ext4 full-storage rollback also) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(pass. Physical USB, broader system/kernel upgrades and final ISO acceptance remain) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(separate gates.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Editions) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(minimal: BusyBox-style rootfs, kernel, GRUB disk, installer ISO, WSL rootfs, command) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(line AI.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(full-i3: minimal plus i3, Xorg, searchable application launcher, movable GTK apps,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(wallpaper, GUI installer, AI desktop app, and full WSL rootfs.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Package install) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana update) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana search nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana show nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana get nano --dry-run) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana get nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana files nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana verify nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana upgrade) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana remove nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana purge nano) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana fix nano --reinstall) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-ET
-endstream
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 6 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+<< /Length 2728 >>
+stream
+0.09 0.12 0.16 rg 0 738 612 54 re f
+1 0.69 0.09 rg 49 758 10 10 re f
+BT /F2 10 Tf 1 1 1 rg 70 759 Td (OOONANA OS    /    FIELD GUIDE) Tj ET
+BT /F1 11 Tf 1 0.69 0.09 rg 422 759 Td (0.10.12.8  CANDIDATE) Tj ET
+BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Ooonana OS 0.10.12.8 field guide) Tj ET
+1 0.69 0.09 rg 49 665 42 3 re f
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (Start here to try the desktop, keep changes on a USB drive or install Ooonana. The) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (full-i3 edition runs on x86-64 computers. The PDF tour runs separately.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Download the right image) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (The published USB candidate is 0.10.12.1. Join parts 00 and 01 in that order and) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (check the complete ISO against its own SHA-256 file. See docs/rufus-usb.md. Core) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 536 Td (0.10.12.8 is a newer candidate. Its staged image still needs boot checks.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 509 Td (Back up the USB before flashing. Match its model and capacity in Rufus. Choose ISO) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 492 Td (Image mode and keep the OOONANAUSB label for file-based storage.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 455 Td (Live or persistent?) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 433 Td (Live discards session changes. It uses RAM or a temporary area on an existing) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 416 Td (verified USB store. That area clears on the next normal boot. Save work elsewhere.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 389 Td (Persistent USB reopens the saved session on the same stick. Files, settings,) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 372 Td (packages and pairings are written during use. Shut down before unplugging.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 335 Td (First persistent boot) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 313 Td (On a writable FAT32 or ext4 stick, choose Persistent USB. Review the target and) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 296 Td (size, then type CREATE to make ooonana-persistence.ext4. FAT32 allows 256 to 4095) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 279 Td (MiB subject to free space. Leave at least 256 MiB free outside the file.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 252 Td (Use only one store. A separate OOONANA_PERSIST partition is an alternative. If) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 235 Td (identity checks fail, stop and read docs/persistent-usb-safety.md.) Tj ET
+0.82 0.85 0.88 rg 49 54 514 1 re f
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (01 / 04) Tj ET
+endstream
 endobj
 7 0 obj
-<< /Length 4717 >>
-stream
-0.065 0.075 0.09 rg 0 754 612 38 re f
-BT /F2 12 Tf 1 0.70 0.10 rg 54 769 Td (OOONANA / FIELD GUIDE) Tj ET
-BT /F1 9 Tf 0.36 0.39 0.44 rg 54 36 Td (Core 0.10.0 - 2 / 4) Tj ET
-BT
-/F1 9.5 Tf
-13 TL
-54 728 Td
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Cloud repo) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Default cloud path is the GitLab Pages direct repository:) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(https://ooonana.gitlab.io/ooonana-repo) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Run ooonana update && ooonana upgrade. Metadata syncs first; package archives download) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(only when install or upgrade needs them.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(GitHub Releases remains a backup tarball repository path.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Installer) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Full-i3 live ISO boots i3. Installer requires explicit target and dry-run preview.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Erase-disk mode offers optional swap; custom root, home, swap and EFI must share) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(target disk.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Installer validates identity before disk writes, locks root, writes filesystem UUIDs) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(and checks retained-file content even when size/timestamp match. These repairs passed) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(actual private installation tests; they do not certify physical USB fault behavior.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(USB live modes) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Normal live mode mounts ISO and rootfs read-only. It uses a cleared temporary overlay) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(on OOONANA_PERSIST when available on the same boot USB, with RAM fallback.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Persistent live mode uses an ext4 OOONANA_PERSIST partition or a configured ext4) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(persistence file on the same boot USB. Setup previews and requires confirmation; GRUB) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(selection never silently formats storage. Full writable overlay saves files, settings,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(radio pairings, packages and system changes.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(GRUB boot UUID and same-parent checks protect unrelated media. Cloned UUIDs, unsafe) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(paths, missing/unwritable persistence, and mismatched ISO base identity stop in) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(recovery; no silent RAM fallback or automatic repair.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Other disks may be probed read-only. Live mode writes only to matching boot USB) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(persistence. Only the confirmed installer target can be partitioned or formatted.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(First boot) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana setup --first-boot --gui can create user, set password, write network config,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(choose theme, set zram and disk-swap policy, add cloud repo, and mark setup complete.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(WSL) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(For a new test distro only: scripts/install-wsl-distro.sh --distro OoonanaCandidate) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(--tarball /var/tmp/ooonana-os/release/ooonana-full-i3-wsl-rootfs.tar.gz. Never force-) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(reimport over an existing distro as a migration shortcut.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Launch installed desktop:) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(wsl -d Ooonana -u ooonana -- /usr/local/bin/start-ooonana-i3 --nested) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(WSL GUI needs WSLg and Xephyr, or an X server with DISPLAY set. Nested mode keeps i3) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(panel and dock together in one window.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(WSL-local adapter preserves the packaged launcher, waits up to 60 seconds for cold) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Xephyr startup, and selects X11/XCB. Installed WSL uses verified local signed) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(generations under /usr/lib/ooonana/repo; no removable host drive mount is required.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ubuntu remains the build host; no distro disk is moved.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(No AI model weights were downloaded into fresh WSL. OpenVINO app is installed;) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(inference runtime/models need explicit setup. Windows model folders remain untouched.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Readiness checks do not certify interactive input, lock/logout or suspend/resume.) Tj
-T*
-ET
-endstream
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
 endobj
 8 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+<< /Length 3070 >>
+stream
+0.09 0.12 0.16 rg 0 738 612 54 re f
+1 0.69 0.09 rg 49 758 10 10 re f
+BT /F2 10 Tf 1 1 1 rg 70 759 Td (OOONANA OS    /    FIELD GUIDE) Tj ET
+BT /F1 11 Tf 1 0.69 0.09 rg 422 759 Td (0.10.12.8  CANDIDATE) Tj ET
+BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Your first session) Tj ET
+1 0.69 0.09 rg 49 665 42 3 re f
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (The installed system, Live USB and WSL have different startup paths. Record the) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (mode and Core version before troubleshooting.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Installer) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (Use Live to try the desktop before installing. For a disk install, check the full) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (device path, capacity, partition plan and swap choice in the preview. Back up the) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 536 Td (target. Choose your own account and password before authorizing disk writes.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 499 Td (First boot) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 477 Td (The live account uses ooonana for both username and password. On installed systems) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 460 Td (use the account created during installation. Choose Glass, Graphite or Paper in) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 443 Td (Settings. Files can set the wallpaper and lock image independently.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 406 Td (WSL) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 384 Td (In PowerShell, check the registered name and open the installed nested desktop.) Tj ET
+0.94 0.95 0.96 rg 49 353 514 23 re f
+1 0.69 0.09 rg 49 353 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 360 Td (wsl.exe -d Ooonana --exec ooonana version) Tj ET
+0.94 0.95 0.96 rg 49 330 514 23 re f
+1 0.69 0.09 rg 49 330 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 337 Td (wsl.exe -d Ooonana --exec /usr/local/bin/start-ooonana-i3 --nested) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 304 Td (If the display, session bus or i3 fails, check the startup panel and use Retry) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 287 Td (desktop. The Windows host supplies the WSL kernel. USB boot requires its own test.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 250 Td (Desktop and hardware) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 228 Td (Use the dock to select a window and the panel to open system controls. Check) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 211 Td (Settings and Task Manager before changing services. Compressed swap uses RAM.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 174 Td (AI) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 152 Td (Run ooonana ai status first. Keep credentials private. If you see) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 135 Td (insufficient_memory, try a smaller model or shorter context. A cloud provider) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 118 Td (requires its own access.) Tj ET
+0.82 0.85 0.88 rg 49 54 514 1 re f
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (02 / 04) Tj ET
+endstream
 endobj
 9 0 obj
-<< /Length 4963 >>
-stream
-0.065 0.075 0.09 rg 0 754 612 38 re f
-BT /F2 12 Tf 1 0.70 0.10 rg 54 769 Td (OOONANA / FIELD GUIDE) Tj ET
-BT /F1 9 Tf 0.36 0.39 0.44 rg 54 36 Td (Core 0.10.0 - 3 / 4) Tj ET
-BT
-/F1 9.5 Tf
-13 TL
-54 728 Td
-/F2 11 Tf 0.62 0.34 0.01 rg
-(WSL \(continued\)) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Same-base maintenance: ooonana update && ooonana upgrade. Cross-base migration) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(requires verified backup and whole-world upgrade --allow-major from an independent) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(host against an offline target root. Live libc replacement is refused; old saved USB) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(overlays need separate explicit data migration.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(AI) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ooonana AI runs as ooonana ai ... or ooonana-ai. It supports cloud providers, offline) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Intel OpenVINO, ask/chat, tools, tasks, audit, history, status, and a native GUI.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(The full-i3 desktop includes a native AI workspace, Settings, Wi-Fi, Bluetooth,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Packages and searchable application launcher. OpenVINO overhaul and new runtime/model) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(validation remain deferred.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Pinned Linux runtime, real Korean/English tokenizer, strict RAM refusal, native CPU) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(streaming/cancel and loaded-engine restart passed with small QA models.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Heavyweight/GPU model inference remains pending. Fresh WSL app installation does not) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(imply inference runtime or models are configured.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Load and generation allocation failures return insufficient_memory \(HTTP503, or typed) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(SSE error after streaming headers\). Reduce context/output length or choose a smaller) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(model; swap is not extra physical RAM.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Desktop and hardware) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(The desktop uses opaque Graphite/Paper surfaces, amber accents and restrained) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(rounding. Top panel carries system/service status and left-side music. Flat centered) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(dock groups all application windows, with pins, running indicators, exact restore and) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(right-click actions.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Core 0.10.0 retains matching native icons, focus-neutral dock previews, responsive) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(panel spacing, AI loading/RAM/storage indicators, and compact third-party controls) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(that exclude hidden tabs and fullscreen-covered windows. Alt+F4 closes; Alt+F10) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(toggles fullscreen.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Eighteen exact-package normal/scaled desktop cases pass. Geany file-picker focus,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(cancel and file opening passed privately at 1280x800 and 1024x768; initial dialogs are) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(bounded and centered. Physical/mixed-DPI/session behavior is not certified by Xvfb.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ctrl+Shift+Esc opens native Task Manager with processes, performance, and available) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(temperature and fan sensors. Unavailable hardware counters are labeled, not guessed.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Live USB starts compressed zram swap. OpenVINO setup requires persistent USB storage) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(or an installed system; RAM-only live storage cannot hold its runtime and models.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Optional Firefox: ooonana get firefox, then nonroot ooonana-firefox setup. Launcher) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(downloads browser/runtime only after explicit setup; setup/update refuse volatile live) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(storage by default. Disposable nonroot Flatpak install/update, first-run and file-) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(picker journeys passed. Installed-session acceptance remains separate; Firefox is not) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(preinstalled in fresh WSL.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Ooonana OpenVINO Chat 0.2.1 has a browser GUI through an authenticated loopback) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(bridge. Windows-only computer-control tools are unavailable on Linux.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Wi-Fi supports personal and enterprise profiles. NetworkManager, BlueZ, D-Bus, Intel) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Wi-Fi/Bluetooth firmware, Chromium, Python 3, sudo, su, and doas are included in) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(full-i3.) Tj
-T*
-ET
-endstream
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
 endobj
 10 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
-endobj
-11 0 obj
-<< /Length 4020 >>
+<< /Length 3079 >>
 stream
-0.065 0.075 0.09 rg 0 754 612 38 re f
-BT /F2 12 Tf 1 0.70 0.10 rg 54 769 Td (OOONANA / FIELD GUIDE) Tj ET
-BT /F1 9 Tf 0.36 0.39 0.44 rg 54 36 Td (Core 0.10.0 - 4 / 4) Tj ET
-BT
-/F1 9.5 Tf
-13 TL
-54 728 Td
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Desktop and hardware \(continued\)) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Disposable VM installation, password login and sudo passed as UID 1000. Physical Xorg,) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(wireless, audio, sensors and inference remain separate checks. No audible testing is) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(performed automatically.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(OpenVINO Linux dependencies use exact wheel hashes and a pinned Ubuntu image/APT) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(snapshot. Signing private key stays local; public CI signing is deferred.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Bootable PDF) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(docs/ooonana.pdf uses native RISC-V64 Linux 6.18.37 and BusyBox 1.37.0. Embedded VM) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(boot, stable input, native/virtual Backspace, version and package sync passed. Actual) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Chromium PDF interaction remains a manual gate.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(RV64 JavaScript emulator clock is scaled down 16x for CPU progress. Guest time is) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(slower than real time. This terminal PDF is not the x86 i3 desktop.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Boot status updates after kernel warnings. A sequential RAM seed replaces per-file) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(boot copying; the interactive shell and package backend use RAM. Keep the PDF tab) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(visible. Slow viewers may need several minutes; wait for ooonana# before typing.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Latest shipped-code Node suite passed in 87 seconds, not a viewer guarantee. Metadata) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(snapshot reuse reduced measured package list from 130 to 45 seconds and sync from 86) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(to 57; signatures/checksums remain verified. Emulator time CSR now follows CLINT with) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(privilege checks.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(docs/ooonana-lite.pdf is a legacy artifact, not the current optimized runtime.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Persistence maintenance) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(bunana --shutdown and --restart request orderly init shutdown, stopping writers before) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(sync, swapoff and unmount/remount read-only. No forced fallback. Live storage warnings) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(are silent; no files are deleted automatically.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana-persistence backup requires explicit read-only ext4 mount, matching UUID and a) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(new destination on another filesystem. Ownership, hardlinks and xattrs are verified.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(Active live overlay operations are refused.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(ooonana-persistence migrate requires matching verified backup and explicit data-only) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(confirmation. It atomically switches to a fresh base, keeps home data, and preserves) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(the complete old overlay. Accounts, packages and system configuration must be) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(recreated; see docs/persistent-usb-safety.md.) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-() Tj
-T*
-/F2 11 Tf 0.62 0.34 0.01 rg
-(Build proof markers) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(OOONANA_CLI_OK) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(OOONANA_BOOT_OK) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(OOONANA_INSTALL_OK) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(OOONANA_FULL_I3_OK) Tj
-T*
-/F1 9.5 Tf 0.13 0.15 0.18 rg
-(More detail lives in README.md, docs/ooonana-ai.md, and docs/jarvis-agi-research.md.) Tj
-T*
-ET
+0.09 0.12 0.16 rg 0 738 612 54 re f
+1 0.69 0.09 rg 49 758 10 10 re f
+BT /F2 10 Tf 1 1 1 rg 70 759 Td (OOONANA OS    /    FIELD GUIDE) Tj ET
+BT /F1 11 Tf 1 0.69 0.09 rg 422 759 Td (0.10.12.8  CANDIDATE) Tj ET
+BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Updates and recovery) Tj ET
+1 0.69 0.09 rg 49 665 42 3 re f
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (Use the Ooonana terminal for package operations. To keep upgrades on a USB, start) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (in Persistent USB mode. Normal Live discards changes at reboot.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Package install) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (Refresh metadata and preview the proposed changes before installing anything.) Tj ET
+0.94 0.95 0.96 rg 49 539 514 23 re f
+1 0.69 0.09 rg 49 539 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 546 Td (ooonana update) Tj ET
+0.94 0.95 0.96 rg 49 516 514 23 re f
+1 0.69 0.09 rg 49 516 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 523 Td (ooonana upgrade --dry-run) Tj ET
+0.94 0.95 0.96 rg 49 493 514 23 re f
+1 0.69 0.09 rg 49 493 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 500 Td (ooonana upgrade) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 467 Td (Check the plan before answering Continue? [y/N]. For Core only, use ooonana) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 450 Td (upgrade ooonana-core. Restart the desktop after panel or compositor updates.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 413 Td (Cloud repo) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 391 Td (Check ooonana sources and ooonana repo doctor. The direct cloud repository is) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 374 Td (https://ooonana.gitlab.io/ooonana-repo. A failed refresh can leave cached) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 357 Td (metadata. Resolve warnings before relying on an empty plan.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 320 Td (If an upgrade stops) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 298 Td (Read the error before retrying. For an interrupted transaction, ooonana recover) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 281 Td (uses its recorded checkpoint. Keep custom configuration and review any new) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 264 Td (.ooonana-new files. See docs/backend-update-policy.md for recovery limits.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 227 Td (Persistence maintenance) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 205 Td (Check ooonana-persistence status. Back up saved data offline before replacing an) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 188 Td (image. Boot files, the USB kernel and GRUB require fresh media.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 151 Td (Bootable PDF) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 129 Td (Open docs/ooonana.pdf in Chromium. Choose Boot live Linux and wait for ooonana#.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 112 Td (Type ooonana --version and press Run / Enter. Reopening resets the guest.) Tj ET
+0.82 0.85 0.88 rg 49 54 514 1 re f
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (03 / 04) Tj ET
 endstream
 endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 10 0 R >>
+endobj
 12 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+<< /Length 3225 >>
+stream
+0.09 0.12 0.16 rg 0 738 612 54 re f
+1 0.69 0.09 rg 49 758 10 10 re f
+BT /F2 10 Tf 1 1 1 rg 70 759 Td (OOONANA OS    /    FIELD GUIDE) Tj ET
+BT /F1 11 Tf 1 0.69 0.09 rg 422 759 Td (0.10.12.8  CANDIDATE) Tj ET
+BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Finish a staged ISO) Tj ET
+1 0.69 0.09 rg 49 665 42 3 re f
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (Use these PowerShell commands only on a prepared Windows build host. A fresh) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (checkout has no pending image. See docs/build-storage.md for setup.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Prepare the SSD) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (Keep the checkout separate from build data on C:. Ubuntu WSL supplies the tools.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (Keep the sparse ext4 file and its identity together. Preserve the recovery copy.) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 516 Td (Verify a checkpoint) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 494 Td (Run the preflight first. Continue only after OOONANA_RELEASE_PREFLIGHT_OK.) Tj ET
+0.94 0.95 0.96 rg 49 463 514 23 re f
+1 0.69 0.09 rg 49 463 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 470 Td (Set-Location 'C:\\Ooonana\\ooonana-os') Tj ET
+0.94 0.95 0.96 rg 49 440 514 23 re f
+1 0.69 0.09 rg 49 440 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 447 Td (.\\Build-ISO.ps1 --resume-after-iso --preflight-only) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 414 Td (This command tests existing media and promotes the result locally on success.) Tj ET
+0.94 0.95 0.96 rg 49 383 514 23 re f
+1 0.69 0.09 rg 49 383 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 390 Td (.\\Build-ISO.ps1 --resume-after-iso) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 347 Td (Check the result) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 325 Td (Look for service checks, BIOS and UEFI boot passes and OOONANA_REBUILD_COMPLETE.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 308 Td (Only then verify the output from Ubuntu. If any step fails, keep the log and) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 291 Td (stage.) Tj ET
+0.94 0.95 0.96 rg 49 260 514 23 re f
+1 0.69 0.09 rg 49 260 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 267 Td (cd /mnt/c/Ooonana/ooonana-os/release-current) Tj ET
+0.94 0.95 0.96 rg 49 237 514 23 re f
+1 0.69 0.09 rg 49 237 3 23 re f
+BT /F1 11 Tf 0.09 0.12 0.16 rg 60 244 Td (sha256sum -c ooonana-full-i3.iso.sha256) Tj ET
+BT /F2 15 Tf 0.09 0.12 0.16 rg 49 201 Td (Earlier test evidence) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 179 Td (Earlier private runs covered checksum installation/reinstallation and recovery.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 162 Td (Disposable nonroot Flatpak install/update and picker journeys passed on earlier) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 145 Td (fixtures. Those results cannot certify the new media or physical devices.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 118 Td (Record the hash and firmware mode in the hardware checklist. See) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 101 Td (docs/release-readiness.md before publishing any release.) Tj ET
+0.82 0.85 0.88 rg 49 54 514 1 re f
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (04 / 04) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 12 0 R >>
 endobj
 xref
-0 13
+0 14
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
 0000000141 00000 n 
-0000000209 00000 n 
-0000000284 00000 n 
-0000003914 00000 n 
-0000004050 00000 n 
-0000008819 00000 n 
-0000008955 00000 n 
-0000013970 00000 n 
-0000014107 00000 n 
-0000018180 00000 n 
+0000000214 00000 n 
+0000000289 00000 n 
+0000000359 00000 n 
+0000003139 00000 n 
+0000003285 00000 n 
+0000006407 00000 n 
+0000006553 00000 n 
+0000009685 00000 n 
+0000009833 00000 n 
+0000013111 00000 n 
 trailer
-<< /Size 13 /Root 1 0 R >>
+<< /Size 14 /Root 1 0 R >>
 startxref
-18318
+13259
 %%EOF

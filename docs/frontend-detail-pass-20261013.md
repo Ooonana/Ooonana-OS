@@ -1,5 +1,7 @@
 # Dock alignment and native app details - October 13
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.10.0 candidate. Impeccable-guided refinement of existing native GTK3
 surfaces, not a replacement theme. Original assets, opaque palette and actions
 remain intact. Windows dock reference informs compact proportions and centered

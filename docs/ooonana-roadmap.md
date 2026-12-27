@@ -1,26 +1,26 @@
-# Ooonana OS Roadmap
+# Ooonana OS roadmap
 
-Selected next work from the current build pass:
+## Finish the current full-i3 candidate
 
-1. Keep minimal scratch OS bootable and separate from full-i3.
-2. Keep full-i3 live/install path bootable on BIOS and UEFI.
-3. Skip XFCE/GNOME for now. i3 remains the full edition desktop.
-4. Keep package manager Ooonana-native; Alpine APKs are import inputs only.
-5. Polish live graphical installer layout.
-6. Polish first-boot setup for user, password, network, theme, and cloud repo.
-7. Improve full-i3 WSL GUI startup.
-8. Improve Ooonana AI native app dashboard.
-9. Add better browser/Chrome proof for PDF and web-style artifacts.
-10. Keep README and help commands understandable for new users.
-11. Keep workspace cleanup scripts strict so disk use stays low.
-12. Keep package repo automation release-friendly.
-13. Add more first-party packages after repo automation is stable.
-14. Move PDF OS toward native RISC-V Ooonana kernel/rootfs.
-15. Make `docs/ooonana.pdf` a real bootable Ooonana OS PDF.
+1. Complete [checkpoint verification](build-storage.md) for the 0.10.12.8
+   image. Save the checksum and boot results with the corresponding build.
+2. Run the [physical checklist](hardware-regression-checklist.md) on that
+   exact image. Include shutdown, brightness, touchpad gestures, display
+   changes, Wi-Fi and Bluetooth and silent audio routing.
+3. Verify installed sign-in, lock and wake, dialogs, keyboard input and
+   desktop contrast in all [three themes](desktop-style.md).
+4. Validate installation, persistence, recovery and interrupted upgrades on
+   disposable storage. Inspect target identity before any destructive test.
+5. Review [the release record](release-readiness.md) before publication.
+   Keep final release images distinct from package and source updates.
 
-Status now:
+## Maintain independently
 
-- Items 1, 2, 4, 10, 11, 12, and 15 are working first passes.
-- Items 5, 6, 7, 8, 9, and 14 are active improvement targets.
-- Item 14 now builds native RISC-V64 Linux 6.18.37 / BusyBox 1.37.0; main PDF passed TinyEMU boot/input/version checks. Package-sync performance and Chromium PDF-viewer verification remain.
-- Core 0.9.6 adds Health/Updates apps, matching native icons, third-party titlebar controls, verified password-login handoff and hash-locked OpenVINO runtime inputs. Physical new-image Xorg/hardware validation remains separate.
+- Keep the minimal system and full-i3 bootable. Test native package provenance,
+  dependency closure, configuration preservation and rollback with every base change.
+- Track installed WSL separately from physical USB results. Keep build data on
+  the active SSD and recovery media offline when practical.
+- Test [the interactive PDF](ooonana-pdf-os.md) in Chromium after changes to
+  its guest or input bridge. Its RISC-V system has a separate release cycle.
+- Keep model downloads optional. Cloud quota, live inference and any OpenVINO
+  overhaul need separate acceptance. Do not infer those results from UI tests.

@@ -1,5 +1,7 @@
 # UI and optional catalog refresh — October 8
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.9.9 source refresh, not production ISO or physical hardware certification.
 
 ## Design verification

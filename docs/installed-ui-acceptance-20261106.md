@@ -1,5 +1,7 @@
 # Installed UI and candidate checkpoint — November 6, 2026
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.10.0 candidate; stable unpromoted. Runtime source freeze:
 `d9b4ae59f0df9798ae6e8a02db7902d07e74b92c`.
 

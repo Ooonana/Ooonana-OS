@@ -27,18 +27,23 @@ guide = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guide)
 pages = guide.paginate(["Bootable PDF", *(["body"] * 47), "", "Persistence maintenance", "details"])
 assert len(pages) == 2 and pages[1][0] == "Persistence maintenance"
-assert not any(len(page) > 48 for page in guide.paginate(guide.build_lines()))
+manual = guide.paginate(guide.build_lines())
+assert len(manual) == 4
+assert all(page[0].startswith("# ") and len(page) <= 48 for page in manual)
 PY
 python3 "$GENERATOR" --output "$PDF" >/dev/null
 [[ -s "$PDF" ]] || fail "missing PDF"
+cmp "$PDF" "$ROOT/docs/ooonana-guide.pdf" || fail "checked-in field guide is stale"
 head="$(LC_ALL=C head -c 8 "$PDF")"
 [[ "$head" == "%PDF-1.4" ]] || fail "bad PDF header"
 pdf_text="$(LC_ALL=C strings "$PDF")"
-assert_contains "$pdf_text" "Ooonana OS 0.10.0 field guide"
+assert_contains "$pdf_text" "Ooonana OS 0.10.12.8 field guide"
 assert_contains "$pdf_text" "ooonana.gitlab.io/ooonana-repo"
 assert_contains "$pdf_text" "start-ooonana-i3"
-assert_contains "$pdf_text" "Evidence refreshed 2026-11-04"
-assert_contains "$pdf_text" "installed WSL 0.10.0 candidate; stable"
+assert_contains "$pdf_text" "27 December 2026"
+assert_contains "$pdf_text" "--resume-after-iso --preflight-only"
+assert_contains "$pdf_text" "/mnt/c/Ooonana/ooonana-os/release-current"
+assert_contains "$pdf_text" "OOONANA_REBUILD_COMPLETE"
 assert_contains "$pdf_text" "checksum installation/reinstallation"
 assert_contains "$pdf_text" "/usr/local/bin/start-ooonana-i3"
 assert_contains "$pdf_text" "insufficient_memory"

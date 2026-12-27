@@ -1,5 +1,7 @@
 # Boot UI refinement — October 15
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Impeccable refinement preserves opaque graphite/amber and the existing mascot.
 No ISO was built. A fresh user build is required to include these changes.
 

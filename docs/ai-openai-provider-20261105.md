@@ -1,5 +1,7 @@
 # OpenAI provider follow-up — November5,2026
 
+> Historical research and test evidence. See [AI configuration](ooonana-ai.md) for current provider settings.
+
 Core0.10.0 remains a candidate. A new key was created only after the user
 confirmed its local `.env.local` destination. Git's local exclusion protects
 that untracked file; no credential is added to source, packages or WSL config.

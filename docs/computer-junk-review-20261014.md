@@ -1,5 +1,7 @@
 # Computer junk and RAM review - 2026-10-14
 
+> Archive only. These machine paths and cleanup decisions are specific to the original run. Do not replay them. See the [current storage map](workspace-layout.md).
+
 ## Scan coverage
 
 Read-only file metadata walk; no personal file contents uploaded or cloud

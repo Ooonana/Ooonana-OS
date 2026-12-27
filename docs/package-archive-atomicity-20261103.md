@@ -1,5 +1,7 @@
 # Package archive publication — November 3, 2026
 
+> Historical package and base notes. Check [current update policy](backend-update-policy.md) before changing an installed system.
+
 Package builders previously redirected `tar | gzip` into the final archive path.
 Rebuilding could change other hardlinked snapshots; producer/compressor failure
 could leave a partial archive. The APK importer also deleted an old archive

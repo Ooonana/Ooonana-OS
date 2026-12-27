@@ -1,5 +1,7 @@
 # Installed UI acceptance checkpoint — 2026-11-05
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.10.0 candidate. Stable promotion remains held. Work paused at user request before internet disconnection.
 
 ## Verified

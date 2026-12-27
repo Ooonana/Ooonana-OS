@@ -5,6 +5,32 @@ Windows builder uses Ubuntu WSL, with no need to relocate a distribution,
 create a junction or connect an archive drive. This is a host build change.
 It does not change the installed Ooonana desktop or publish packages.
 
+## Prepared workstation
+
+The December 27 recheck covers the 0.10.12.8 candidate. For the pending
+full-i3 image, use the following from any PowerShell directory.
+
+```powershell
+& 'C:\Ooonana\ooonana-os\Build-ISO.ps1' --resume-after-iso --preflight-only
+if ($LASTEXITCODE -ne 0) { throw 'Checkpoint preflight failed. Keep the stage.' }
+& 'C:\Ooonana\ooonana-os\Build-ISO.ps1' --resume-after-iso
+if ($LASTEXITCODE -ne 0) { throw 'Verification stopped. Inspect the output before retrying.' }
+```
+
+The default disk verification needs a 1,536 MiB guest plus 2 GiB of memory
+reserve. Aim for at least 4 GiB available before starting. It also needs room
+for a temporary ISO copy plus 2 GiB on C:. The guard checks current Windows and
+Linux memory at verification time. A successful preflight does not reserve RAM.
+If verification stops for memory, close unused apps and retry the resume
+command. You can leave the stage intact.
+
+The second command runs the remaining checks and promotes the image locally.
+It does not upload an ISO. After success the script removes its completed
+stage. Do not repeat a resume command after promotion. Check the output using
+[the PowerShell checksum instructions](rufus-usb.md#download-and-verify).
+For the signed generation and pending media digest see the
+[verification record](release-readiness.md).
+
 ## Prepare the SSD
 
 Use a local NTFS directory outside a synced folder. The default is

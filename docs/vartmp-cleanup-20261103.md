@@ -1,5 +1,7 @@
 # WSL /var/tmp cleanup — November 3, 2026
 
+> Archive only. These machine paths and cleanup decisions are specific to the original run. Do not replay them. See the [current storage map](workspace-layout.md).
+
 Both distributions were inspected separately. Ubuntu used about22.7GiB in
 `/var/tmp`; Ooonana used3.2MiB. Age and temporary-directory placement alone did
 not establish that files were disposable.

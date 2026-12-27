@@ -1,5 +1,7 @@
 # Jarvis-AGI Research Notes
 
+> Historical research and test evidence. See [AI configuration](ooonana-ai.md) for current provider settings.
+
 Search target: `jarvis-agi`.
 
 ## Main GitHub Match

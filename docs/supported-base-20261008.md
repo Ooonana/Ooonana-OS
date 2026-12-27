@@ -1,5 +1,7 @@
 # Core 0.10.0 supported-base candidate - 2026-10-08
 
+> Historical package and base notes. Check [current update policy](backend-update-policy.md) before changing an installed system.
+
 Latest pass cleared the isolated Chromium shader-cache crash and genuine Nemo
 black-control rendering, refreshed PDF/backend and passed disposable kernel/USB
 fault tests. [Current evidence and full remaining list](remaining-closure-20261008.md)

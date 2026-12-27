@@ -1,4 +1,82 @@
-# Current work - 2026-11-06
+# Current work and Core patch notes
+
+## December 27, 2026
+
+The 0.10.12.8 full-i3 checkpoint is on C:. Installed Ooonana WSL reports
+the same Core version. The [release record](release-readiness.md) identifies
+the exact signed generation and media. Use [the build guide](build-storage.md)
+to verify and promote the pending image. Keep archive copies until verification
+and recovery checks are complete.
+
+For an existing device, follow [the update guide](backend-update-policy.md).
+An updated desktop does not replace a USB's boot files.
+
+## Changes in the 0.10 series
+
+Core 0.10.12.8 checks cached repository generations with shell built-ins so
+regular-user previews also work on systems without a separate `cmp` command.
+Core 0.10.12.7 fixes regular-user upgrade previews. Run `ooonana update`,
+then `ooonana upgrade --dry-run` to check the plan without installing it.
+If you upgraded from 0.10.12.5 or earlier, refresh once more after upgrading
+to repair permissions on older Core package records.
+
+Core 0.10.12.6 fits desktop windows around the panel and dock, adjusts the
+Control Center for small screens, and updates Paper icons and Clear Glass
+contrast. The notification badge follows Dunst events and the startup
+window releases GTK after i3 responds. The WSL compositor uses its own
+sync policy. Hardware GLX keeps vsync and partial redraws enabled.
+After upgrading, restart your desktop. On persistent USB, reboot with the
+same persistence store. A regular Live session loses changes on reboot.
+If you customized panel or compositor files, review their `.ooonana-new`
+counterparts before merging new defaults.
+
+Core 0.10.12.5 speeds up package checks and file verification, keeps the
+Core and runtime records in sync, and reports incomplete refreshes in
+Updates, Packages, and Health. It also improves Wi-Fi forms, signal maps,
+and recovery dialogs on small screens. Run `ooonana update && ooonana upgrade`
+and restart the desktop session. No fresh ISO is needed for this patch.
+
+Core 0.10.12.4 restores the panel volume label on newer GLib versions and
+uses WSLg's audio server during nested desktop startup. Run
+`ooonana update && ooonana upgrade`, then restart the desktop session.
+
+Core 0.10.12.3 adds desktop startup diagnostics and **Retry desktop**. Run
+`ooonana update && ooonana upgrade ooonana-core`, then start a fresh desktop
+session to load the new launcher.
+
+Core 0.10.12.1 shows package-check progress at the start of `ooonana upgrade`.
+
+Core 0.10.12 adds the native desktop installer, full-screen install wizard,
+and orange package progress with interactive confirmation. Use
+`ooonana update && ooonana upgrade ooonana-core` for the package update.
+Use a fresh ISO for the new GRUB menu and installer boot entry.
+
+Core 0.10.11 extends Clear Glass to regular app windows and dialogs.
+Restart the i3 desktop after upgrading to load the new compositor policy.
+Choose **Glass** under **Settings → Appearance**. Fresh desktops start in Glass.
+
+Core 0.10.9 adds selectable Wi-Fi and Bluetooth signal maps and preserves saved
+Wi-Fi profiles until a replacement connects. Confirm Bluetooth pairing in
+Blueman. The live shutdown retry for busy mounts is part of the initramfs and
+requires building and flashing a fresh ISO.
+
+Core 0.10.8 includes fullscreen titlebar controls. i3lock 2.16-r0.ooonana11
+adds a larger clock and unlock prompt with one masking dot per character.
+Set an independent lock-screen wallpaper through Nemo.
+Run the update commands above and start a fresh desktop session to load both.
+
+Core 0.10.6 adds the signed `extras1` source on install or upgrade. Run
+`ooonana update` again after upgrading Core to load the extras index.
+
+---
+
+## Earlier development log
+
+> Historical entries below are preserved for diagnosis. Their device paths,
+> old holds and package counts apply only to the runs described. Use the
+> [current workspace map](workspace-layout.md) for any new operation.
+
+### November 6, 2026
 
 ## Notification acceptance and Nemo candidate — November6
 
@@ -224,7 +302,7 @@ feedback inside the native circle. Added a small idle padlock, nearby Enter
 guidance, bounded UTF-8 layout text and consistent amber/neutral key feedback.
 Compact300px logical-height layouts omit the footer brand to preserve warning
 space. Native revision`.ooonana5` remains unpublished; earlier passes below are
-retained. [Latest visual details](lock-session-review-20261029.md#requested-visual-recheck).
+retained. [Latest visual details](lock-session-review-20261029.md#earlier-visual-recheck).
 
 Final refinement receipt:
 `/var/tmp/ooonana-installed-desktop-lock-20261029.3yGoKZLp`.
@@ -1467,7 +1545,7 @@ from two sources. Canonical local adapter refreshed without GUI/WSL restart;
 installed guards also recreate transient `/run/user/1000` mode0700 correctly.
 Four final QA overlays removed, in addition to 17 earlier; captures/logs/history
 retained. No compaction/free-space claim, models, sound or ISO operation.
-[Publication evidence and remaining gates](ui-whole-os-review.md#published-checkpoint-after-batches-20-21).
+[Publication evidence and remaining gates](ui-whole-os-review.md#published-checkpoint-after-batches-2021).
 
 ## October 18 Qt settings placement and full category review
 

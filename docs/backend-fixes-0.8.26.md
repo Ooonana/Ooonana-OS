@@ -1,5 +1,7 @@
 # Backend fixes in core 0.8.26
 
+> Historical package and base notes. Check [current update policy](backend-update-policy.md) before changing an installed system.
+
 Wi-Fi fixes preserve SSID whitespace and Unicode identity through scan parsing,
 grouping, hidden-network entry and profile naming. Wi-Fi-only repair no longer
 unblocks Bluetooth or cellular radios; Bluetooth-only repair leaves Wi-Fi alone.

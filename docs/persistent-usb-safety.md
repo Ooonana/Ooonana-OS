@@ -6,12 +6,14 @@ may create/format a new storage file after explicit size + `CREATE` confirmation
 
 ## Live storage and updates
 
-Normal Live provides writable RAM-backed storage for downloads, files, and
-package installs. Those changes disappear on reboot. Persistent Live saves
-userspace changes to the verified USB storage. Temporary recovery sessions
-also discard their session overlay. Run `ooonana-persistence status` to check
-the active mode and `ooonana update && ooonana upgrade --dry-run` to preview
-available package updates.
+[Prepare and verify the USB](rufus-usb.md) before first use.
+
+Normal Live uses RAM without an existing store. On verified boot media with
+a store, it uses a separate `temporary-overlay` cleared at the next normal
+boot. It never creates a store. Do not rely on temporary files surviving a
+reboot or being securely erased. Persistent USB uses the saved `overlay`.
+Check `ooonana-persistence status` before making changes. Review available
+package updates with `ooonana update && ooonana upgrade --dry-run`.
 
 Kernel, GRUB, and initramfs changes require a fresh image. Back up saved data
 before replacing the image and follow the base-ID recovery procedure below.

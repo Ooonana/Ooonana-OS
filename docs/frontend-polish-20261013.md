@@ -1,5 +1,7 @@
 # Frontend micro-polish - 2026-10-13
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Core 0.10.0 candidate, native GTK3/i3/Polybar. Narrow Impeccable refinement,
 not a redesign. Original wallpaper, cursor, icon assets, opaque palette and
 window-management behavior are unchanged.

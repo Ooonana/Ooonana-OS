@@ -1,5 +1,7 @@
 # Installed candidate integrity — November 2, 2026
 
+> Earlier media record. Use [the USB guide](rufus-usb.md) for current media and [the hardware checklist](hardware-regression-checklist.md) for new tests.
+
 Core 0.10.0 candidate; stable is not promoted. This continues items10–15.
 Installed Ooonana WSL release sync, remote push/CI, production publication,
 signing enrollment and ISO creation remain held. No sound or models are used.

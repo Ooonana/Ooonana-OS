@@ -1,5 +1,7 @@
 # Ooonana GUI Installer, Settings, And AI App Implementation Plan
 
+> Original design record. For current commands and status use the [documentation index](../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add real GUI entrypoints for installer, settings, and Ooonana AI while giving the installer usable custom partition choices.

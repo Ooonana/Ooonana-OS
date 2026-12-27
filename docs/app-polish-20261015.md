@@ -1,5 +1,7 @@
 # October 15 native application polish
 
+> Earlier desktop test record. For the current three-theme review see [desktop appearance](desktop-style.md) and [release checks](release-readiness.md).
+
 Impeccable-guided refinement preserves Ooonana's opaque graphite/amber theme
 and native GTK behavior. No replacement editor, transparency or UI fork.
 
