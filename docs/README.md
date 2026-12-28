@@ -6,8 +6,9 @@ The files in this `main` checkout accompany the older 0.10.0 source.
 [Project overview](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/README.md) · [Field guide PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-guide.pdf) ·
 [Interactive PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana.pdf) · [Legacy lite PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-lite.pdf)
 
-**Core 0.10.12.8 candidate.** To finish the prepared image, follow the
-[checkpoint instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md#prepared-workstation). To use a
+**Core 0.10.12.9 candidate.** [Package updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) deliver the
+[Task Manager and memory fixes](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/preboot-performance.md).
+The local 0.10.12.8 ISO passed automated boot checks. To use a
 published USB image, start with [download and verification](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#download-and-verify).
 The desktop, the bootable USB and the PDF guest can each have a different version.
 
