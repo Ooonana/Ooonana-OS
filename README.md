@@ -26,7 +26,7 @@ lets you try a small RISC-V system without writing to a drive.
 | --- | --- | --- |
 | [Public USB download](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1) | 0.10.12.1 candidate | Download both parts and the checksum. [Join and verify them](docs/rufus-usb.md#download-and-verify) before flashing. |
 | Existing 0.10 installation, WSL or persistent USB | Depends on the enabled sources | Run `ooonana version` and review available updates below. |
-| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.12.8 candidate | The prepared build uses Linux 6.18.66. Its ISO still needs boot verification and promotion. |
+| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.12.9 candidate | The local 0.10.12.8 ISO passed automated BIOS, UEFI and service checks. [Physical USB tests remain](docs/release-readiness.md). |
 
 Stable promotion is pending. An installed Core version can be newer than the
 USB boot files. Package updates leave the live kernel, GRUB and initramfs alone.
@@ -73,8 +73,9 @@ Use `ooonana upgrade ooonana-core` for a targeted Core update. Check
 available in **Settings → System → Open Updates**. Normal Live loses upgrades
 when you reboot. [Update policy and recovery](docs/backend-update-policy.md)
 
-The 0.10.12.8 patch restores regular-user previews on systems without a separate
-`cmp` utility. Upgrading from 0.10.12.5 or earlier? Refresh again after the
+Core 0.10.12.9 speeds up Task Manager, fits compact displays and corrects
+memory and removable disk readings. [See the measurements](docs/preboot-performance.md).
+Upgrading from 0.10.12.5 or earlier? Refresh again after the
 upgrade to repair older package record permissions. Restart the desktop for
 panel and compositor changes. [Patch history](docs/current-work.md)
 

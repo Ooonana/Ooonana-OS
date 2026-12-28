@@ -7,8 +7,15 @@ It does not change the installed Ooonana desktop or publish packages.
 
 ## Prepared workstation
 
-The December 27 recheck covers the 0.10.12.8 candidate. For the pending
-full-i3 image, use the following from any PowerShell directory.
+The December 27 full-i3 build completed. Core 0.10.12.8 passed automated
+service, BIOS and UEFI checks. The ISO and checksum are in
+`C:\Ooonana\ooonana-os\release-current`. **Skip resume for that image.**
+Check the checksum and proceed to [USB testing](hardware-regression-checklist.md).
+
+### If another build stops with a completed ISO checkpoint
+
+Run these commands only when verification is still pending and the inputs
+match that checkpoint.
 
 ```powershell
 & 'C:\Ooonana\ooonana-os\Build-ISO.ps1' --resume-after-iso --preflight-only
@@ -28,7 +35,7 @@ The second command runs the remaining checks and promotes the image locally.
 It does not upload an ISO. After success the script removes its completed
 stage. Do not repeat a resume command after promotion. Check the output using
 [the PowerShell checksum instructions](rufus-usb.md#download-and-verify).
-For the signed generation and pending media digest see the
+For the signed generation and verified media digest see the
 [verification record](release-readiness.md).
 
 ## Prepare the SSD

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Regression gate: stale bundles, missing closure, tampered metadata/index."""
+from collections import Counter
 import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("gate", root / "scripts/check-release-repo.py")
@@ -87,7 +89,17 @@ with tempfile.TemporaryDirectory() as temporary:
     manifest = repo / "BUILD-MANIFEST.json"
     manifest.write_text(json.dumps({"userland_base": "alpine-v3.24"}, indent=2))
     index()
-    gate.validate(repo, profile, expected_core="0.10.0")
+    opens = Counter()
+    original_open = Path.open
+
+    def count_open(path, *args, **kwargs):
+        opens[path] += 1
+        return original_open(path, *args, **kwargs)
+
+    with patch.object(Path, "open", count_open):
+        gate.validate(repo, profile, expected_core="0.10.0")
+    for path in [*repo.glob("*.pkg"), manifest, repo / "SHA256SUMS", repo / "index.tsv"]:
+        assert opens[path] == 1, (path.name, opens[path])
     manifest.write_text(json.dumps({"userland_base": "alpine-v3.20"}, indent=2))
     reject("Build manifest checksum mismatch", core="0.10.0")
     index()

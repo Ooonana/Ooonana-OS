@@ -2,50 +2,62 @@
 set -eu
 
 meminfo="${OOONANA_MEMORY_MEMINFO:-/proc/meminfo}"
-if [ "${1:-status}" = --short ]; then
-  if awk '
-    $1 == "MemTotal:" && !seen_total++ { total = $2 }
-    $1 == "MemAvailable:" && !seen_available++ { available = $2 }
-    $1 == "MemFree:" && !seen_free++ { free = $2 }
-    END {
-      if (available == "") available = free
-      if (available == "") available = 0
-      if (total !~ /^[0-9]+$/ || total == 0 || available !~ /^[0-9]+$/) exit 1
-      percent = int(100 * (total - available) / total)
-      printf "RAM %d%%\n", (percent > 0 ? percent : 0)
+memory_sample() {
+  # Replace the panel helper (or the status subshell) with its only reader.
+  exec awk -v mode="$1" '
+    function unavailable() {
+      print "ooonana-memory: memory information unavailable" > "/dev/stderr"
+      exit 1
     }
-  ' "$meminfo" 2>/dev/null; then
-    exit 0
-  fi
-  echo 'ooonana-memory: memory information unavailable' >&2
-  exit 1
+    $1 == "MemTotal:" && !seen_total++ {
+      total = $2
+      if (mode != "status" && mode != "--short") exit
+    }
+    $1 == "MemAvailable:" && !seen_available++ {
+      available = $2
+      if (mode == "--short" && seen_total) exit
+    }
+    $1 == "MemFree:" && !seen_free++ { free = $2 }
+    $1 == "SwapTotal:" && !seen_swap++ { swap = $2 }
+    $1 == "SwapFree:" && !seen_swap_free++ { swap_free = $2 }
+    END {
+      if (total !~ /^[0-9]+$/ || total + 0 == 0) unavailable()
+      if (mode != "status" && mode != "--short") { printf "%.0f 0 0 0\n", total; exit }
+      if (!seen_available) available = free
+      if (available !~ /^[0-9]+$/ || available + 0 > total + 0) unavailable()
+      if (mode == "--short") {
+        printf "RAM %d%%\n", int(100 * (total - available) / total)
+        exit
+      }
+      if (!seen_swap && !seen_swap_free) swap = swap_free = 0
+      if (swap !~ /^[0-9]+$/ || swap_free !~ /^[0-9]+$/ || swap_free + 0 > swap + 0) unavailable()
+      printf "%.0f %.0f %.0f %.0f\n", total, available, swap, swap_free
+    }
+  ' "$meminfo"
+}
+if [ "${1:-status}" = --short ]; then
+  memory_sample --short
 fi
 
 config_file="${OOONANA_MEMORY_CONFIG:-/etc/ooonana/memory.conf}"
 zram_root="${OOONANA_MEMORY_ZRAM_ROOT:-/sys/block}"
-config_value() {
-  [ -f "$config_file" ] || return 0
-  sed -n "s/^$1=//p" "$config_file" | head -n 1
-}
-zram_percent="$(config_value OOONANA_ZRAM_PERCENT)"
-disk_swap="$(config_value OOONANA_DISK_SWAP)"
+zram_percent=
+disk_swap=
+if [ -f "$config_file" ] && [ -r "$config_file" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      OOONANA_ZRAM_PERCENT=*) [ -n "$zram_percent" ] || zram_percent="${line#*=}" ;;
+      OOONANA_DISK_SWAP=*) [ -n "$disk_swap" ] || disk_swap="${line#*=}" ;;
+    esac
+  done <"$config_file"
+fi
 case "$zram_percent" in 0|25|50|75|100) ;; *) zram_percent=50 ;; esac
 case "$disk_swap" in on|off) ;; *) disk_swap=on ;; esac
-value_kb() {
-  awk -v key="$1:" '$1 == key { print $2; exit }' "$meminfo" 2>/dev/null
-}
-
-total_kb="$(value_kb MemTotal)"
-available_kb="$(value_kb MemAvailable)"
-[ -n "$available_kb" ] || available_kb="$(value_kb MemFree)"
-swap_total_kb="$(value_kb SwapTotal)"
-swap_free_kb="$(value_kb SwapFree)"
-[ -n "$available_kb" ] || available_kb=0
-[ -n "$swap_total_kb" ] || swap_total_kb=0
-[ -n "$swap_free_kb" ] || swap_free_kb=0
-case "$total_kb:$available_kb:$swap_total_kb:$swap_free_kb" in
-  *[!0-9:]*|:*|0:*) echo 'ooonana-memory: memory information unavailable' >&2; exit 1 ;;
-esac
+# Use one snapshot for all counters. Startup only needs MemTotal.
+sample="$(memory_sample "${1:-status}")"
+read -r total_kb available_kb swap_total_kb swap_free_kb <<EOF
+$sample
+EOF
 
 size_mib=$((total_kb / 1024 * zram_percent / 100))
 if [ "$zram_percent" -ne 0 ] && [ "$size_mib" -lt 128 ]; then size_mib=128; fi
@@ -59,12 +71,11 @@ case "${1:-status}" in
     printf 'Swap: %s MiB total, %s MiB free\n' "$((swap_total_kb / 1024))" "$((swap_free_kb / 1024))"
     for device in "$zram_root"/zram*; do
       [ -r "$device/mm_stat" ] || continue
-      stats="$(cat "$device/mm_stat")"
-      set -- $stats
-      [ "$#" -ge 3 ] || continue
-      original="$1"; compressed="$2"; resident="$3"
-      case "$original:$compressed:$resident" in *[!0-9:]*) continue ;; esac
-      capacity="$(cat "$device/disksize" 2>/dev/null || printf 0)"
+      read -r original compressed resident rest 2>/dev/null <"$device/mm_stat" || continue
+      case "$original" in ''|*[!0-9]*) continue ;; esac
+      case "$compressed" in ''|*[!0-9]*) continue ;; esac
+      case "$resident" in ''|*[!0-9]*) continue ;; esac
+      read -r capacity 2>/dev/null <"$device/disksize" || capacity=0
       case "$capacity" in ''|*[!0-9]*) capacity=0 ;; esac
       printf 'Zram %s: %s MiB logical capacity, %s MiB data, %s MiB compressed, %s MiB physical RAM used\n' \
         "${device##*/}" "$((capacity / 1048576))" "$((original / 1048576))" "$((compressed / 1048576))" "$((resident / 1048576))"

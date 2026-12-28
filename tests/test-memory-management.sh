@@ -33,6 +33,18 @@ short="$(PATH="$tmp/commands:$PATH" MEMORY_TEST_AWK="$test_awk" \
   { echo 'RAM label requires more than one counter read' >&2; exit 1; }
 printf 'MemTotal: 8192 kB\nMemFree: 2048 kB\n' >"$tmp/legacy"
 [[ "$(OOONANA_MEMORY_MEMINFO="$tmp/legacy" sh "$HELPER" --short)" == 'RAM 75%' ]]
+printf 'MemTotal: 8192 kB\n' >"$tmp/incomplete"
+for mode in --short status; do
+  if OOONANA_MEMORY_MEMINFO="$tmp/incomplete" sh "$HELPER" "$mode" >/dev/null 2>&1; then
+    echo "missing availability accepted for $mode" >&2
+    exit 1
+  fi
+done
+printf 'MemTotal: 8192 kB\nMemAvailable: 0 kB\n' >"$tmp/empty"
+[[ "$(OOONANA_MEMORY_MEMINFO="$tmp/empty" sh "$HELPER" --short)" == 'RAM 100%' ]]
+PATH="$tmp/commands:$PATH" MEMORY_TEST_AWK="$test_awk" MEMORY_TEST_CALLS="$tmp/status-calls" \
+  OOONANA_MEMORY_ZRAM_ROOT="$tmp/none" OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" status >/dev/null
+[[ "$(wc -l <"$tmp/status-calls")" -eq 1 ]] || { echo 'status split the memory sample' >&2; exit 1; }
 status="$(OOONANA_MEMORY_MEMINFO="$tmp/meminfo" sh "$HELPER" status)"
 [[ "$status" == *'RAM: 8192 MiB total, 6144 MiB available'* ]]
 [[ "$status" == *'Swap: 4096 MiB total, 4096 MiB free'* ]]

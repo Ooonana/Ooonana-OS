@@ -14,12 +14,16 @@ from service_status import check_services
 def read_memory(path):
     memory = {}
     try:
-        for line in path.read_text().splitlines():
-            name, value = line.split(":", 1)
-            if name in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
-                memory[name] = int(value.split()[0]) * 1024
-    except (OSError, ValueError):
-        pass
+        lines = path.read_text().splitlines()
+    except OSError:
+        return memory
+    for line in lines:
+        name, _, value = line.partition(":")
+        if name not in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
+            continue
+        fields = value.split()
+        if fields and fields[0].isdecimal():
+            memory[name] = int(fields[0]) * 1024
     return memory
 
 
@@ -27,8 +31,10 @@ def read_zram(blocks):
     zram = []
     for block in blocks.glob("zram*"):
         try:
-            values = list(map(int, (block / "mm_stat").read_text().split()))
-            zram.append(dict(device=block.name, logical_capacity=int((block / "disksize").read_text()), original_data=values[0], compressed_data=values[1], physical_consumption=values[2]))
+            original, packed, used = map(int, (block / "mm_stat").read_text().split()[:3])
+            capacity = int((block / "disksize").read_text())
+            if min(capacity, original, packed, used) >= 0:
+                zram.append(dict(device=block.name, logical_capacity=capacity, original_data=original, compressed_data=packed, physical_consumption=used))
         except (OSError, ValueError, IndexError):
             continue
     return zram
@@ -55,7 +61,7 @@ def performance_counters(proc=Path("/proc"), blocks=Path("/sys/block")):
                 total = next((part[6:] for part in fields[1:] if part.startswith("total=")), "")
                 if total.isdigit():
                     pressure.setdefault(resource, {})[fields[0]] = int(total)
-    writes = {}
+    writes, disk_ids = {}, {}
     for block in blocks.glob("*"):
         if block.name.startswith(("loop", "ram", "zram", "dm-")):
             continue
@@ -65,8 +71,12 @@ def performance_counters(proc=Path("/proc"), blocks=Path("/sys/block")):
             continue
         if sectors >= 0:
             writes[block.name] = sectors * 512
+            try:
+                disk_ids[block.name] = int((block / "diskseq").read_text())
+            except (OSError, ValueError):
+                pass
     return {
-        "cpu": cpu, "pressure": pressure, "disk_writes": writes,
+        "cpu": cpu, "pressure": pressure, "disk_writes": writes, "disk_ids": disk_ids,
         "memory": read_memory(proc / "meminfo"), "zram": read_zram(blocks),
     }
 
@@ -88,6 +98,7 @@ def performance_interval(before, after, elapsed):
         device: value - before["disk_writes"][device]
         for device, value in after["disk_writes"].items()
         if device in before["disk_writes"] and value >= before["disk_writes"][device]
+        and before.get("disk_ids", {}).get(device) == after.get("disk_ids", {}).get(device)
     }
     return {
         "sample_seconds": round(elapsed, 3), "cpu_busy_percent": busy,

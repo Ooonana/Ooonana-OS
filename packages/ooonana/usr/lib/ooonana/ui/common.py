@@ -482,8 +482,13 @@ DIALOG_HORIZONTAL_RESERVE = 48
 def desktop_area(monitor):
     """Intersect the toolkit work area with i3's physical panel and dock gaps."""
     area = monitor.get_workarea()
-    if not (os.environ.get("I3SOCK") or "i3" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")):
-        return area
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "")
+    if not os.environ.get("I3SOCK") and "i3" not in desktop.split(":"):
+        # An app started outside the session launcher can lack both variables.
+        # Respect explicitly selected desktops and only reserve i3 gaps on X11.
+        screen = Gdk.Screen.get_default()
+        if desktop or not isinstance(screen, GdkX11.X11Screen) or screen.get_window_manager_name() != "i3":
+            return area
     geometry = monitor.get_geometry()
     scale = max(1, monitor.get_scale_factor())
     def logical(pixels):

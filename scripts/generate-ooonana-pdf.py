@@ -68,7 +68,7 @@ def page_stream(lines: list[str], page: int = 1, count: int = 1) -> str:
     if y < 53:
         raise ValueError(f"Page {page} overlaps the footer")
     body.append("0.82 0.85 0.88 rg 49 54 514 1 re f")
-    text(49, 32, "Ooonana OS    /    27 December 2026", 10, "F3", slate)
+    text(49, 32, "Ooonana OS    /    28 December 2026", 10, "F3", slate)
     text(508, 32, f"{page:02} / {count:02}", 11, "F1", ink)
     return "\n".join(body)
 
@@ -111,7 +111,7 @@ def build_lines() -> list[str]:
         "Download the right image",
         "The published USB candidate is 0.10.12.1. Join parts 00 and 01 in that order "
         "and check the complete ISO against its own SHA-256 file. See docs/rufus-usb.md. "
-        "Core 0.10.12.8 is a newer candidate. Its staged image still needs boot checks.",
+        "The local 0.10.12.8 ISO passed automated BIOS and UEFI boots. Hardware tests remain.",
         "",
         "Back up the USB before flashing. Match its model and capacity in Rufus. "
         "Choose ISO Image mode and keep the OOONANAUSB label for file-based storage.",
@@ -189,9 +189,9 @@ def build_lines() -> list[str]:
         "Bootable PDF",
         "Open docs/ooonana.pdf in Chromium. Choose Boot live Linux and wait for ooonana#. "
         "Type ooonana --version and press Run / Enter. Reopening resets the guest.",
-        "# Finish a staged ISO",
-        "Use these PowerShell commands only on a prepared Windows build host. "
-        "A fresh checkout has no pending image. See docs/build-storage.md for setup.",
+        "# Verify a local ISO",
+        "The 0.10.12.8 build finished. Skip to the checksum for that ISO. Only resume a "
+        "build that stopped before verification. See docs/build-storage.md for setup.",
         "",
         "Prepare the SSD",
         "Keep the checkout separate from build data on C:. Ubuntu WSL supplies the tools. "

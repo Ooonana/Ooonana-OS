@@ -1,12 +1,16 @@
 # Current work and Core patch notes
 
-## December 27, 2026
+## December 28, 2026
 
-The 0.10.12.8 full-i3 checkpoint is on C:. Installed Ooonana WSL reports
-the same Core version. The [release record](release-readiness.md) identifies
-the exact signed generation and media. Use [the build guide](build-storage.md)
-to verify and promote the pending image. Keep archive copies until verification
-and recovery checks are complete.
+The 0.10.12.8 full-i3 ISO is complete on C:. The [release record](release-readiness.md) identifies
+the signed generation, verified ISO and pending hardware checks.
+
+Core 0.10.12.9 updates only the Core bundle and runtime. Task Manager now
+refreshes changed rows, keeps compact layouts usable and ignores stale disk
+counters on reconnect. Health and the memory command handle incomplete
+readings. The build verifier reads each package record once.
+The [performance review](preboot-performance.md) separates the original image
+from the update. To compare them, record hardware results before and after upgrading.
 
 For an existing device, follow [the update guide](backend-update-policy.md).
 An updated desktop does not replace a USB's boot files.

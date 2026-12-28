@@ -16,7 +16,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 6 0 obj
-<< /Length 2728 >>
+<< /Length 2734 >>
 stream
 0.09 0.12 0.16 rg 0 738 612 54 re f
 1 0.69 0.09 rg 49 758 10 10 re f
@@ -28,8 +28,8 @@ BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (Start here to try the desktop, keep ch
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (full-i3 edition runs on x86-64 computers. The PDF tour runs separately.) Tj ET
 BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Download the right image) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (The published USB candidate is 0.10.12.1. Join parts 00 and 01 in that order and) Tj ET
-BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (check the complete ISO against its own SHA-256 file. See docs/rufus-usb.md. Core) Tj ET
-BT /F3 12 Tf 0.26 0.32 0.39 rg 49 536 Td (0.10.12.8 is a newer candidate. Its staged image still needs boot checks.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (check the complete ISO against its own SHA-256 file. See docs/rufus-usb.md. The) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 536 Td (local 0.10.12.8 ISO passed automated BIOS and UEFI boots. Hardware tests remain.) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 509 Td (Back up the USB before flashing. Match its model and capacity in Rufus. Choose ISO) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 492 Td (Image mode and keep the OOONANAUSB label for file-based storage.) Tj ET
 BT /F2 15 Tf 0.09 0.12 0.16 rg 49 455 Td (Live or persistent?) Tj ET
@@ -44,7 +44,7 @@ BT /F3 12 Tf 0.26 0.32 0.39 rg 49 279 Td (MiB subject to free space. Leave at le
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 252 Td (Use only one store. A separate OOONANA_PERSIST partition is an alternative. If) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 235 Td (identity checks fail, stop and read docs/persistent-usb-safety.md.) Tj ET
 0.82 0.85 0.88 rg 49 54 514 1 re f
-BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    28 December 2026) Tj ET
 BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (01 / 04) Tj ET
 endstream
 endobj
@@ -88,7 +88,7 @@ BT /F3 12 Tf 0.26 0.32 0.39 rg 49 152 Td (Run ooonana ai status first. Keep cred
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 135 Td (insufficient_memory, try a smaller model or shorter context. A cloud provider) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 118 Td (requires its own access.) Tj ET
 0.82 0.85 0.88 rg 49 54 514 1 re f
-BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    28 December 2026) Tj ET
 BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (02 / 04) Tj ET
 endstream
 endobj
@@ -134,7 +134,7 @@ BT /F2 15 Tf 0.09 0.12 0.16 rg 49 151 Td (Bootable PDF) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 129 Td (Open docs/ooonana.pdf in Chromium. Choose Boot live Linux and wait for ooonana#.) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 112 Td (Type ooonana --version and press Run / Enter. Reopening resets the guest.) Tj ET
 0.82 0.85 0.88 rg 49 54 514 1 re f
-BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    28 December 2026) Tj ET
 BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (03 / 04) Tj ET
 endstream
 endobj
@@ -142,16 +142,16 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 10 0 R >>
 endobj
 12 0 obj
-<< /Length 3225 >>
+<< /Length 3235 >>
 stream
 0.09 0.12 0.16 rg 0 738 612 54 re f
 1 0.69 0.09 rg 49 758 10 10 re f
 BT /F2 10 Tf 1 1 1 rg 70 759 Td (OOONANA OS    /    FIELD GUIDE) Tj ET
 BT /F1 11 Tf 1 0.69 0.09 rg 422 759 Td (0.10.12.8  CANDIDATE) Tj ET
-BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Finish a staged ISO) Tj ET
+BT /F2 25 Tf 0.09 0.12 0.16 rg 49 686 Td (Verify a local ISO) Tj ET
 1 0.69 0.09 rg 49 665 42 3 re f
-BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (Use these PowerShell commands only on a prepared Windows build host. A fresh) Tj ET
-BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (checkout has no pending image. See docs/build-storage.md for setup.) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 646 Td (The 0.10.12.8 build finished. Skip to the checksum for that ISO. Only resume a) Tj ET
+BT /F3 12 Tf 0.26 0.32 0.39 rg 49 629 Td (build that stopped before verification. See docs/build-storage.md for setup.) Tj ET
 BT /F2 15 Tf 0.09 0.12 0.16 rg 49 592 Td (Prepare the SSD) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 570 Td (Keep the checkout separate from build data on C:. Ubuntu WSL supplies the tools.) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 553 Td (Keep the sparse ext4 file and its identity together. Preserve the recovery copy.) Tj ET
@@ -184,7 +184,7 @@ BT /F3 12 Tf 0.26 0.32 0.39 rg 49 145 Td (fixtures. Those results cannot certify
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 118 Td (Record the hash and firmware mode in the hardware checklist. See) Tj ET
 BT /F3 12 Tf 0.26 0.32 0.39 rg 49 101 Td (docs/release-readiness.md before publishing any release.) Tj ET
 0.82 0.85 0.88 rg 49 54 514 1 re f
-BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    27 December 2026) Tj ET
+BT /F3 10 Tf 0.26 0.32 0.39 rg 49 32 Td (Ooonana OS    /    28 December 2026) Tj ET
 BT /F1 11 Tf 0.09 0.12 0.16 rg 508 32 Td (04 / 04) Tj ET
 endstream
 endobj
@@ -200,15 +200,15 @@ xref
 0000000214 00000 n 
 0000000289 00000 n 
 0000000359 00000 n 
-0000003139 00000 n 
-0000003285 00000 n 
-0000006407 00000 n 
-0000006553 00000 n 
-0000009685 00000 n 
-0000009833 00000 n 
-0000013111 00000 n 
+0000003145 00000 n 
+0000003291 00000 n 
+0000006413 00000 n 
+0000006559 00000 n 
+0000009691 00000 n 
+0000009839 00000 n 
+0000013127 00000 n 
 trailer
 << /Size 14 /Root 1 0 R >>
 startxref
-13259
+13275
 %%EOF

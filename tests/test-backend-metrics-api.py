@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / 'packages/openvino-chat/source/src'))
 from openvino_chat import api, perf
 
 source = (ROOT / 'packages/ooonana/usr/lib/ooonana/ui/task_manager_app.py').read_text()
-names = {'read_text', 'read_number', 'cpu_totals', 'network_bytes'}
+names = {'read_text', 'read_number', 'cpu_totals', 'network_bytes', 'disk_bytes',
+         'disk_delta', 'zram_consumption'}
 functions = [node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef) and node.name in names]
 helpers = {'Path': Path}
 exec(compile(ast.Module(body=functions, type_ignores=[]), 'actual-task-manager-helpers', 'exec'), helpers)
@@ -51,6 +52,38 @@ with tempfile.TemporaryDirectory(prefix='ooonana-metrics-api-test-') as temporar
     assert sample['memory_available_end_bytes'] == 2097152
     assert sample['pressure_stall_percent'] == {'memory': {'some': 5.0}}
     assert sample['disk_write_bytes'] == {'sda': 2048}
+    (proc / 'meminfo').write_text('MemTotal:\nmalformed\nSwapFree: -100 kB\nMemAvailable: 42 kB\n')
+    assert health['read_memory'](proc / 'meminfo') == {'MemAvailable': 42 * 1024}
+    for name, fields in [('zram0', '420 140 180 0'), ('zram1', '100 30'), ('zram2', '45 20 -1')]:
+        block = blocks / name
+        block.mkdir()
+        (block / 'disksize').write_text('1000')
+        (block / 'mm_stat').write_text(fields)
+    assert helpers['zram_consumption'](blocks) == (420, 140, 180)
+    assert [z['device'] for z in health['read_zram'](blocks)] == ['zram0']
+
+    disk, delta = helpers['disk_bytes'], helpers['disk_delta']
+    baseline = disk(blocks)
+    assert baseline == {('sda', None): (0, 4096)}
+    (blocks / 'sdb').mkdir()
+    (blocks / 'sdb/diskseq').write_text('42')
+    (blocks / 'sdb/stat').write_text('0 0 50000 0 0 0 70000\n')
+    (blocks / 'sda/stat').write_text('0 0 3 0 0 0 9\n')
+    attached = disk(blocks)
+    assert delta(baseline, attached) == (3 * 512, 512)
+    assert delta(attached, attached) == (0, 0)
+    prior = health['performance_counters'](proc, blocks)
+    (blocks / 'sdb/diskseq').write_text('43')
+    (blocks / 'sdb/stat').write_text('0 0 80000 0 0 0 90000\n')
+    (blocks / 'sda/stat').write_text('0 0 4 0 0 0 10\n')
+    assert delta(attached, disk(blocks)) == (512, 512)
+    later = health['performance_counters'](proc, blocks)
+    assert health['performance_interval'](prior, later, 1)['disk_write_bytes'] == {'sda': 512}
+    (blocks / 'sdb/stat').unlink()
+    assert delta(attached, disk(blocks)) == (512, 512)
+    for bad in ('0 0 3 0 0 0 nope', '0 0 -1 0 0 0 11', '0 0 2 0 0 0 20'):
+        (blocks / 'sda/stat').write_text(bad)
+        assert delta(attached, disk(blocks)) is None
     boot = work / 'boot-timing.tsv'
     boot.write_text('mounts\t0.55\nmalformed\nservices\t3.15\n')
     assert health['read_boot_stages'](boot) == {'mounts': 0.55, 'services': 3.15}

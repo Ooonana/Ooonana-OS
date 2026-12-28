@@ -2,8 +2,8 @@
 
 ## Finish the current full-i3 candidate
 
-1. Complete [checkpoint verification](build-storage.md) for the 0.10.12.8
-   image. Save the checksum and boot results with the corresponding build.
+1. Match the 0.10.12.8 image to the [verified checksum](release-readiness.md).
+   Keep the [later source measurements](preboot-performance.md) separate.
 2. Run the [physical checklist](hardware-regression-checklist.md) on that
    exact image. Include shutdown, brightness, touchpad gestures, display
    changes, Wi-Fi and Bluetooth and silent audio routing.

@@ -37,8 +37,8 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.12.8 is a candidate. The installed development WSL instance reports
-that version. Stable promotion is a separate decision. The package builder
+Core 0.10.12.9 is a candidate. It updates the desktop and reporting tools
+on the existing 0.10 base. Stable promotion is a separate decision. The package builder
 records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
 Mixed APK branches fail validation. Installation and repair also reject
 payloads that conflict with the declared base.

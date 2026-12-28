@@ -50,12 +50,13 @@ def zram_consumption(base=Path("/sys/block")):
     original = compressed = physical = 0
     for device in base.glob("zram*"):
         try:
-            values = list(map(int, read_text(device / "mm_stat").split()))
-            original += values[0]
-            compressed += values[1]
-            physical += values[2]
-        except (IndexError, ValueError):
+            data, packed, used = map(int, read_text(device / "mm_stat").split()[:3])
+        except ValueError:
             continue
+        if min(data, packed, used) >= 0:
+            original += data
+            compressed += packed
+            physical += used
     return original, compressed, physical
 
 
@@ -82,22 +83,36 @@ def human_rate(value: float) -> str:
     return f"{value:.0f} B/s"
 
 
-def disk_bytes() -> tuple[int, int] | None:
-    reads = writes = 0
-    found = False
-    for device in Path("/sys/block").glob("*"):
+def disk_bytes(base=Path("/sys/block")) -> dict[tuple[str, int | None], tuple[int, int]]:
+    counters = {}
+    for device in base.glob("*"):
         if device.name.startswith(("loop", "ram", "zram", "dm-", "md", "sr")):
             continue
         fields = read_text(device / "stat").split()
         if len(fields) < 7:
             continue
         try:
-            reads += int(fields[2]) * 512
-            writes += int(fields[6]) * 512
-            found = True
+            reads, writes = int(fields[2]), int(fields[6])
         except ValueError:
             continue
-    return (reads, writes) if found else None
+        if min(reads, writes) >= 0:
+            # A reconnected USB disk can reuse the old device name.
+            key = device.name, read_number(device / "diskseq")
+            counters[key] = reads * 512, writes * 512
+    return counters
+
+
+def disk_delta(previous, current) -> tuple[int, int] | None:
+    reads = writes = 0
+    matched = False
+    for key, (read, written) in current.items():
+        prior = previous.get(key)
+        if prior is None or read < prior[0] or written < prior[1]:
+            continue
+        reads += read - prior[0]
+        writes += written - prior[1]
+        matched = True
+    return (reads, writes) if matched else None
 
 
 def network_bytes(base: Path = Path("/sys/class/net")) -> tuple[str, int, int] | None:
@@ -257,12 +272,12 @@ class TaskManagerWindow(Gtk.Window):
     def __init__(self):
         super().__init__(title="Ooonana Task Manager")
         self.set_default_size(1000, 620)
-        self.set_size_request(800, 500)
-        header(self, "Task Manager", "Processes and performance", "utilities-system-monitor-symbolic")
+        self.set_size_request(460, 280)
+        self.bar = header(self, "Task Manager", "Processes and performance", "utilities-system-monitor-symbolic")
         self.previous_cpu: tuple[int, int] | None = None
         self.previous_process_cpu: tuple[int, int] | None = None
         self.previous_process_ticks: dict[tuple[int, int], int] = {}
-        self.previous_disk: tuple[int, int, float] | None = None
+        self.previous_disk = None
         self.previous_network: tuple[str, int, int, float] | None = None
         self.users: dict[int, str] = {}
         self.closed = False
@@ -313,7 +328,9 @@ class TaskManagerWindow(Gtk.Window):
     def build_processes(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         page.set_border_width(18)
-        page.pack_start(label("Running tasks", "page-title"), False, False, 0)
+        self.process_title = label("Running tasks", "page-title")
+        self.process_title.set_no_show_all(True)
+        page.pack_start(self.process_title, False, False, 0)
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text("Search name, PID, user, command")
@@ -323,7 +340,7 @@ class TaskManagerWindow(Gtk.Window):
         self.search.connect("search-changed", self.search_changed)
         self.toolbar = toolbar
         toolbar.pack_start(self.search, True, True, 0)
-        actions = Gtk.Box(spacing=8)
+        actions = self.actions = Gtk.Box(spacing=8)
         actions.pack_start(button("Refresh", "view-refresh-symbolic", lambda *_: self.refresh()), False, False, 0)
         self.end_button = button("End task", "window-close-symbolic", self.end_selected, "destructive-action")
         self.end_button.set_sensitive(False)
@@ -332,6 +349,8 @@ class TaskManagerWindow(Gtk.Window):
         page.pack_start(toolbar, False, False, 0)
 
         self.store = Gtk.ListStore(str, int, float, float, str, str, str, GObject.TYPE_UINT64, GObject.TYPE_UINT)
+        # ListStore iterators survive sorting and insertion until their row is removed.
+        self.process_cache: dict[tuple[int, int], tuple[Gtk.TreeIter, tuple]] = {}
         self.filtered = self.store.filter_new()
         self.filtered.set_visible_func(self.visible_process)
         self.sorted = Gtk.TreeModelSort(model=self.filtered)
@@ -383,8 +402,10 @@ class TaskManagerWindow(Gtk.Window):
     def build_performance(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         page.set_border_width(18)
-        page.pack_start(label("Performance", "page-title"), False, False, 0)
-        page.pack_start(label("Refreshes every 2 seconds; latest 60 samples. Rates are throughput, not link speed.", "muted"), False, False, 0)
+        self.performance_title = label("Performance", "page-title")
+        self.performance_title.set_no_show_all(True)
+        page.pack_start(self.performance_title, False, False, 0)
+        page.pack_start(label("Updates every 2 seconds. Rates show actual traffic.", "muted"), False, False, 0)
         grid = Gtk.Grid(column_spacing=12, row_spacing=12)
         self.metric_grid = grid
         grid.set_column_homogeneous(True)
@@ -406,14 +427,26 @@ class TaskManagerWindow(Gtk.Window):
 
     def resized(self, _widget, allocation):
         compact = allocation.width < 760
-        columns = 2 if allocation.width - (0 if compact else 175) - 36 >= 640 else 1
-        key = compact, columns
+        short = allocation.height < 555
+        padding = 12 if short else 18
+        content = allocation.width - (0 if compact else 175) - 2 * padding
+        columns = 2 if content >= 640 else 1
+        # Keep search and actions together whenever the current font allows.
+        required = self.search.get_preferred_width()[0] + self.actions.get_preferred_width()[0] + self.toolbar.get_spacing()
+        stacked = content < max(420, required)
+        key = compact, short, columns, stacked
         if key == self.layout_key:
             return
         self.layout_key = key
         self.sidebar.set_visible(not compact)
         self.page_picker.set_visible(compact)
-        self.toolbar.set_orientation(Gtk.Orientation.VERTICAL if compact else Gtk.Orientation.HORIZONTAL)
+        self.bar.set_subtitle(None if short else "Processes and performance")
+        self.bar.set_has_subtitle(not short)
+        for title in (self.process_title, self.performance_title):
+            title.set_visible(not compact and not short)
+            title.get_parent().set_border_width(padding)
+            title.get_parent().set_spacing(8 if short else 12)
+        self.toolbar.set_orientation(Gtk.Orientation.VERTICAL if stacked else Gtk.Orientation.HORIZONTAL)
         for widget in self.metrics.values():
             self.metric_grid.remove(widget)
         for index, widget in enumerate(self.metrics.values()):
@@ -553,14 +586,20 @@ class TaskManagerWindow(Gtk.Window):
             if parsed is None:
                 continue
             state, ticks, starttime = parsed
-            info = read_text(entry / "status")
-            name = next((line.split(":", 1)[1].strip() for line in info.splitlines() if line.startswith("Name:")), entry.name)
-            uid_text = next((line.split()[1] for line in info.splitlines() if line.startswith("Uid:")), "")
-            rss_text = next((line.split()[1] for line in info.splitlines() if line.startswith("VmRSS:")), "0")
+            info = {}
+            for line in read_text(entry / "status").splitlines():
+                if line.startswith(("Name:", "Uid:", "VmRSS:")):
+                    field, _, value = line.partition(":")
+                    info[field] = value.strip()
+                    if len(info) == 3:
+                        break
+            name = info.get("Name") or entry.name
             try:
-                uid = int(uid_text)
-                rss_mib = int(rss_text) / 1024
-            except ValueError:
+                uid = int(info["Uid"].split()[0])
+                rss_mib = int(info.get("VmRSS", "0").split()[0]) / 1024
+            except (KeyError, IndexError, ValueError):
+                continue
+            if uid < 0 or uid > 0xffffffff or rss_mib < 0:
                 continue
             if uid not in self.users:
                 try:
@@ -625,16 +664,23 @@ class TaskManagerWindow(Gtk.Window):
 
     def update_processes(self, rows) -> None:
         selected = self.selected_identity()
-        existing = {(row[1], row[7]): row.iter for row in self.store}
+        current = {}
         for row in rows:
-            row_iter = existing.pop((row[1], row[7]), None)
-            if row_iter is None:
-                self.store.append(row)
-            elif tuple(self.store[row_iter]) != row:
-                self.store[row_iter] = row
-        for row_iter in existing.values():
-            self.store.remove(row_iter)
-        if selected and (selected[0], selected[1]) not in {(row[1], row[7]) for row in rows}:
+            key = row[1], row[7]
+            cached = self.process_cache.get(key)
+            if cached is None:
+                current[key] = self.store.append(row), row
+            elif cached[1] != row:
+                # Send one model change for the changed columns, even while sorted.
+                changes = {i: value for i, value in enumerate(row) if cached[1][i] != value}
+                self.store.set(cached[0], changes)
+                current[key] = cached[0], row
+            else:
+                current[key] = cached
+        for key in self.process_cache.keys() - current.keys():
+            self.store.remove(self.process_cache[key][0])
+        self.process_cache = current
+        if selected and (selected[0], selected[1]) not in current:
             self.tree.get_selection().unselect_all()
         self.selection_changed(self.tree.get_selection())
         self.update_summary()
@@ -643,10 +689,10 @@ class TaskManagerWindow(Gtk.Window):
         now = sample["time"]
         cpu = sample["cpu"]
         temperature, fan = sample["thermal"]
-        if cpu and self.previous_cpu:
-            total_delta = max(0, cpu[0] - self.previous_cpu[0])
-            idle_delta = max(0, cpu[1] - self.previous_cpu[1])
-            cpu_percent = 100.0 * max(0, total_delta - idle_delta) / total_delta if total_delta else 0.0
+        total_delta = cpu[0] - self.previous_cpu[0] if cpu and self.previous_cpu else 0
+        idle_delta = cpu[1] - self.previous_cpu[1] if cpu and self.previous_cpu else 0
+        if total_delta > 0 and 0 <= idle_delta <= total_delta:
+            cpu_percent = 100.0 * (total_delta - idle_delta) / total_delta
             self.metrics["cpu"].update(f"{cpu_percent:.0f}% total • {temperature} • {fan}", cpu_percent)
         else:
             self.metrics["cpu"].update("Sampling CPU..." if cpu else "CPU counter unavailable", None)
@@ -654,9 +700,9 @@ class TaskManagerWindow(Gtk.Window):
 
         memory = sample["memory"]
         total = memory.get("MemTotal", 0)
-        available = memory.get("MemAvailable", memory.get("MemFree", 0))
-        if total > 0:
-            percent = 100.0 * max(0, total - available) / total
+        available = memory.get("MemAvailable", memory.get("MemFree"))
+        if total > 0 and available is not None and 0 <= available <= total:
+            percent = 100.0 * (total - available) / total
             swap_total = memory.get("SwapTotal", 0)
             swap_used = max(0, swap_total - memory.get("SwapFree", 0))
             original, _compressed, physical = sample["zram"]
@@ -668,16 +714,14 @@ class TaskManagerWindow(Gtk.Window):
         self.metrics["gpu"].update(f"{gpu_name}: {busy:.0f}%" if busy is not None else f"{gpu_name}: counter unavailable", busy)
 
         disk = sample["disk"]
-        if disk and self.previous_disk:
-            read_bytes, write_bytes = disk
-            prior_read, prior_write, prior_time = self.previous_disk
-            elapsed = max(0.1, now - prior_time)
-            read_rate = max(0, read_bytes - prior_read) / elapsed
-            write_rate = max(0, write_bytes - prior_write) / elapsed
+        delta = disk_delta(self.previous_disk[0], disk) if disk and self.previous_disk else None
+        if delta is not None:
+            elapsed = max(0.1, now - self.previous_disk[1])
+            read_rate, write_rate = delta[0] / elapsed, delta[1] / elapsed
             self.metrics["disk"].update(f"Read {human_rate(read_rate)}  •  Write {human_rate(write_rate)}", read_rate + write_rate)
         else:
             self.metrics["disk"].update("Sampling disk..." if disk else "Disk counters unavailable", None)
-        self.previous_disk = (*disk, now) if disk else None
+        self.previous_disk = (disk, now) if disk else None
 
         network = sample["network"]
         if network:

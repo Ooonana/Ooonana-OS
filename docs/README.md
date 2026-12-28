@@ -3,8 +3,9 @@
 [Project overview](../README.md) · [Field guide PDF](ooonana-guide.pdf) ·
 [Interactive PDF](ooonana.pdf) · [Legacy lite PDF](ooonana-lite.pdf)
 
-**Core 0.10.12.8 candidate.** To finish the prepared image, follow the
-[checkpoint instructions](build-storage.md#prepared-workstation). To use a
+**Core 0.10.12.9 candidate.** The local 0.10.12.8 ISO passed automated boot checks.
+Use [package updates](backend-update-policy.md) for the newer desktop.
+Follow the [hardware checklist](hardware-regression-checklist.md) next. To use a
 published USB image, start with [download and verification](rufus-usb.md#download-and-verify).
 The desktop, the bootable USB and the PDF guest can each have a different version.
 

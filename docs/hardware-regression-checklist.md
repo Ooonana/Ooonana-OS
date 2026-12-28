@@ -16,8 +16,15 @@ Audio backend stays enabled. Automated checks never play sound.
 
 ## Read-only evidence
 
+Start with ordinary Live mode. Wait two minutes at the desktop, open just
+one terminal and let the sample finish before moving the mouse or launching
+other apps. Record the result privately before rebooting. Repeat under the
+same conditions after any update. Keep the USB connected until power is off.
+
 ```sh
 uname -a
+ooonana version
+ooonana-health --sample 30 --json
 ooonana-health --json
 ooonana-service-status
 ooonana-memory status

@@ -58,7 +58,7 @@ task.thermal_fan_snapshot = thermal_fan_snapshot
 task.zram_consumption = lambda: (6 * 1024**3, 1024**3, 2 * 1024**3)
 task.gpu_busy = lambda: ("Fixture GPU", None if missing else 12.0)
 task.network_bytes = lambda: None if missing else ("wlp0s20f3", counter * 10000, counter * 1000)
-task.disk_bytes = lambda: None if missing else (counter * 5000, counter * 500)
+task.disk_bytes = lambda: {} if missing else {("sda", 1): (counter * 5000, counter * 500)}
 task.root_storage = lambda: None if missing else (256 * 1024**3, 64 * 1024**3)
 task.message = lambda _parent, title, *_args: notices.append(title)
 
@@ -132,6 +132,21 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
             assert time.monotonic() < deadline
             time.sleep(.03)
         window = task.TaskManagerWindow()
+        # Keep GTK writes proportional to real changes. Exercise the sorted
+        # model before mapping the window, so no asynchronous scan can race.
+        window.update_processes(rows)
+        changes = []
+        handler = window.store.connect("row-changed", lambda *_: changes.append(True))
+        window.update_processes(list(reversed(rows)))
+        check(not changes, "Unchanged processes rewrote the GTK model")
+        changed = list(rows)
+        changed[0] = (*rows[0][:2], 99.0, 2.5, *rows[0][4:])
+        window.update_processes(changed)
+        check(len(changes) == 1 and window.sorted[0][1] == rows[0][1],
+              "CPU/RSS change was split or left stale sort order")
+        window.store.disconnect(handler)
+        window.update_processes([])
+        check(not window.process_cache and not len(window.store), "Exited tasks left cached rows")
         window.show_all()
         settle()
         check(bool(process_samples) and ui_thread not in process_samples, "Process scan blocks GTK")
@@ -159,6 +174,15 @@ with tempfile.TemporaryDirectory(prefix="ooonana-task-details-") as temporary:
         metric = window.metrics["gpu"]
         metric.update("Fixture GPU: counter unavailable", None)
         check(not metric.history and not metric.progress.get_visible() and not metric.chart.get_visible(), "Unavailable metric shows zero/stale chart")
+        snapshot = dict(time=time.monotonic(), cpu=(120, 70), thermal=("CPU", "Fan"),
+                        memory={"MemTotal": 1024}, zram=(0, 0, 0), gpu=("GPU", None),
+                        disk={("sda", 4): (0, 0)}, network=None, storage=None)
+        window.previous_cpu = (100, 80)
+        window.previous_disk = ({("sda", 3): (0, 0)}, snapshot["time"] - 1)
+        window.update_performance(snapshot)
+        check("unavailable" in window.metrics["ram"].value.get_text(), "Missing availability displayed as full RAM")
+        check(not window.metrics["cpu"].history, "CPU reset produced a load sample")
+        check(not window.metrics["disk"].history, "Reattached disk inherited an old sample")
         missing = True
         try:
             window.refresh()

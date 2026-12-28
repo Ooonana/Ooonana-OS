@@ -28,6 +28,12 @@ with tempfile.TemporaryDirectory(prefix='ooonana-cgroup-test-') as temporary:
     mountinfo = work / 'mountinfo'
     mount = work / 'mount with space'
     mount.mkdir()
+    for bad in ('MemTotal: 1024 kB\nMemAvailable:\n', 'MemTotal: 0\nMemAvailable: 0\n',
+                'MemTotal: 1024 kB\nMemAvailable: 2048 kB\n'):
+        proc.write_text(bad)
+        assert available_ram(proc, membership=membership, mountinfo=mountinfo) is None
+    proc.write_text('MemTotal: 1024 kB\nOther:\nMemAvailable: 256 kB\n')
+    assert available_ram(proc, membership=membership, mountinfo=mountinfo)['available'] == 256 * 1024
     proc.write_text('MemTotal: 8388608 kB\nMemAvailable: 6291456 kB\nSwapFree: 67108864 kB\n')
     fake_psutil = SimpleNamespace(virtual_memory=lambda: SimpleNamespace(total=8*GIB, available=6*GIB),
                                   swap_memory=lambda: SimpleNamespace(free=64*GIB))

@@ -15,9 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 IDENTIFIER = re.compile(r"[A-Za-z0-9_.+-]+")
 
 
-def metadata(path):
+def metadata(path, raw=None):
+    if raw is None:
+        raw = path.read_bytes()
     values = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in raw.decode("utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -201,13 +203,9 @@ def validate(repo, profile, key=None, expected_core=None, require_native_control
         if not re.fullmatch(r"[0-9a-f]{64}", generation):
             raise ValueError("Invalid generation pointer")
         repo = repo / "generations" / generation
-    sums = {}
-    for line in (repo / "SHA256SUMS").read_text().splitlines():
-        digest, relative = line.split("  ", 1)
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or relative in sums:
-            raise ValueError("Invalid checksum manifest")
-        safe_file(repo, relative)
-        sums[relative] = digest
+    # Verify exactly the bytes we parse. Each extra open on a WSL host mount
+    # adds a round trip and can observe a different version of the file.
+    checksums = (repo / "SHA256SUMS").read_bytes()
     signature = repo / "SHA256SUMS.sig"
     if key is not None and not signature.is_file():
         raise ValueError("Trusted-key validation requires signed manifest")
@@ -215,24 +213,38 @@ def validate(repo, profile, key=None, expected_core=None, require_native_control
         if key is None or not key.is_file():
             raise ValueError("Signed repository needs explicit trusted public key")
         subprocess.run([os.environ.get("OOONANA_OPENSSL", "openssl"), "dgst", "-sha256",
-                        "-verify", str(key), "-signature", str(signature),
-                        str(repo / "SHA256SUMS")], check=True, stdout=subprocess.DEVNULL)
-    packages = {path.stem: metadata(path) for path in repo.glob("*.pkg")}
+                        "-verify", str(key), "-signature", str(signature)],
+                       input=checksums, check=True, stdout=subprocess.DEVNULL)
+    sums = {}
+    for line in checksums.decode("utf-8").splitlines():
+        digest, relative = line.split("  ", 1)
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or relative in sums:
+            raise ValueError("Invalid checksum manifest")
+        safe_file(repo, relative)
+        sums[relative] = digest
+    packages = {}
+    for path in repo.glob("*.pkg"):
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != sums.get(path.name):
+            raise ValueError(f"Stale index/checksum entry: {path.stem}")
+        packages[path.stem] = metadata(path, raw)
     bases = {p.get("BASE") for p in packages.values() if p.get("KIND") == "apk" and p.get("BASE")}
     if len(bases) > 1:
         raise ValueError("Mixed userland branches cannot be released")
     manifest = repo / "BUILD-MANIFEST.json"
     if manifest.is_file():
-        if sums.get(manifest.name) != hashlib.sha256(manifest.read_bytes()).hexdigest():
+        raw_manifest = manifest.read_bytes()
+        if sums.get(manifest.name) != hashlib.sha256(raw_manifest).hexdigest():
             raise ValueError("Build manifest checksum mismatch")
-        declared = json.loads(manifest.read_text()).get("userland_base")
+        declared = json.loads(raw_manifest).get("userland_base")
         if bases and declared not in (None, "unverified", next(iter(bases))):
             raise ValueError("Userland provenance differs from build manifest")
     if expected_core and expected_core.startswith("0.10."):
         if any(p.get("KIND") == "apk" and p.get("BASE") != "alpine-v3.24" for p in packages.values()):
             raise ValueError("Core 0.10 requires coherent supported alpine-v3.24 packages")
     index = {}
-    for line in (repo / "index.tsv").read_text().splitlines():
+    raw_index = (repo / "index.tsv").read_bytes()
+    for line in raw_index.decode("utf-8").splitlines():
         fields = line.split("\t")
         if len(fields) != 7 or fields[0] in index:
             raise ValueError("Invalid/duplicate package index row")
@@ -241,17 +253,17 @@ def validate(repo, profile, key=None, expected_core=None, require_native_control
         raise ValueError("Package index/metadata inventory differs")
     for name, values in packages.items():
         row = index[name]
-        digest = hashlib.sha256((repo / f"{name}.pkg").read_bytes()).hexdigest()
+        digest = sums[f"{name}.pkg"]
         wanted = [name, values["VERSION"], values.get("KIND", "bundle"), values["SUMMARY"],
                   values.get("DEPS") or "-", values.get("ARCHIVE") or "-", digest]
-        if row != wanted or sums.get(f"{name}.pkg") != digest:
+        if row != wanted:
             raise ValueError(f"Stale index/checksum entry: {name}")
         archive = values.get("ARCHIVE")
         if archive:
             safe_file(repo, archive)
             if not values.get("SHA256") or sums.get(archive) != values["SHA256"]:
                 raise ValueError(f"Archive checksum metadata differs: {name}")
-    index_digest = hashlib.sha256((repo / "index.tsv").read_bytes()).hexdigest()
+    index_digest = hashlib.sha256(raw_index).hexdigest()
     if sums.get("index.tsv") != index_digest:
         raise ValueError("Index checksum mismatch")
     required = [line.split("#", 1)[0].strip() for line in profile.read_text().splitlines()]
