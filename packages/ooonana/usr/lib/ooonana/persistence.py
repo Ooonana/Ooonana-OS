@@ -94,7 +94,12 @@ def tree_entries(root):
     device = root.stat().st_dev
     entries = []
     links = {}
-    for folder, directories, files in os.walk(root, followlinks=False):
+
+    def scan_failed(error):
+        # Repeating a partial scan can otherwise "verify" the same missing files.
+        raise error
+
+    for folder, directories, files in os.walk(root, followlinks=False, onerror=scan_failed):
         for name in sorted(directories + files):
             path = Path(folder) / name
             info = path.lstat()
@@ -223,9 +228,14 @@ def migrate(mount, uuid, base_id, backup):
         raise ValueError("New root-image filesystem UUID required")
     overlay, upper, old_base = saved_overlay(mount)
     backup = real_directory(backup)
-    metadata = json.loads((backup / "manifest.json").read_text())
+    manifest = backup / "manifest.json"
+    if backup.stat().st_dev == mount.stat().st_dev:
+        raise ValueError("Migration needs an independent backup on another filesystem")
+    if manifest.is_symlink() or not manifest.is_file():
+        raise ValueError("Missing or invalid backup manifest")
+    metadata = json.loads(manifest.read_text())
     entries = tree_entries(upper)
-    if (metadata.get("format") != 1 or metadata.get("uuid") != uuid.lower()
+    if (not isinstance(metadata, dict) or metadata.get("format") != 1 or metadata.get("uuid") != uuid.lower()
             or metadata.get("base_id") != old_base or metadata.get("entries") != entries
             or tree_entries(backup / "upper") != entries):
         raise ValueError("Verified backup does not match current saved overlay; export again offline")
@@ -247,6 +257,8 @@ def migrate(mount, uuid, base_id, backup):
     (previous / "base-id").write_text(base_id.lower() + "\n")
     os.chmod(previous, 0o755)
     os.sync()
+    if saved_overlay(mount) != (overlay, upper, old_base) or tree_entries(upper) != entries:
+        raise ValueError(f"Saved data changed during migration; exchange refused; staging at {previous}")
     # One atomic exchange: old overlay remains intact at previous, even on crash.
     atomic_rename(previous, overlay, 2)  # RENAME_EXCHANGE
     os.sync()

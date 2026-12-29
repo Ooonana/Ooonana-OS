@@ -1,5 +1,16 @@
 # Current work and Core patch notes
 
+## December 29, 2026
+
+Core 0.10.12.10 is a local recovery candidate. The original ISO and the
+0.10.12.9 update remain separate. See the [release record](release-readiness.md)
+for the tested upgrade paths and the remaining hardware checks.
+
+The updater stages a complete rollback record before touching installed files.
+Recovery can inspect the old archive even with no free blocks. Offline backup
+stops on directory read errors and migration rechecks the source before switching
+overlays. The desktop panel can start and reload on a long runtime path.
+
 ## December 28, 2026
 
 The 0.10.12.8 full-i3 ISO is complete on C:. The [release record](release-readiness.md) identifies

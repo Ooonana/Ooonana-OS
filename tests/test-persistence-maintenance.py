@@ -49,8 +49,35 @@ with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="ooonana-source-") as te
     os.mkfifo(upper / "offline-fifo")
     snapshot = storage.tree_entries(upper)
     output = Path(backup_temp) / "verified"
+    # An I/O fault on every directory scan must never look like an empty home.
+    scan = os.scandir
+    def unreadable_home(path):
+        if not isinstance(path, int) and Path(path) == upper / "home/user":
+            raise OSError(errno.EIO, "fixture directory read failed")
+        return scan(path)
+    with patch.object(os, "scandir", unreadable_home):
+        reject(storage.export_backup, mount, "abcd-1234", output)
+    assert not output.exists() and storage.tree_entries(upper) == snapshot
     backup = storage.export_backup(mount, "abcd-1234", output)
     assert storage.tree_entries(backup / "upper") == snapshot
+    manifest = backup / "manifest.json"
+    manifest_data = manifest.read_bytes()
+    manifest.write_text("[]")
+    reject(storage.migrate, mount, "abcd-1234", "new-base", backup)
+    manifest.unlink()
+    other = backup / "other"
+    other.write_bytes(manifest_data)
+    manifest.symlink_to(other)
+    reject(storage.migrate, mount, "abcd-1234", "new-base", backup)
+    manifest.unlink()
+    other.rename(manifest)
+    local_backup = mount / "same-volume"
+    local_backup.mkdir()
+    (local_backup / "manifest.json").write_bytes(manifest_data)
+    storage.copy_tree(upper, local_backup / "upper", snapshot)
+    assert storage.tree_entries(local_backup / "upper") == snapshot
+    with patch.object(storage, "check_space", lambda *_: None):
+        reject(storage.migrate, mount, "abcd-1234", "new-base", local_backup)
     assert (backup / "upper/home/user/notes").stat().st_ino == (backup / "upper/home/user/linked").stat().st_ino
     # Identical bytes/metadata do not prove a hardlink relationship survived.
     linked = backup / "upper/home/user/linked"
@@ -75,6 +102,17 @@ with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="ooonana-source-") as te
     entry = next(item for item in snapshot if item["path"] == "home/user/notes")
     os.utime(upper / entry["path"], ns=(entry["mtime_ns"], entry["mtime_ns"]))
     actual_copy = storage.copy_tree
+    def concurrent_change(source, target, entries, data_only=False):
+        actual_copy(source, target, entries, data_only)
+        (upper / "etc/old-service").write_text("changed during copy")
+    with patch.object(storage, "check_space", lambda *_: None), patch.object(storage, "copy_tree", concurrent_change):
+        reject(storage.migrate, mount, "abcd-1234", "new-base", backup)
+    assert (mount / "overlay/base-id").read_text() == "old-base\n"
+    assert (upper / "etc/old-service").read_text() == "changed during copy"
+    service = next(item for item in snapshot if item["path"] == "etc/old-service")
+    (upper / service["path"]).write_text("must not mask new base")
+    os.utime(upper / service["path"], ns=(service["mtime_ns"], service["mtime_ns"]))
+    assert storage.tree_entries(upper) == snapshot
     def damaged_copy(source, target, entries, data_only=False):
         actual_copy(source, target, entries, data_only)
         (target / "user/notes").write_text("corrupt fixture copy")

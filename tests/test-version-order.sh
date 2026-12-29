@@ -14,6 +14,8 @@ compare_files() {
   if command -v cmp >/dev/null 2>&1; then cmp "$@"; else busybox cmp "$@"; fi
 }
 [[ "$(compare 1.9 1.10)" == '<' ]]
+[[ "$(compare 0.10.12.9 0.10.12.10)" == '<' ]]
+[[ "$(compare 0.10.12.10 0.10.13.0)" == '<' ]]
 [[ "$(compare 2.0-r9 2.0-r10)" == '<' ]]
 [[ "$(compare '1.0~rc1' 1.0)" == '<' ]]
 [[ "$(compare 1.0 1.0a)" == '<' ]]

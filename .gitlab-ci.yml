@@ -77,6 +77,12 @@ ci-smoke:
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-wallpaper-selection.py
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-firefox-package.py
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-update-interruption.py
+    - |
+      if unshare --user --map-root-user --mount --propagation private true 2>/dev/null; then
+        python3 -B tests/test-update-no-space.py
+      else
+        echo 'SKIP isolated ENOSPC test. Runner disallows private user or mount namespaces.'
+      fi
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-tar-modes.py
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-process-control-ipc.py
     - PYTHONDONTWRITEBYTECODE=1 python3 tests/test-native-wrapper-modes.py

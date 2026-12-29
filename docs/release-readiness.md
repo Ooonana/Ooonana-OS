@@ -1,6 +1,6 @@
-# Core 0.10.12.9 package and 0.10.12.8 ISO checks
+# Core 0.10.12.10 recovery candidate and 0.10.12.8 ISO checks
 
-**December 28, 2026 · Local ISO verified · Physical testing and stable promotion pending**
+**December 29, 2026 · Local ISO verified · Physical testing and stable promotion pending**
 
 The full-i3 build finished on December 27. The local ISO and matching
 checksum are in `C:\Ooonana\ooonana-os\release-current`. The
@@ -15,7 +15,7 @@ describes the desktop and reporting fixes. The image below still boots
 
 | Item | Result |
 | --- | --- |
-| Installed Ooonana WSL | `ooonana version` returned 0.10.12.8. The nested i3 launcher is present. |
+| Installed Ooonana WSL | Originally 0.10.12.8. The 0.10.12.9 feed update passed both health checks and nested i3, panel, dock and Task Manager checks. |
 | Transferred files | All 1,487 files outside the image and identity pair matched the transfer manifest. The writable container has its own identity check. |
 | Builder | The C: launcher passed fresh preflight. The resume preflight passed with both other drives hidden, verified the pending digest and released its loop mount. The signed full-i3 set has 737 packages and 633 dependency nodes. |
 | Staging | The 21 GiB sparse ext4 image matched its recorded UUID and byte length. The pending ISO passed its SHA-256 check. |
@@ -31,6 +31,29 @@ describes the desktop and reporting fixes. The image below still boots
 - Signed generation `b62bf853f1502ed32c141f1a1af7090d4716410d0e48a8b01de502df11d911cd`
 - Portable input digest `58920ea6856499f8975b0ad9613012fa04270722885c8282cd791bb2ae54df0e`
 - Final local ISO, 2,685,210,624 bytes, SHA-256 `0d83064e7f0ec0f55d68c9cb27993ff02977e95a2c84aafad06574c5593d609c`
+
+## Local recovery candidate
+
+Core 0.10.12.10 is a separate package build. The physical baseline remains
+the 0.10.12.8 image. The published update at the time of testing was 0.10.12.9.
+The updated updater protects transactions started **after** its installation.
+An older running CLI still handles the upgrade that delivers this patch.
+
+- Reproduced partial backup verification on directory I/O failure, a blocked retry
+  after a failed snapshot write, and rollback failing to write a scratch file on
+  a full volume. Added regression checks for all three.
+- Verified package rollback on a private 8 MiB tmpfs with actual allocation
+  failure. The previous files, package record, custom configuration and mode
+  survived. A smaller retry completed.
+- Exercised the original 0.10.12.8 and 0.10.12.9 CLIs in disposable directory
+  roots with Core payloads, current dependency records and a simulated persistent
+  session. A deliberately failed runtime health check restored the old CLI and
+  records. Retrying with the candidate hooks passed both health checks.
+- Tested panel startup, per-display reload, crash recovery and cleanup with
+  short paths and runtime paths exceeding the Linux socket address limit.
+- Tested interrupted updates, corrupt snapshots, retry after a restore failure,
+  truncated downloads, changed backup contents, preserved hardlinks and a
+  source change during migration. No physical media or guest boots were used.
 
 ## What still needs evidence
 

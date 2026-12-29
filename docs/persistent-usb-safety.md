@@ -90,6 +90,18 @@ ISO UUID format follows [GRUB's ISO9660 implementation](https://github.com/rhboo
 
 ## Verification
 
+The 0.10.12.10 maintenance helper aborts a backup if a directory scan fails.
+An unreadable directory cannot count as an empty one. Migration requires a
+separate backup filesystem and a regular manifest. Before the atomic exchange,
+the helper checks the saved tree again and refuses changes made during the copy.
+If it stops, keep the original overlay and the backup. Inspect any reported
+staging directory offline before trying again.
+
+Run `sh tests/test-persistence-maintenance.sh` for offline directory fixtures.
+On Linux with private user and mount namespaces enabled, run
+`python3 -B tests/test-update-no-space.py` for package rollback on a private
+8 MiB tmpfs. This test cannot certify the USB controller or the outer FAT volume.
+
 `tests/test-live-boot-storage.sh` uses fake device metadata and temporary files.
 It covers exact arguments, duplicate/cloned identities, wrong-parent selection,
 filesystem checks, path rejection, low space, unwritable probes and rcS markers.

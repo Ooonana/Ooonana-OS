@@ -75,6 +75,26 @@ with tempfile.TemporaryDirectory(prefix="ooonana-interrupted-update-") as tempor
         baseline = (work / "state/config-baselines/fixture.sha256").read_bytes()
         manifest = (work / "state/files/fixture.list").read_bytes()
         package("2")
+        # Stop before the snapshot is ready, both with a failed write and a
+        # hard kill. Neither may leave a recovery barrier for unchanged files.
+        fault_bin = work / "snapshot-fault"
+        fault_bin.mkdir()
+        cp = fault_bin / "cp"
+        cp.write_text('#!/bin/sh\ncase "$*" in */config-baseline)\n'
+                      '  echo snapshot-fault >&2\n'
+                      '  if [ "$FAULT" = SIGKILL ]; then kill -KILL "$PPID"; fi\n'
+                      '  exit 1 ;;\nesac\nexec /bin/cp "$@"\n')
+        cp.chmod(0o755)
+        output = run(dict(env, PATH=str(fault_bin) + ":" + env["PATH"], FAULT=sig.name),
+                     "upgrade", "fixture", success=False)
+        assert "snapshot-fault" in output, output
+        assert (root / "usr/share/fixture/version").read_text() == "1"
+        assert (work / "state/installed/fixture.pkg").read_bytes() == installed
+        assert config.read_text() == "custom=yes"
+        assert not list((work / "state").glob(".replace-*"))
+        recovered = run(env, "recover")
+        assert "no interrupted" in recovered
+        assert ("Unapplied snapshot staging" in recovered) == (sig == signal.SIGKILL)
         hook = repo / "hooks/fixture.healthcheck"
         hook.write_text('#!/bin/sh\nprintf ready > "$OOONANA_ROOT/ready"\n'
                         'while :; do sleep 1; done\n')

@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.9"
+VERSION="0.10.12.10"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -503,7 +503,7 @@ restore_pkg_transaction() (
   # Idempotent restore: keep checkpoint until every owned path is restored.
   set -eu
   require_archive_modes
-  local transaction id manifest baseline entry target expected
+  local transaction id manifest baseline entry target expected restore_list
   transaction="$1"
   id="$2"
   manifest="$(pkg_files_manifest "$id")"
@@ -542,11 +542,13 @@ restore_pkg_transaction() (
     safe_manifest_entry "$entry" || return 1
   done <"$transaction/new-dirs"
   if [ -f "$transaction/payload.tar" ]; then
-    # Validate snapshot readability before removing replacement files.
-    tar -tf "$transaction/payload.tar" >"$transaction/restore-list" || return 1
-    while IFS= read -r entry; do
-      safe_manifest_entry "$entry" || return 1
-    done <"$transaction/restore-list"
+    # A failed unpack can leave zero free blocks. Validate the listing without
+    # allocating another file, checking tar's exit status before any removal.
+    restore_list="$(tar -tf "$transaction/payload.tar")" || return 1
+    printf '%s\n' "$restore_list" | while IFS= read -r entry; do
+      safe_manifest_entry "$entry" || exit 1
+    done || return 1
+    unset restore_list
   fi
   while IFS= read -r entry; do
     target="${OOONANA_ROOT%/}/$entry"
@@ -584,6 +586,10 @@ cmd_recover() (
   set -eu
   [ "$#" -eq 0 ] || die "usage: ooonana recover"
   found=0
+  for staging in "$STATE_DIR"/.preparing-*; do
+    [ -d "$staging" ] && [ ! -L "$staging" ] || continue
+    printf 'Unapplied snapshot staging retained for review: %s\n' "$staging" >&2
+  done
   for transaction in "$STATE_DIR"/.replace-*; do
     [ ! -e "$transaction" ] && [ ! -L "$transaction" ] && continue
     found=1
@@ -3551,12 +3557,13 @@ replace_pkg_transaction() (
   validate_replacement "$id"
   ensure_pkg_dirs
   mkdir -p "$OOONANA_ROOT"
-  transaction="$(mktemp -d "$STATE_DIR/.replace-$id.XXXXXX")"
+  # Only complete, durable rollback records may block other package writers.
+  # A crash during preparation has not touched the installed payload.
+  transaction="$(mktemp -d "$STATE_DIR/.preparing-$id.XXXXXX")"
   active=0
   committed=0
   manifest="$(pkg_files_manifest "$id")"
   baseline="$(config_baseline_path "$id")"
-  [ ! -f "$baseline" ] || cp -p "$baseline" "$transaction/config-baseline"
   rollback_and_cleanup() {
     status=$?
     trap - EXIT HUP INT TERM
@@ -3583,6 +3590,7 @@ replace_pkg_transaction() (
   trap 'exit 129' HUP
   trap 'exit 130' INT
   trap 'exit 143' TERM
+  [ ! -f "$baseline" ] || cp -p "$baseline" "$transaction/config-baseline"
   if [ -f "$INSTALLED_DIR/$id.pkg" ]; then
     cp -p "$INSTALLED_DIR/$id.pkg" "$transaction/installed.pkg"
   elif [ "$id" = ooonana-core-runtime ] && pkg_installed ooonana-core; then
@@ -3599,10 +3607,13 @@ replace_pkg_transaction() (
   fi
   if [ -n "$OOONANA_PKG_ARCHIVE" ]; then
     cp "$(pkg_archive_path "$OOONANA_PKG_ARCHIVE")" "$transaction/replacement.tar.gz"
-    tar_list_archive "$transaction/replacement.tar.gz" >> "$transaction/affected"
+    tar_list_archive "$transaction/replacement.tar.gz" > "$transaction/replacement.list"
+    cat "$transaction/replacement.list" >> "$transaction/affected"
   fi
-  sed -e 's#^\./##' -e '/^$/d' -e '/^\.$/d' "$transaction/affected" | sort -u > "$transaction/entries"
-  mv "$transaction/entries" "$transaction/affected"
+  # A failed producer in a POSIX pipeline must not silently truncate rollback.
+  sed -e 's#^\./##' -e '/^$/d' -e '/^\.$/d' "$transaction/affected" > "$transaction/entries"
+  sort -u "$transaction/entries" > "$transaction/affected"
+  rm -f "$transaction/entries"
   : >"$transaction/preserved-configs"
   while IFS= read -r entry; do
     case "$entry" in etc/os-release|*/) continue ;; etc/*) ;; *) continue ;; esac
@@ -3640,9 +3651,12 @@ replace_pkg_transaction() (
       [ ! -f "$entry" ] || sha256sum "$entry"
     done
   ) >"$transaction/checksums"
+  printf 'prepared\n' >"$transaction/phase"
   sync
-  printf 'prepared\n' >"$transaction/phase.tmp"
-  mv "$transaction/phase.tmp" "$transaction/phase"
+  prepared="$STATE_DIR/.replace-${transaction##*/.preparing-}"
+  [ ! -e "$prepared" ] && [ ! -L "$prepared" ] || die "checkpoint already exists: $prepared"
+  mv -T "$transaction" "$prepared"
+  transaction="$prepared"
   sync
   active=1
   ooonana_replacing_payload=1
@@ -3650,7 +3664,8 @@ replace_pkg_transaction() (
   if [ -f "$transaction/replacement.tar.gz" ]; then
     tar -xzpf "$transaction/replacement.tar.gz" -C "$OOONANA_ROOT"
     mkdir -p "$(pkg_files_dir)"
-    tar_list_archive "$transaction/replacement.tar.gz" | sed -e 's#^\./##' -e '/^$/d' > "$manifest"
+    sed -e 's#^\./##' -e '/^$/d' "$transaction/replacement.list" > "$manifest"
+    rm -f "$transaction/replacement.list"
     printf 'unpacked %s\n' "$OOONANA_PKG_ARCHIVE"
   fi
   record_config_baseline "$id"

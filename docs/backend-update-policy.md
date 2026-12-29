@@ -37,7 +37,7 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.12.9 is a candidate. It updates the desktop and reporting tools
+Core 0.10.12.9 is the published candidate. It updates the desktop and reporting tools
 on the existing 0.10 base. Stable promotion is a separate decision. The package builder
 records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
 Mixed APK branches fail validation. Installation and repair also reject
@@ -55,7 +55,8 @@ Private migration journal pins complete repository checksum set; interrupted mig
 - HTTP metadata and release-tarball caches use verified generation snapshots. Package downloads stay bound to the selected snapshot. Untrusted keys are not automatically learned from remote `repo.pub`.
 - Changed or previously untracked package-owned `/etc` files survive upgrades. New defaults are written beside them as `.ooonana-new`. `/etc/os-release` intentionally follows the new release.
 - Install and health-check hooks run before transaction completion. Failed upgrade checks restore old package files, metadata, config baselines and custom configuration. Hooks changing files outside package ownership cannot be automatically undone.
-- Successful core/kernel updates keep private recovery checkpoints under `/var/lib/ooonana/packages/backups`; `OOONANA_KEEP_UPDATE_BACKUPS=all` retains other package checkpoints too. Checkpoints are recovery files, not an automatic disk-image restore system.
+- Successful core/kernel updates keep private recovery checkpoints under `/var/lib/ooonana/packages/backups`. Set `OOONANA_KEEP_UPDATE_BACKUPS=all` to retain other package checkpoints too. These cover package files only.
+- Starting with the 0.10.12.10 CLI, unfinished snapshots stay under `.preparing-*` until synced and ready. An abrupt stop during that stage can leave private staging files. `ooonana recover` reports them for review. They do not block a retry. Preserve any `.replace-*` journal for recovery. If recovery fails for lack of space, free unrelated space first and retry. Do not remove the journal to silence a warning.
 - Package writers hold a kernel-released lock; concurrent install/upgrade/remove/repair is refused. Hooks do not pass this lock into background services. Before replacement, old payload/config/metadata and checksum-verified recovery records are synced. An interrupted replacement blocks further mutations and file verification until explicitly recovered; normal inspection remains available.
 - Run `ooonana recover` after an interrupted replacement. Prepared journals restore old package-owned files, metadata and custom config; completed journals are retained without undoing a committed update. Recovery records remain under `backups/recovered-*`. Corrupt, incomplete/legacy or wrong-installation checkpoints are retained and refused, not guessed or deleted. Recovery is retryable after a restore failure. If the installed CLI/loader cannot run, recovery requires external rescue media with the correct mounted target/state paths. This does not guarantee whole-OS bootability after a power cut or undo arbitrary hook effects.
 - Remote metadata/archive downloads stage privately and check declared checksums before cache promotion. Interrupted/truncated transfers cannot poison the final cache; damaged older cached archives can be fetched again without changing the installed payload. GNU wget respects the configured retry budget instead of its default twenty attempts.

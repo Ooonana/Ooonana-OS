@@ -3,7 +3,7 @@
 [Project overview](../README.md) · [Field guide PDF](ooonana-guide.pdf) ·
 [Interactive PDF](ooonana.pdf) · [Legacy lite PDF](ooonana-lite.pdf)
 
-**Core 0.10.12.9 candidate.** The local 0.10.12.8 ISO passed automated boot checks.
+**Core 0.10.12.10 recovery candidate.** The local 0.10.12.8 ISO passed automated boot checks.
 Use [package updates](backend-update-policy.md) for the newer desktop.
 Follow the [hardware checklist](hardware-regression-checklist.md) next. To use a
 published USB image, start with [download and verification](rufus-usb.md#download-and-verify).

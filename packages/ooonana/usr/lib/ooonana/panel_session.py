@@ -1,6 +1,7 @@
 """Display-scoped panel supervisor; restart only subprocesses owned here."""
 import fcntl
 from collections import deque
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -106,13 +107,27 @@ def native_dock_available():
         return False
 
 
+@contextmanager
+def panel_address(endpoint):
+    # Linux sun_path has 108 bytes including the terminator. Use a short alias
+    # for the same private directory so bind and reload still reach one inode.
+    if len(os.fsencode(endpoint)) < 108:
+        yield str(endpoint)
+        return
+    directory = os.open(endpoint.parent, os.O_DIRECTORY | os.O_PATH)
+    try:
+        yield f"/proc/self/fd/{directory}/{endpoint.name}"
+    finally:
+        os.close(directory)
+
+
 def main():
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))) / "ooonana"
     runtime.mkdir(parents=True, exist_ok=True)
     display = hashlib.sha256(os.environ.get("DISPLAY", "default").encode()).hexdigest()[:16]
     endpoint = runtime / f"panel-{display}.sock"
     panel_only = "--panel-only" in sys.argv[1:]
-    with (runtime / f"panel-{display}.lock").open("a") as lock:
+    with (runtime / f"panel-{display}.lock").open("a") as lock, panel_address(endpoint) as address:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -121,7 +136,7 @@ def main():
                 deadline = time.monotonic() + 3
                 while True:
                     try:
-                        client.sendto(b"panel" if panel_only else b"all", str(endpoint))
+                        client.sendto(b"panel" if panel_only else b"all", address)
                         return 0
                     except (FileNotFoundError, ConnectionRefusedError):
                         if time.monotonic() >= deadline:
@@ -182,7 +197,7 @@ def main():
             # Only this lock holder owns the socket and its child handles.
             endpoint.unlink(missing_ok=True)
             try:
-                server.bind(str(endpoint))
+                server.bind(address)
                 endpoint.chmod(0o600)
                 appearance_watch, context = watch_appearance(appearance_changed)
                 if screen:

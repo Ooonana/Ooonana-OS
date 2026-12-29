@@ -287,6 +287,21 @@ print("OOONANA_DOCK_WIDTH=524\\nOOONANA_DOCK_OFFSET=378" if sys.argv[-1] == "--d
         wait(lambda: len(started(":qa-first", "ooonana")) == 3, "Stale socket recovery failed")
         assert len(started(":qa-first", "ooonana-dock")) == 2
         stop(first)
+        # Linux counts encoded bytes in sun_path. Keep reload and cleanup in
+        # the same private directory even when the absolute path cannot fit.
+        deep = fixture / ("세션" * 20)
+        long_env = {**environment, "DISPLAY": ":qa-long", "XDG_RUNTIME_DIR": str(deep)}
+        digest = hashlib.sha256(b":qa-long").hexdigest()[:16]
+        endpoint = deep / "ooonana" / f"panel-{digest}.sock"
+        assert len(os.fsencode(endpoint)) >= 108
+        first = subprocess.Popen([sys.executable, "-B", str(SUPERVISOR)], env=long_env)
+        wait(lambda: len(started(":qa-long", "ooonana-dock")) == 1, "Long runtime path failed")
+        assert endpoint.is_socket() and endpoint.stat().st_mode & 0o777 == 0o600
+        subprocess.run([sys.executable, "-B", str(SUPERVISOR), "--panel-only"],
+                       env=long_env, check=True, timeout=5)
+        wait(lambda: len(started(":qa-long", "ooonana-dock")) == 2, "Long path reload failed")
+        stop(first)
+        assert not endpoint.exists() and unrelated.poll() is None
     finally:
         for process in (first, second, unrelated):
             stop(process)
