@@ -30,6 +30,8 @@ lets you try a small RISC-V system without writing to a drive.
 
 Stable promotion is pending. An installed Core version can be newer than the
 USB boot files. Package updates leave the live kernel, GRUB and initramfs alone.
+In `0.10.12.10`, the third number changes when a fresh ISO is required.
+The fourth counts compatible patches. [Version policy](docs/backend-update-policy.md#version-numbers-and-usb-compatibility)
 
 ![Earlier Ooonana desktop capture with panel, music and a flat application dock](docs/assets/ooonana-desktop-20261103.png)
 

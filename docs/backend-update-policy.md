@@ -1,5 +1,22 @@
 # Updating Core 0.10
 
+## Version numbers and USB compatibility
+
+Starting with 0.10.12.10, use `0.10.<image>.<patch>` for Core releases.
+
+- Keep the third number when an existing USB can receive the complete fix
+  through the package manager. Increment the fourth number, as in
+  `0.10.12.9` to `0.10.12.10`. A restart alone does not require a new image.
+- Increment the third number and reset the fourth to zero when the update
+  requires a freshly flashed ISO. For example, reserve `0.10.13.0` for the
+  next change that requires replacement boot files or a new live base.
+- An optional ISO refresh or stable promotion alone keeps the image number.
+  The release channel and version number are separate decisions.
+
+This is a release rule. Before publishing a new image series, test that
+clients on older USB media cannot receive incompatible packages through
+their existing feed. Document the backup and migration steps in that release.
+
 ## Review and install changes
 
 Run these commands inside Ooonana. Use the configured repositories unless
@@ -37,8 +54,7 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.12.9 is the published candidate. It updates the desktop and reporting tools
-on the existing 0.10 base. Stable promotion is a separate decision. The package builder
+Core 0.10.12.10 is a package update on the existing 0.10 base. The package builder
 records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
 Mixed APK branches fail validation. Installation and repair also reject
 payloads that conflict with the declared base.
