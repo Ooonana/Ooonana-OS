@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.11"
+VERSION="0.10.12.12"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -968,9 +968,10 @@ with_package_progress() {
 }
 
 download_file() {
-  local url out err headers wget_options wget_log reason
+  local url out err headers wget_options wget_log reason http_status optional
   url="$1"
   out="$2"
+  optional="${3:-}"
   err="$out.err.$$"
   headers="${TRANSFER_HEADERS:-}"
   mkdir -p "$(dirname "$out")"
@@ -981,14 +982,17 @@ download_file() {
   if have curl; then
     set --
     if [ -n "$headers" ]; then set -- -D "$headers"; fi
-    if curl -fsSL "$@" \
+    if http_status="$(curl -fsSL "$@" --write-out '%{http_code}' \
       --connect-timeout "$DOWNLOAD_CONNECT_TIMEOUT" \
       --max-time "$DOWNLOAD_MAX_TIME" \
       --retry "$DOWNLOAD_RETRIES" \
       --retry-delay 1 \
-      "$url" -o "$out" 2>"$err"; then
+      "$url" -o "$out" 2>"$err")"; then
       rm -f "$err"
       return 0
+    elif [ "$optional" = optional ] && [ "$http_status" = 404 ]; then
+      rm -f "$err" "$out"
+      return 1
     fi
   fi
   if have wget; then
@@ -1094,6 +1098,34 @@ remote_repo_cache_file() {
   printf '%s\n' "$target"
 }
 
+reuse_remote_metadata() (
+  # Only reuse an immutable generation from this exact remote. Reconstruct
+  # the publisher's identity with the local trusted key, never a remote key.
+  local cached stage key digest expected_generation
+  cached="$(resolve_repo_generation "$1")" || return 1
+  stage="$2"
+  [ -f "$cached/ORIGIN" ] && [ "$(cat "$cached/ORIGIN")" = "$3" ] || return 1
+  [ -f "$cached/index.tsv" ] && [ -f "$cached/SHA256SUMS" ] || return 1
+  expected_generation="$4"
+  set -- "$cached/SHA256SUMS" "$cached/index.tsv"
+  if [ -f "$cached/SHA256SUMS.sig" ]; then
+    key="$(repo_signature_key "$stage" "${OOONANA_REPO_KEY:-}")" || return 1
+    [ -f "$key" ] || return 1
+    set -- "$@" "$cached/SHA256SUMS.sig" "$key"
+  elif [ "${OOONANA_REQUIRE_SIGNED_REPOS:-0}" = 1 ]; then
+    return 1
+  fi
+  digest="$(cat "$@" | sha256sum)" || return 1
+  [ "${digest%% *}" = "$expected_generation" ] || return 1
+  # Stage the metadata only. The regular signature and index verification
+  # below still apply, even on a cache hit.
+  printf '%s\n' "$cached" > "$stage/.reuse" || return 1
+  cp "$cached/index.tsv" "$cached/SHA256SUMS" "$stage/" || return 1
+  if [ -f "$cached/SHA256SUMS.sig" ]; then
+    cp "$cached/SHA256SUMS.sig" "$stage/" || return 1
+  fi
+)
+
 fetch_remote_repo_metadata() {
   local repo_uri stage generation
   repo_uri="$1"
@@ -1103,10 +1135,15 @@ fetch_remote_repo_metadata() {
     case "$generation" in ''|*[!0-9a-f]*) return 1 ;; esac
     [ "${#generation}" -eq 64 ] || return 1
     repo_uri="${repo_uri%/}/generations/$generation"
+    if reuse_remote_metadata "$3" "$stage" "$repo_uri" "$generation"; then
+      printf '%s\n' "$repo_uri"
+      return 0
+    fi
+    rm -f "$stage/.reuse" "$stage/SHA256SUMS.sig"
   fi
   download_file "$(remote_repo_url "$repo_uri" index.tsv)" "$stage/index.tsv" || return 1
   download_file "$(remote_repo_url "$repo_uri" SHA256SUMS)" "$stage/SHA256SUMS" || return 1
-  download_file "$(remote_repo_url "$repo_uri" SHA256SUMS.sig)" "$stage/SHA256SUMS.sig" 2>/dev/null || true
+  download_file "$(remote_repo_url "$repo_uri" SHA256SUMS.sig)" "$stage/SHA256SUMS.sig" optional 2>/dev/null || true
   printf '%s\n' "$repo_uri"
 }
 
@@ -1117,19 +1154,46 @@ sync_remote_repo() {
   cache_dir="$(repo_cache_dir "$repo_name")"
   mkdir -p "$cache_dir/generations"
   stage="$(mktemp -d "$cache_dir/generations/.download.XXXXXX")" || return 1
-  if ! repo_uri="$(with_package_progress "${3:-}" "$stage" fetch_remote_repo_metadata "$repo_uri" "$stage")"; then
+  if ! repo_uri="$(with_package_progress "${3:-}" "$stage" fetch_remote_repo_metadata "$repo_uri" "$stage" "$cache_dir")"; then
     rm -rf "$stage"
     return 1
   fi
-  if ! verify_repo_signature "$stage" "${OOONANA_REPO_KEY:-}"; then rm -rf "$stage"; return 1; fi
   if repo_checksum_expected "$stage/SHA256SUMS" index.tsv >/dev/null 2>&1; then
     if ! verify_repo_checksum "$stage" index.tsv "${OOONANA_REPO_KEY:-}"; then rm -rf "$stage"; return 1; fi
+  else
+    if ! verify_repo_signature "$stage" "${OOONANA_REPO_KEY:-}"; then rm -rf "$stage"; return 1; fi
   fi
   generation="$( { cat "$stage/index.tsv" "$stage/SHA256SUMS"; [ ! -f "$stage/SHA256SUMS.sig" ] || cat "$stage/SHA256SUMS.sig"; printf '%s\n' "$repo_uri"; } | sha256sum | awk '{print $1}')"
   printf '%s\n' "$repo_uri" >"$stage/ORIGIN"
   chmod 0600 "$stage/ORIGIN"
   final="$cache_dir/generations/$generation"
-  if [ -d "$final" ]; then rm -rf "$stage"; else mv "$stage" "$final"; fi
+  if [ -f "$stage/.reuse" ]; then
+    # Keep a previously repaired snapshot instead of generating a fresh
+    # repair directory on every update while the broken one is retained.
+    local reused
+    reused="$(cat "$stage/.reuse")"
+    if [ -f "$cache_dir/CURRENT" ] && [ "$reused" = "$(resolve_repo_generation "$cache_dir")" ]; then
+      final="$reused"
+      generation="${final##*/}"
+    fi
+    rm -f "$stage/.reuse"
+  fi
+  # A damaged local snapshot can have the right directory name. Never throw
+  # away a fresh verified download in favour of corrupt or missing metadata.
+  if [ -d "$final" ]; then
+    local entry
+    for entry in index.tsv SHA256SUMS SHA256SUMS.sig ORIGIN; do
+      if [ ! -f "$stage/$entry" ] && [ ! -e "$final/$entry" ]; then continue; fi
+      if [ ! -f "$stage/$entry" ] || [ ! -f "$final/$entry" ] ||
+         [ "$(sha256_file "$stage/$entry")" != "$(sha256_file "$final/$entry")" ]; then
+        generation="$(printf '%s\n' "$stage" | sha256sum | awk '{print $1}')"
+        final="$cache_dir/generations/$generation"
+        [ ! -e "$final" ] || return 1
+        break
+      fi
+    done
+  fi
+  if [ -d "$final" ]; then rm -rf "$stage"; else mv "$stage" "$final" || return 1; fi
   printf '%s\n' "$generation" >"$cache_dir/CURRENT.tmp.$$"
   replace_file "$cache_dir/CURRENT.tmp.$$" "$cache_dir/CURRENT"
   printf '%s\n' "$final"
@@ -2470,6 +2534,26 @@ select_best_index_entries() {
   rm -f "$ordered"
 }
 
+prune_older_mirror_rows() {
+  # Input: id, installed, offered. A newer base can have hundreds of
+  # strictly older mirror rows. Only skip plain equal-shape APK numbers
+  # where both comparators agree. Keep all other rows (including missing
+  # index entries) for the full comparator and package-file fallback.
+  LC_ALL=C awk -F '\t' '
+    function older(a,b,    x,y,n,i) {
+      if (a !~ /^[0-9]+([.][0-9]+)*-r[0-9]+$/ || b !~ /^[0-9]+([.][0-9]+)*-r[0-9]+$/) return 0
+      n=split(a,x,/[.]|-r/)
+      if (n != split(b,y,/[.]|-r/)) return 0
+      for (i=1; i<=n; i++) {
+        if (length(x[i])>9 || length(y[i])>9 || x[i] ~ /^0./ || y[i] ~ /^0./) return 0
+      }
+      for (i=1; i<=n; i++) if (x[i]+0 != y[i]+0) return x[i]+0 > y[i]+0
+      return 0
+    }
+    NF != 3 || !older($2,$3)
+  ' "$1"
+}
+
 write_installed_versions() (
   for file do
     [ -f "$file" ] || continue
@@ -2502,7 +2586,8 @@ print_update_candidates() (
       ($2 in installed) && ($3 "" != installed[$2] "") && !seen[$2,$3]++ {
         print $2, installed[$2], $3
       }
-    ' "$installed" "$index" > "$differing"
+    ' "$installed" "$index" > "$stage/mirror.tsv"
+    prune_older_mirror_rows "$stage/mirror.tsv" > "$differing"
     while IFS="$tab" read -r id old_version new_version; do
       if version_is_newer "$old_version" "$new_version"; then
         printf '%s\t%s\n' "$id" "$old_version"
@@ -3227,7 +3312,8 @@ shortlist_upgrades() (
       FILENAME == ARGV[1] { if (!($1 in indexed)) indexed[$1] = $2; next }
       $1 in indexed { if (indexed[$1] "" != $2 "") print $1 "\t" $2 "\t" indexed[$1]; next }
       { print $1 }
-    ' "$index" "$stage/installed.tsv" > "$snapshot/check.tsv"
+    ' "$index" "$stage/installed.tsv" > "$snapshot/mirror.tsv"
+    prune_older_mirror_rows "$snapshot/mirror.tsv" > "$snapshot/check.tsv"
     while IFS='	' read -r id old offered; do
       if [ -n "$offered" ]; then
         version_is_newer "$old" "$offered" || continue

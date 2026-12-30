@@ -26,11 +26,11 @@ lets you try a small RISC-V system without writing to a drive.
 | --- | --- | --- |
 | [Public USB download](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1) | 0.10.12.1 candidate | Download both parts and the checksum. [Join and verify them](docs/rufus-usb.md#download-and-verify) before flashing. |
 | Existing 0.10 installation, WSL or persistent USB | Depends on the enabled sources | Run `ooonana version` and review available updates below. |
-| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.12.11 Clear Glass candidate | The local 0.10.12.8 ISO passed automated BIOS, UEFI and service checks. [Physical USB tests remain](docs/release-readiness.md). |
+| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.12.12 performance candidate | The local 0.10.12.8 ISO passed automated BIOS, UEFI and service checks. [Physical USB tests remain](docs/release-readiness.md). |
 
 Stable promotion is pending. An installed Core version can be newer than the
 USB boot files. Package updates leave the live kernel, GRUB and initramfs alone.
-In `0.10.12.11`, the third number changes when a fresh ISO is required.
+In `0.10.12.12`, the third number changes when a fresh ISO is required.
 The fourth counts compatible patches. [Version policy](docs/backend-update-policy.md#version-numbers-and-usb-compatibility)
 
 ![Earlier Ooonana desktop capture with panel, music and a flat application dock](docs/assets/ooonana-desktop-20261103.png)
@@ -74,6 +74,10 @@ Use `ooonana upgrade ooonana-core` for a targeted Core update. Check
 `ooonana update-status` for any restart requirement. The same workflow is
 available in **Settings → System → Open Updates**. Normal Live loses upgrades
 when you reboot. [Update policy and recovery](docs/backend-update-policy.md)
+
+Core 0.10.12.12 reuses verified package metadata on repeat refreshes, skips
+hidden Task Manager scans, and trims audio indicator memory. The nested WSL
+desktop uses a lighter blur. [Performance checks](docs/current-work.md)
 
 Core 0.10.12.11 reduces CPU use during Clear Glass window moves and resizes.
 The moving window keeps its tint and transparency. Background blur returns

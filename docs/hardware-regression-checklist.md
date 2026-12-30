@@ -1,6 +1,6 @@
 # Hardware regression gate
 
-## USB test order for the 0.10.12.8 image and Core 0.10.12.11
+## USB test order for the 0.10.12.8 image and Core 0.10.12.12
 
 Keep the USB connected until shutdown finishes. Leave the installer and
 unrelated drives alone. If the expected saved storage is missing, stop
@@ -18,7 +18,9 @@ before creating, formatting or repairing anything.
    Review the plan, then run `ooonana upgrade` if needed. Reboot into
    Persistent USB. Verify `ooonana version`, the saved file, a changed
    setting and Wi-Fi reconnect. Repeat the dry run to check for pending
-   packages. The Core update leaves the boot image and kernel unchanged.
+   packages. Repeat the refresh and confirm unchanged sources use the cache.
+   Minimize Task Manager, then restore it and check that CPU readings resume.
+   The Core update leaves the boot image and kernel unchanged.
 4. **Clear Glass and windows.** Compare Clear Glass, Graphite and Paper
    at the same resolution. Drag and resize Settings and Chromium for
    ten seconds each over wallpaper and another window. Note stutter,

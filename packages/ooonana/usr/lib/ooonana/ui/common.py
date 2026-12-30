@@ -378,12 +378,76 @@ def apply_theme():
         window.queue_draw()
 
 
+class _X11Visibility:
+    """Check ancestor map state too. i3 can hide the frame without iconifying GTK."""
+
+    def __init__(self, display):
+        import ctypes as c
+
+        # Use a private XCB connection. In particular, do not replace GTK's
+        # process-wide X error handler when a window disappears during a read.
+        class Cookie(c.Structure):
+            _fields_ = [("sequence", c.c_uint)]
+
+        class Attributes(c.Structure):
+            # Fixed X11 GetWindowAttributes reply through map_state.
+            _fields_ = [("header", c.c_ubyte * 26), ("map_state", c.c_ubyte)]
+
+        lib = self.lib = c.CDLL("libxcb.so.1")
+        lib.xcb_connect.argtypes = [c.c_char_p, c.c_void_p]
+        lib.xcb_connect.restype = c.c_void_p
+        lib.xcb_connection_has_error.argtypes = [c.c_void_p]
+        lib.xcb_disconnect.argtypes = [c.c_void_p]
+        lib.xcb_disconnect.restype = None
+        lib.xcb_get_window_attributes.argtypes = [c.c_void_p, c.c_uint32]
+        lib.xcb_get_window_attributes.restype = Cookie
+        lib.xcb_get_window_attributes_reply.argtypes = [c.c_void_p, Cookie, c.c_void_p]
+        lib.xcb_get_window_attributes_reply.restype = c.POINTER(Attributes)
+        self.free = c.CDLL(None).free
+        self.free.argtypes = [c.c_void_p]
+        self.free.restype = None
+        self.connection = lib.xcb_connect(os.fsencode(display.get_name()), None)
+        if not self.connection or lib.xcb_connection_has_error(self.connection):
+            if self.connection:
+                lib.xcb_disconnect(self.connection)
+            raise OSError("X11 visibility query unavailable")
+        display.connect("closed", self.close)
+
+    def close(self, *_args):
+        if self.connection:
+            self.lib.xcb_disconnect(self.connection)
+            self.connection = None
+
+    def viewable(self, window):
+        if not self.connection:
+            return True
+        request = self.lib.xcb_get_window_attributes(self.connection, window.get_xid())
+        reply = self.lib.xcb_get_window_attributes_reply(self.connection, request, None)
+        if not reply:
+            return True
+        try:
+            return reply.contents.map_state == 2  # IsViewable
+        finally:
+            self.free(reply)
+
+
 def window_is_visible(widget):
     """Skip periodic backend reads while the window is hidden or minimized."""
     if not widget.get_mapped():
         return False
     window = widget.get_window()
-    return window is not None and not (window.get_state() & Gdk.WindowState.ICONIFIED)
+    if window is None or window.get_state() & Gdk.WindowState.ICONIFIED:
+        return False
+    if not isinstance(window, GdkX11.X11Window):
+        return True
+    display = window.get_display()
+    if not hasattr(display, "_ooonana_visibility"):
+        try:
+            display._ooonana_visibility = _X11Visibility(display)
+        except (OSError, AttributeError, ImportError):
+            display._ooonana_visibility = None
+    probe = display._ooonana_visibility
+    return probe is None or probe.viewable(window)
 
 
 def is_wsl_session():

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Indexed queries and upgrades retain checksum, signature and source behavior."""
 import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import socket
 import subprocess
 import tarfile
 import tempfile
+import threading
 
 root = Path(__file__).resolve().parents[1]
 cli = root / "packages/ooonana/usr/bin/ooonana"
@@ -100,6 +102,73 @@ with tempfile.TemporaryDirectory(prefix="ooonana-query-") as temporary:
     query("update")
     assert "3.0" in query("list")
     assert not list(work.glob("ooonana-checksums.*"))
+
+    # A warm signed generation needs only CURRENT. A corrupted cache or a
+    # different generation must go back through the full verification path.
+    requests = []
+    def generation():
+        return hashlib.sha256(b"".join((other / name).read_bytes() for name in
+                                      ("SHA256SUMS", "index.tsv", "SHA256SUMS.sig", "repo.pub"))).hexdigest()
+
+    class Mirror(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            requests.append(self.path)
+            pointer = generation()
+            if self.path == "/CURRENT":
+                data = (pointer + "\n").encode()
+            elif self.path.startswith("/generations/" + pointer + "/"):
+                name = self.path.rsplit("/", 1)[-1]
+                if name not in ("index.tsv", "SHA256SUMS", "SHA256SUMS.sig", "beta.pkg"):
+                    self.send_error(404)
+                    return
+                data = (other / name).read_bytes()
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with HTTPServer(("127.0.0.1", 0), Mirror) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        remote = sources / "mirror.repo"
+        remote.write_text(f'OOONANA_REPO_NAME="mirror"\nOOONANA_REPO_URI="http://127.0.0.1:{server.server_port}"\n'
+                          f'OOONANA_REPO_KEY="{public}"\n')
+        base = cache / "repos/mirror"
+        def active():
+            return base / "generations" / (base / "CURRENT").read_text().strip()
+        try:
+            query("update")
+            assert (active() / "SHA256SUMS.sig").is_file()
+            requests.clear()
+            query("update")
+            assert requests == ["/CURRENT"], requests
+            (active() / "index.tsv").write_text("damaged")
+            requests.clear()
+            query("update")
+            assert any(path.endswith("/index.tsv") for path in requests), requests
+            assert (active() / "index.tsv").read_bytes() == (other / "index.tsv").read_bytes()
+            repaired = active()
+            requests.clear()
+            query("update")
+            assert active() == repaired and requests == ["/CURRENT"], requests
+            original = (other / "beta.pkg").read_bytes()
+            (other / "beta.pkg").write_bytes(original.replace(b"3.0", b"3.1"))
+            indexer.index(other, key)
+            query("update")
+            assert b"3.1" in (active() / "index.tsv").read_bytes()
+            (other / "beta.pkg").write_bytes(original)
+            indexer.index(other, key)
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+            remote.unlink()
+    query("update")
 
     # The merged display cache stays stale until update. Upgrade must use the
     # current indexes and skip per-package lookups for unchanged packages.

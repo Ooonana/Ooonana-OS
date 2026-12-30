@@ -107,7 +107,8 @@ def main(label, filename, header_path, result_path):
     try:
         while True:
             now = time.monotonic()
-            sizes = tuple(file_size(path) for path in paths)
+            cached = not headers and (payload / ".reuse").exists()
+            sizes = tuple(file_size(path) if not cached or path.name == "current" else 0 for path in paths)
             received = sum(size - old if size >= old else size for size, old in zip(sizes, previous_sizes))
             speed = received / max(0.01, now - previous_time) if frame else 0
             total = content_length(headers) if headers else None
@@ -127,6 +128,8 @@ def main(label, filename, header_path, result_path):
         if headers:
             draw(f"Downloaded {label}", frame, size=size, total=size or 1, speed=speed)
             sys.stderr.write("\n")
+        elif (payload / ".reuse").exists():
+            print(f"Unchanged {label}  using cached metadata", file=sys.stderr)
         else:
             print(f"Fetched {label}  {size / 1024:.1f} KiB  {speed / 1024:.1f} KiB/s", file=sys.stderr)
 

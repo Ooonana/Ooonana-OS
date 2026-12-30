@@ -16,7 +16,8 @@ compare_files() {
 [[ "$(compare 1.9 1.10)" == '<' ]]
 [[ "$(compare 0.10.12.9 0.10.12.10)" == '<' ]]
 [[ "$(compare 0.10.12.10 0.10.12.11)" == '<' ]]
-[[ "$(compare 0.10.12.11 0.10.13.0)" == '<' ]]
+[[ "$(compare 0.10.12.11 0.10.12.12)" == '<' ]]
+[[ "$(compare 0.10.12.12 0.10.13.0)" == '<' ]]
 [[ "$(compare 2.0-r9 2.0-r10)" == '<' ]]
 [[ "$(compare '1.0~rc1' 1.0)" == '<' ]]
 [[ "$(compare 1.0 1.0a)" == '<' ]]
@@ -24,6 +25,12 @@ compare_files() {
 [[ "$(compare 100000000000000000001 100000000000000000000)" == '>' ]]
 eval "$(sed -n '/^version_order_script() {$/,/^}$/p' "$CLI")"
 eval "$(sed -n '/^version_compare() {$/,/^}$/p' "$CLI")"
+eval "$(sed -n '/^prune_older_mirror_rows() {$/,/^}$/p' "$CLI")"
+printf 'leading\t1.02-r0\t1.1-r0\nsuffix\t2.0_rc1-r1\t1.0-r2\nmissing\nnew\t3.7-r2\t3.7-r10\nlong\t1111111111-r1\t1-r1\nshape\t2.1-r0\t1.0.1-r1\n' >"$work/keep"
+cp "$work/keep" "$work/mirror"
+printf 'older\t3.10-r0\t3.9-r17\nrevision\t1.0.0-r13\t1.0.0-r9\n' >>"$work/mirror"
+prune_older_mirror_rows "$work/mirror" >"$work/pruned"
+compare_files "$work/keep" "$work/pruned"
 eval "$(sed -n '/^version_is_newer() {$/,/^}$/p' "$CLI")"
 eval "$(sed -n '/^select_best_index_entries() {$/,/^}$/p' "$CLI")"
 SCRIPT_DIR="$ROOT/packages/ooonana/usr/bin"

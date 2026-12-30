@@ -1,5 +1,28 @@
 # Current work and Core patch notes
 
+## Core 0.10.12.12 performance checks
+
+- On a nested Ooonana i3 desktop, a minimized Task Manager continued
+  sampling because its frame was hidden while GTK still reported it mapped.
+  The shared X11 visibility check also covers Music and Notifications.
+  During ten seconds in the scratchpad, Task Manager went from 1,476 read
+  calls to zero and resumed sampling on restore. The normal sampling
+  interval is unchanged.
+- Xephyr needs full repaints to avoid stale menus. With Task Manager open
+  at 1280 × 800, two 14-second samples measured Xephyr at 15.57% of one
+  core with the old blur and 9.00% with the smaller filter. These are
+  short software rendering measurements. The physical compositor keeps
+  its original blur and damage tracking.
+- The audio label listens to Pulse and ALSA streams without loading GIO.
+  Tests use disposable event streams and cover burst filtering, disconnect,
+  fallback, reconnection and child cleanup. Actual device routing needs USB testing.
+- A repeat refresh checks CURRENT for each remote. The client reconstructs
+  the generation ID using local metadata and the configured public key,
+  verifies the normal signature and index rules, and downloads metadata on
+  a miss. It stops retrying a missing optional signature after HTTP 404.
+  A narrow numeric filter skips older mirror entries. Ambiguous versions and
+  all possible upgrades still go through the full comparator.
+
 ## December 30, 2026
 
 Core 0.10.12.10 is published on the signed candidate feed. Ooonana WSL

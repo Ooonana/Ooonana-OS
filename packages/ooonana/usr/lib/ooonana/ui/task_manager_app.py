@@ -222,9 +222,13 @@ class MetricCard(Gtk.Box):
         self.pack_start(self.chart, True, True, 0)
 
     def update(self, text: str, sample: float | None) -> None:
-        self.value.set_text(text)
-        self.value.set_tooltip_text(text)
-        self.value.get_accessible().set_description(text)
+        if self.value.get_text() != text:
+            self.value.set_text(text)
+            self.value.set_tooltip_text(text)
+            self.value.get_accessible().set_description(text)
+        # Constant history still needs to advance until old peaks scroll out.
+        changed = sample is not None and (len(self.history) < self.history.maxlen
+                  or any(value != max(0.0, sample) for value in self.history))
         if sample is not None:
             self.history.append(max(0.0, sample))
         else:
@@ -232,8 +236,11 @@ class MetricCard(Gtk.Box):
         self.progress.set_visible(sample is not None)
         self.chart.set_visible(sample is not None)
         peak = 100.0 if self.percent_scale else max(1.0, max(self.history, default=0.0))
-        self.progress.set_fraction(min(1.0, max(0.0, (sample or 0.0) / peak)))
-        self.chart.queue_draw()
+        fraction = min(1.0, max(0.0, (sample or 0.0) / peak))
+        if self.progress.get_fraction() != fraction:
+            self.progress.set_fraction(fraction)
+        if changed:
+            self.chart.queue_draw()
 
     def draw_chart(self, area: Gtk.DrawingArea, cr) -> bool:
         width = area.get_allocated_width()
@@ -284,6 +291,7 @@ class TaskManagerWindow(Gtk.Window):
         self.confirming = False
         self.refresh_timer = 0
         self.sampling = False
+        self.waiting_for_view = True
         self.layout_key = None
 
         root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -318,8 +326,14 @@ class TaskManagerWindow(Gtk.Window):
         self.connect("size-allocate", self.resized)
         self.resized(self, self.get_default_size())
         self.connect("destroy", self.on_destroy)
-        self.connect("map", lambda *_: self.refresh())
+        self.connect("map-event", self.resume_if_visible)
+        self.connect("focus-in-event", self.resume_if_visible)
         self.refresh_timer = GLib.timeout_add_seconds(2, self.refresh)
+
+    def resume_if_visible(self, *_args):
+        if self.waiting_for_view:
+            self.refresh()
+        return False
 
     def page_changed(self, *_args) -> None:
         self.page_picker.set_active_id(self.stack.get_visible_child_name())
@@ -461,8 +475,12 @@ class TaskManagerWindow(Gtk.Window):
         visible, total = len(self.filtered), len(self.store)
         query = bool(self.search.get_text().strip())
         count = f"{visible} of {total} tasks" if query else f"{total} task" + ("" if total == 1 else "s")
-        self.process_summary.set_text(count + "  •  Click headers to sort  •  Ctrl+C copies details")
-        self.process_empty.set_text("No matching tasks. Clear search to show all." if query else "No tasks available. Refresh to retry.")
+        summary = count + "  •  Click headers to sort  •  Ctrl+C copies details"
+        if self.process_summary.get_text() != summary:
+            self.process_summary.set_text(summary)
+        empty = "No matching tasks. Clear search to show all." if query else "No tasks available. Refresh to retry."
+        if not visible and self.process_empty.get_text() != empty:
+            self.process_empty.set_text(empty)
         self.process_empty.set_visible(visible == 0)
 
     @staticmethod
@@ -640,6 +658,7 @@ class TaskManagerWindow(Gtk.Window):
 
     def refresh(self) -> bool:
         page = self.visible_page()
+        self.waiting_for_view = page is None
         if page is None or self.sampling:
             return not self.closed
         self.sampling = True

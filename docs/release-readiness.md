@@ -1,4 +1,4 @@
-# Core 0.10.12.11 Clear Glass candidate and 0.10.12.8 ISO checks
+# Core 0.10.12.12 performance candidate and 0.10.12.8 ISO checks
 
 **December 30, 2026 · Local ISO verified · Physical testing and stable promotion pending**
 
@@ -7,9 +7,11 @@ checksum are in `C:\Ooonana\ooonana-os\release-current`. The
 [published USB candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1)
 has a different version and checksum.
 
-Core 0.10.12.11 reduces Clear Glass rendering work and includes the
+Core 0.10.12.12 improves package refreshes, hidden-window sampling and the
+audio indicator. It includes the Clear Glass window motion optimization,
+the
 [0.10.12.10 recovery fixes](#core-0101210-recovery-candidate) and
-includes the [0.10.12.9 performance improvements](preboot-performance.md).
+the [0.10.12.9 performance improvements](preboot-performance.md).
 The image below boots 0.10.12.8 before updates. Use Persistent USB to
 retain upgrades. See [version numbers and USB compatibility](backend-update-policy.md#version-numbers-and-usb-compatibility).
 
@@ -33,6 +35,13 @@ retain upgrades. See [version numbers and USB compatibility](backend-update-poli
 - Signed generation `b62bf853f1502ed32c141f1a1af7090d4716410d0e48a8b01de502df11d911cd`
 - Portable input digest `58920ea6856499f8975b0ad9613012fa04270722885c8282cd791bb2ae54df0e`
 - Final local ISO, 2,685,210,624 bytes, SHA-256 `0d83064e7f0ec0f55d68c9cb27993ff02977e95a2c84aafad06574c5593d609c`
+
+## Core 0.10.12.12 performance candidate
+
+Upgrade an installed or persistent 0.10 desktop with `ooonana update && ooonana upgrade`.
+Restart the desktop to replace running indicators and the compositor.
+The cached refresh appears on the next `ooonana update` after installation.
+Check [measurements and limitations](current-work.md) before physical testing.
 
 ## Core 0.10.12.11 Clear Glass candidate
 

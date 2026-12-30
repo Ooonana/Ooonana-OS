@@ -5,8 +5,6 @@ import signal
 import subprocess
 import sys
 
-import gi
-from gi.repository import Gio, GLib
 
 
 NETWORK_MANAGER = "org.freedesktop.NetworkManager"
@@ -24,9 +22,8 @@ def query(command):
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
 
 
-class Label:
-    def __init__(self, kind, command, loop):
-        self.kind = kind
+class WifiLabel:
+    def __init__(self, command, loop):
         self.command = command
         self.loop = loop
         self.pending = False
@@ -41,9 +38,7 @@ class Label:
         self.pending = False
         result = query([self.command])
         text = result.stdout.decode("utf-8", "replace").partition("\n")[0].rstrip("\r")
-        if self.kind == "audio" and text.endswith(" --"):
-            text = ""
-        if self.kind == "wifi" and not text:
+        if not text:
             text = "\uf1eb --"
         if text != self.last:
             self.last = text
@@ -107,109 +102,114 @@ class WifiEvents:
             GLib.source_remove(self.retry)
 
 
-class EventStream:
-    def __init__(self, command, received, lost):
-        launcher = Gio.SubprocessLauncher.new(
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
-        launcher.setenv("LC_ALL", "C", True)
-        self.process = launcher.spawnv(command)
-        self.reader = Gio.DataInputStream.new(self.process.get_stdout_pipe())
-        self.cancel = Gio.Cancellable()
-        self.received = received
-        self.lost = lost
-        self.read()
+def watch_audio(command):
+    """One poll loop for Pulse/ALSA streams. Audio has no GLib or DBus dependency."""
+    import select
+    import time
 
-    def read(self):
-        self.reader.read_line_async(GLib.PRIORITY_DEFAULT, self.cancel, self.line_ready)
+    pulse, alsa = shutil.which("pactl"), shutil.which("alsactl")
+    poll = select.poll()
+    output = sys.stdout.fileno()
+    poll.register(output, select.POLLHUP | select.POLLERR)
+    child = None
+    using_pulse = False
+    buffer = b""
+    retry = refresh = 0.0
+    last = None
 
-    def line_ready(self, reader, result):
-        if self.cancel.is_cancelled():
-            return
-        try:
-            line, _length = reader.read_line_finish_utf8(result)
-        except GLib.Error:
-            line = None
-        if line is None:
-            self.close()
-            self.lost()
-            return
-        self.received(line)
-        self.read()
+    def close():
+        nonlocal child, buffer
+        if child is not None:
+            poll.unregister(child.stdout)
+            child.stdout.close()
+            if child.poll() is None:
+                child.kill()
+            child.wait()
+            child = None
+        buffer = b""
 
-    def close(self):
-        self.cancel.cancel()
-        self.process.force_exit()
+    def connect(*, fallback=False):
+        nonlocal child, retry, using_pulse
+        ready = not fallback and pulse and query([pulse, "info"]).returncode == 0
+        retry = None
+        if not ready and pulse:
+            retry = time.monotonic() + RECONNECT_SECONDS
+        if child is not None and not ready:
+            return False  # Keep the active ALSA monitor without resampling.
+        close()
+        for program, option in ((pulse if ready else None, "subscribe"), (alsa, "monitor")):
+            if not program:
+                continue
+            try:
+                child = subprocess.Popen([program, option], env=dict(os.environ, LC_ALL="C"),
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL)
+            except OSError:
+                retry = time.monotonic() + RECONNECT_SECONDS
+                continue
+            using_pulse = option == "subscribe"
+            poll.register(child.stdout, select.POLLIN)
+            break
+        return True
+
+    def stop(*_args):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        while True:
+            if retry is not None and time.monotonic() >= retry:
+                if connect():
+                    refresh = time.monotonic() + 0.15
+            if refresh is not None and time.monotonic() >= refresh:
+                refresh = None
+                text = query([command]).stdout.decode("utf-8", "replace").partition("\n")[0].rstrip("\r")
+                if text.endswith(" --"):
+                    text = ""
+                if text != last:
+                    print(text, flush=True)
+                    last = text
+            deadline = min((t for t in (retry, refresh) if t is not None), default=None)
+            delay = None if deadline is None else max(0, int((deadline - time.monotonic()) * 1000) + 1)
+            for fd, _ in poll.poll(delay):
+                if fd == output:
+                    return
+                chunk = os.read(fd, 16384)
+                if not chunk:
+                    close()
+                    # Fall back immediately on Pulse loss. Avoid spinning on
+                    # a missing ALSA device or a server that closes subscribe.
+                    if using_pulse:
+                        connect(fallback=True)
+                    else:
+                        retry = time.monotonic() + RECONNECT_SECONDS
+                    refresh = time.monotonic() + 0.15
+                    continue
+                *lines, buffer = (buffer + chunk).split(b"\n")
+                buffer = buffer[:4096]
+                if refresh is None and any(audio_event(line, using_pulse) for line in lines):
+                    refresh = time.monotonic() + 0.15
+    except BrokenPipeError:
+        sys.stdout = None
+    finally:
+        close()
 
 
-class AudioEvents:
-    def __init__(self, changed):
-        self.changed = changed
-        self.pactl = shutil.which("pactl")
-        self.alsactl = shutil.which("alsactl")
-        self.pulse = self.alsa = None
-        self.retry = 0
-        self.connect()
-
-    @staticmethod
-    def open_stream(command, received, lost):
-        try:
-            return EventStream(command, received, lost)
-        except GLib.Error:
-            return None
-
-    def reconnect_later(self):
-        if not self.retry and (self.pactl or (self.alsactl and self.alsa is None)):
-            self.retry = GLib.timeout_add_seconds(RECONNECT_SECONDS, self.connect)
-
-    def connect(self):
-        self.retry = 0
-        if self.pactl and query([self.pactl, "info"]).returncode == 0:
-            self.pulse = self.open_stream([self.pactl, "subscribe"], self.pulse_event, self.pulse_lost)
-        if self.pulse:
-            if self.alsa:
-                self.alsa.close()
-                self.alsa = None
-            self.changed()
-        else:
-            self.watch_alsa()
-            self.reconnect_later()
-        return GLib.SOURCE_REMOVE
-
-    def pulse_event(self, line):
-        # Each snapshot creates its own Pulse client events. Read only events
-        # that can change the default route or the visible sink state.
-        facility = line.partition(" on ")[2].partition(" #")[0]
-        if line.startswith("Event '") and facility in ("sink", "server", "card"):
-            self.changed()
-
-    def watch_alsa(self):
-        if self.alsa is None and self.alsactl:
-            self.alsa = self.open_stream([self.alsactl, "monitor"], self.alsa_event, self.alsa_lost)
-
-    def alsa_event(self, line):
-        if line.startswith("node "):
-            self.changed()
-
-    def pulse_lost(self):
-        self.pulse = None
-        self.watch_alsa()
-        self.reconnect_later()
-        self.changed()
-
-    def alsa_lost(self):
-        self.alsa = None
-        self.reconnect_later()
-        self.changed()
-
-    def close(self):
-        if self.retry:
-            GLib.source_remove(self.retry)
-        for stream in (self.pulse, self.alsa):
-            if stream:
-                stream.close()
+def audio_event(line, pulse):
+    if not pulse:
+        return line.startswith(b"node ")
+    # Ignore the client events caused by our own volume queries.
+    return line.startswith(b"Event '") and line.partition(b" on ")[2].partition(b" #")[0] in (
+        b"sink", b"server", b"card")
 
 
 def main(kind, command):
+    if kind == "audio":
+        return watch_audio(command)
+    global Gio, GLib
+    import gi
+    from gi.repository import Gio, GLib
     loop = GLib.MainLoop()
     try:
         gi.require_version("GLibUnix", "2.0")
@@ -227,8 +227,8 @@ def main(kind, command):
     # A crashed bar may close the pipe without signaling its script.
     GLib.io_add_watch(sys.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_ERR | GLib.IO_HUP,
                       stop)
-    label = Label(kind, command, loop)
-    watcher = WifiEvents(label.changed) if kind == "wifi" else AudioEvents(label.changed)
+    label = WifiLabel(command, loop)
+    watcher = WifiEvents(label.changed)
     try:
         label.changed()
         loop.run()
