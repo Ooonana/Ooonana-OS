@@ -96,7 +96,7 @@ stock_wsl_policy() {
   generated_digest="$(file_digest "$work/compositor.conf")" || return 1
   # Earlier stock copies are recognized by their complete contents.
   case "$(file_digest "$wsl_config")" in
-    "$generated_digest"|20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c)
+    "$generated_digest"|20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c|eef3d0b55873d4a34b14795ebd363fcf952c0f12783d58774262ddd7720108a7)
       return 0 ;;
   esac
   return 1

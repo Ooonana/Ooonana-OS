@@ -1,13 +1,14 @@
-# Core 0.10.12.10 recovery candidate and 0.10.12.8 ISO checks
+# Core 0.10.12.11 Clear Glass candidate and 0.10.12.8 ISO checks
 
-**December 29, 2026 · Local ISO verified · Physical testing and stable promotion pending**
+**December 30, 2026 · Local ISO verified · Physical testing and stable promotion pending**
 
 The full-i3 build finished on December 27. The local ISO and matching
 checksum are in `C:\Ooonana\ooonana-os\release-current`. The
 [published USB candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1)
 has a different version and checksum.
 
-Core 0.10.12.10 delivers the recovery fixes through the package manager and
+Core 0.10.12.11 reduces Clear Glass rendering work and includes the
+[0.10.12.10 recovery fixes](#core-0101210-recovery-candidate) and
 includes the [0.10.12.9 performance improvements](preboot-performance.md).
 The image below boots 0.10.12.8 before updates. Use Persistent USB to
 retain upgrades. See [version numbers and USB compatibility](backend-update-policy.md#version-numbers-and-usb-compatibility).
@@ -32,6 +33,15 @@ retain upgrades. See [version numbers and USB compatibility](backend-update-poli
 - Signed generation `b62bf853f1502ed32c141f1a1af7090d4716410d0e48a8b01de502df11d911cd`
 - Portable input digest `58920ea6856499f8975b0ad9613012fa04270722885c8282cd791bb2ae54df0e`
 - Final local ISO, 2,685,210,624 bytes, SHA-256 `0d83064e7f0ec0f55d68c9cb27993ff02977e95a2c84aafad06574c5593d609c`
+
+## Core 0.10.12.11 Clear Glass candidate
+
+Moving or resizing a floating window pauses its background blur. The tint,
+opacity and other windows stay in place. See the [paired drag measurements](current-work.md)
+and the [physical GPU checklist](hardware-regression-checklist.md).
+Use `ooonana update && ooonana upgrade` and restart the desktop so both
+Picom and the window controls use the new rules. A customized Picom policy
+is preserved. Review any `.ooonana-new` files before merging local changes.
 
 ## Core 0.10.12.10 recovery candidate
 

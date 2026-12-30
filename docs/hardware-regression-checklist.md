@@ -1,5 +1,45 @@
 # Hardware regression gate
 
+## USB test order for the 0.10.12.8 image and Core 0.10.12.11
+
+Keep the USB connected until shutdown finishes. Leave the installer and
+unrelated drives alone. If the expected saved storage is missing, stop
+before creating, formatting or repairing anything.
+
+1. **Normal Live.** Check GRUB, desktop startup and the display. Take the
+   idle sample below after two minutes. Check that unrelated drives have
+   no writable mounts. Create a uniquely named temporary file in Home.
+   Shut down from the Power menu and confirm the laptop powers off.
+2. **Persistent USB.** Run `ooonana-persistence status` and `df -h /`.
+   Confirm the expected USB store is active and writable with space
+   available. The temporary file from Normal Live should be absent.
+   Check an existing saved file and create a new small test file.
+3. **Update and restart.** Connect Wi-Fi. Run `ooonana update && ooonana upgrade --dry-run`.
+   Review the plan, then run `ooonana upgrade` if needed. Reboot into
+   Persistent USB. Verify `ooonana version`, the saved file, a changed
+   setting and Wi-Fi reconnect. Repeat the dry run to check for pending
+   packages. The Core update leaves the boot image and kernel unchanged.
+4. **Clear Glass and windows.** Compare Clear Glass, Graphite and Paper
+   at the same resolution. Drag and resize Settings and Chromium for
+   ten seconds each over wallpaper and another window. Note stutter,
+   CPU use and whether blur returns after release. Check panel, dock,
+   right-click, minimize, exact restore, fullscreen and workspace changes.
+   Compare with Core 0.10.12.10 if you recorded a baseline before upgrading.
+5. **Devices and sleep.** Check touchpad gestures, keyboard and Korean
+   input, brightness keys and slider, Wi-Fi reconnect, Bluetooth pairing
+   and silent audio routing. Check Task Manager, memory, GPU, temperature,
+   fans and external display hotplug where available. Lock, unlock,
+   suspend, wake and recheck the devices.
+6. **Shutdown and isolation.** Shut down from Persistent USB. Record the
+   last displayed message and elapsed time if it hangs. Boot Normal Live
+   again and confirm neither test file appears. Return to Persistent USB
+   and confirm the saved file and upgraded version survived.
+
+Keep full-storage, interrupted upgrade, power-loss and restore exercises
+for a **separate disposable test copy** with a verified offline backup.
+Do not unplug the working USB while it is running. See
+[persistence safety and recovery](persistent-usb-safety.md).
+
 ## Record the image before testing
 
 Record the actual ISO SHA-256, firmware mode, Live or Persistent USB choice,

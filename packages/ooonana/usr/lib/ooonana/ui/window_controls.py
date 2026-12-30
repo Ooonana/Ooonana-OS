@@ -26,6 +26,33 @@ class XcbCookie(ctypes.Structure):
     _fields_ = [("sequence", ctypes.c_uint)]
 
 
+class GlassMotion:
+    """Use i3 geometry already collected for window controls. No idle polling."""
+    QUIET_MS = 150
+    MAX_HOLD_MS = 1000
+
+    def __init__(self):
+        self.rects = {}
+        self.moving = {}
+
+    def observe(self, rects, now):
+        # (container, XID) pairs prevent a replacement window inheriting a drag.
+        # A software compositor can take several hundred ms per blurred frame.
+        # Start on the first change instead of waiting for a second fast frame.
+        self.moving = {k: t for k, t in self.moving.items() if k in rects}
+        for key, rect in rects.items():
+            if key in self.rects and rect != self.rects[key]:
+                self.moving[key] = now
+        self.rects = rects
+
+    def settle(self, now, button_down):
+        # Only query the pointer after a quiet interval. Cap the grace period
+        # so a missed release or a stationary held button cannot strand a mark.
+        if self.moving and now - min(self.moving.values()) >= self.QUIET_MS:
+            limit = self.MAX_HOLD_MS if button_down() else self.QUIET_MS
+            self.moving = {k: t for k, t in self.moving.items() if now - t < limit}
+
+
 class FullscreenTarget(NamedTuple):
     identifier: int
     xid: int
@@ -426,6 +453,8 @@ class Manager:
         self.fullscreen_windows = []
         self.fullscreen_timer = 0
         self.glass_clients = None
+        self.motion = GlassMotion()
+        self.motion_timer = 0
         self.glass_enabled = resolved_theme() == "glass"
         self.appearance_watch = AppearanceWatch(
             Gio, GLib, (config_path().with_name("theme"), Path("/etc/ooonana/theme")),
@@ -531,6 +560,7 @@ class Manager:
         self.xlib.XInternAtom.argtypes = [pointer, ctypes.c_char_p, integer]
         self.xlib.XInternAtom.restype = ctypes.c_ulong
         self.glass_property = self.xlib.XInternAtom(self.display, b"_OOONANA_GLASS_APP", 0)
+        self.moving_property = self.xlib.XInternAtom(self.display, b"_OOONANA_GLASS_MOVING", 0)
         self.utf8_string = self.xlib.XInternAtom(self.display, b"UTF8_STRING", 0)
         self.xcb.xcb_change_property_checked.argtypes = [pointer, ctypes.c_uint8, atom, atom, atom,
                                                        ctypes.c_uint8, atom, ctypes.c_char_p]
@@ -543,11 +573,36 @@ class Manager:
         self.xcb.xcb_flush.restype = integer
         self.glass_connection = bridge.XGetXCBConnection(self.display)
 
-    def sync_glass(self, live_clients):
+    def settle_glass(self):
+        self.motion_timer = 0
+        self.sync_glass(self.glass_clients, self.motion.rects, settle=True)
+        return False
+
+    def drag_button_down(self):
+        pointer = self.query_pointer()
+        return bool(pointer and pointer[2] & ((1 << 8) | (1 << 10)))  # buttons 1 and 3
+
+    def sync_glass(self, live_clients, rects=None, settle=False):
         if not self.glass_connection:
             return
         clients = live_clients if self.glass_enabled else {}
-        if clients == self.glass_clients:
+        if not clients and self.glass_clients == {}:
+            return
+        now = GLib.get_monotonic_time() // 1000
+        previous_motion = set(self.motion.moving)
+        self.motion.observe(rects if clients and rects else {}, now)
+        if settle:
+            self.motion.settle(now, self.drag_button_down)
+        moving = self.motion.moving.keys()
+        if moving and not self.motion_timer:
+            # Reschedule only on expiry, never for every motion event.
+            age = now - min(self.motion.moving.values())
+            delay = self.motion.QUIET_MS - age
+            self.motion_timer = GLib.timeout_add(delay if delay > 0 else self.motion.QUIET_MS, self.settle_glass)
+        elif not moving and self.motion_timer:
+            GLib.source_remove(self.motion_timer)
+            self.motion_timer = 0
+        if clients == self.glass_clients and moving == previous_motion:
             return
         # Reconcile properties from a previous service instance on first run.
         previous = live_clients if self.glass_clients is None else self.glass_clients
@@ -555,6 +610,15 @@ class Manager:
         added = clients.items() - (self.glass_clients or {}).items()
         connection = self.glass_connection
         # Discard checked replies: a client may close after the i3 snapshot.
+        # Clear stale motion marks from a previous controls process as well.
+        for _identifier, xid in (previous_motion - moving) | added | removed:
+            cookie = self.xcb.xcb_delete_property_checked(connection, xid, self.moving_property)
+            self.xcb.xcb_discard_reply(connection, cookie.sequence)
+        for _identifier, xid in moving - previous_motion:
+            cookie = self.xcb.xcb_change_property_checked(
+                connection, 0, xid, self.moving_property, self.utf8_string, 8, 1, b"1",
+            )
+            self.xcb.xcb_discard_reply(connection, cookie.sequence)
         for _identifier, xid in removed:
             cookie = self.xcb.xcb_delete_property_checked(connection, xid, self.glass_property)
             self.xcb.xcb_discard_reply(connection, cookie.sequence)
@@ -581,19 +645,25 @@ class Manager:
         if self.fullscreen_bar.get_visible():
             self.fullscreen_bar.get_window().raise_()
 
-    def follow_fullscreen_pointer(self):
-        bar = self.fullscreen_bar
-        if bar.drag_start is not None:
-            if any(target[:2] == bar.target[:2] for target in self.fullscreen_windows):
-                return True
-            bar.dismiss()
+    def query_pointer(self):
         root, child = ctypes.c_ulong(), ctypes.c_ulong()
         x, y, local_x, local_y = (ctypes.c_int() for _ in range(4))
         mask = ctypes.c_uint()
         if self.xlib.XQueryPointer(self.display, self.root, ctypes.byref(root), ctypes.byref(child),
                                   ctypes.byref(x), ctypes.byref(y), ctypes.byref(local_x),
                                   ctypes.byref(local_y), ctypes.byref(mask)):
-            target = fullscreen_at_pointer(self.fullscreen_windows, x.value, y.value,
+            return x.value, y.value, mask.value
+        return None
+
+    def follow_fullscreen_pointer(self):
+        bar = self.fullscreen_bar
+        if bar.drag_start is not None:
+            if any(target[:2] == bar.target[:2] for target in self.fullscreen_windows):
+                return True
+            bar.dismiss()
+        pointer = self.query_pointer()
+        if pointer:
+            target = fullscreen_at_pointer(self.fullscreen_windows, pointer[0], pointer[1],
                                            max(1, bar.get_scale_factor()), bar.target)
             if target:
                 bar.reveal(target)
@@ -651,10 +721,14 @@ class Manager:
             focused = set()
             live = set()
             live_xids = {}
+            glass_rects = {}
             def visit(node):
                 if node.get("window"):
                     live.add(node["id"])
                     live_xids[node["id"]] = node["window"]
+                    if (self.glass_enabled and not node.get("fullscreen_mode")
+                            and node.get("floating") in ("auto_on", "user_on")):
+                        glass_rects[node["id"], node["window"]] = node.get("rect") or {}
                 if node.get("window") and node.get("focused"):
                     focused.add(node["id"])
                 for child in node.get("nodes", []) + node.get("floating_nodes", []):
@@ -670,7 +744,7 @@ class Manager:
             self.placement_seen = live
         except (OSError, ValueError, EOFError):
             return self.clear()
-        self.sync_glass(live_xids)
+        self.sync_glass(live_xids, glass_rects)
         for identifier in set(self.controls) - set(targets):
             self.controls.pop(identifier).destroy()
         for identifier, target in targets.items():

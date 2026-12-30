@@ -34,6 +34,35 @@ for fingers, x, y, cancelled, expected in (
     assert swipe.feed(event) is None
 
 source = ast.parse((root / "packages/ooonana/usr/lib/ooonana/ui/window_controls.py").read_text())
+motion_class = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == "GlassMotion")
+motion_ns = {}
+exec(compile(ast.Module(body=[motion_class], type_ignores=[]), "glass-motion-fixture", "exec"), motion_ns)
+motion = motion_ns["GlassMotion"]()
+first, other = (10, 100), (20, 200)
+motion.observe({first: {"x": 2}, other: {"x": 25}}, 0)
+assert not motion.moving, "Initial placement should keep blur"
+motion.observe({first: {"x": 4}, other: {"x": 25}}, 400)
+assert set(motion.moving) == {first}, "Only the moving window should skip blur"
+pointer_queries = []
+motion.settle(430, lambda: pointer_queries.append(True))
+assert not pointer_queries, "Continuous motion must not query the pointer each frame"
+motion.settle(620, lambda: True)
+assert set(motion.moving) == {first}, "Slow first frames must stay responsive"
+motion.observe({first: {"x": 8}, other: {"x": 25}}, 680)
+motion.settle(829, lambda: False)
+assert set(motion.moving) == {first}
+motion.settle(830, lambda: False)
+assert not motion.moving, "Release should restore blur"
+motion.observe({first: {"x": 8, "width": 410}}, 900)
+assert set(motion.moving) == {first}
+motion.settle(1900, lambda: True)
+assert not motion.moving, "Holding a button still must not leave blur off forever"
+motion.observe({first: {"x": 9}}, 2000)
+motion.observe({(30, 100): {"x": 11}}, 2020)
+assert not motion.moving, "A reused XID must start clean"
+motion.observe({(30, 100): {"x": 15}}, 2040)
+motion.observe({}, 2050)
+assert not motion.moving and not motion.rects, "Theme change or disconnect must clear motion"
 controls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == "Controls")
 position = next(node for node in controls.body if isinstance(node, ast.FunctionDef) and node.name == "position")
 namespace = {"math": math, "WIDTH": 66}
@@ -175,7 +204,8 @@ def request(path, kind):
 namespace.update(i3_events=SimpleNamespace(socket_path=lambda: socket_name[0], request=request),
                  initial_dialog_targets=lambda *_: {}, initial_app_targets=lambda *_: {})
 owner = SimpleNamespace(controls={}, placement_seen=None, capability_path=None, control_scale=0,
-                        set_fullscreen_targets=lambda _targets: None, sync_glass=lambda _clients: None)
+                        set_fullscreen_targets=lambda _targets: None, glass_enabled=False,
+                        sync_glass=lambda _clients, _rects=None: None)
 owner.clear = lambda: namespace["clear"](owner)
 for _ in range(2):
     namespace["refresh"](owner)
@@ -194,4 +224,4 @@ namespace["activate"](SimpleNamespace(identifier=42, target_xid=101), "close")
 assert actions == [["ooonana-window-list", "--window-action", "close", "42", "--expect-xid", "101"]]
 namespace["activate"](SimpleNamespace(identifier=42, target_xid=None), "close")
 assert len(actions) == 1
-print("WINDOW_CONTROL_SCALE_OK legacy/native, 1x/2x/4x, origins, capability guards, scale changes and remap")
+print("WINDOW_CONTROL_SCALE_OK legacy/native, 1x/2x/4x, origins, capability guards, scale changes, remap and Glass motion")

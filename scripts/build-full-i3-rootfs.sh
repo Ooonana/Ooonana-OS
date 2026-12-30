@@ -646,7 +646,7 @@ PY_QTERMINAL_DEFAULTS
        [ ! -L "$legacy" ] && [ -f "$legacy" ] && [ -s "$packaged" ] &&
        [ "$(sha256sum "$compositor" | cut -d' ' -f1)" = 119c7b014d2d4851c9163ddb3b53ea448583b1318f4e79c40abb04e66e2d0675 ]; then
       case "$(sha256sum "$legacy" | cut -d' ' -f1)" in
-        20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c)
+        20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c|eef3d0b55873d4a34b14795ebd363fcf952c0f12783d58774262ddd7720108a7)
           config="$packaged" ;;
       esac
     fi
@@ -3316,6 +3316,11 @@ rules = (
             " && !(_OOONANA_GLASS@ = '1' || _NET_WM_WINDOW_OPACITY || _NET_WM_WINDOW_OPACITY@)";
     opacity = 0.96;
     blur-background = true;
+  },
+  {
+    # Moving glass keeps its tint and opacity. Skip both convolution passes.
+    match = "_OOONANA_GLASS_MOVING@ = '1'";
+    blur-background = false;
   }
 );
 EOF

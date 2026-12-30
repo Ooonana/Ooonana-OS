@@ -1,5 +1,38 @@
 # Current work and Core patch notes
 
+## December 30, 2026
+
+Core 0.10.12.10 is published on the signed candidate feed. Ooonana WSL
+upgraded from 0.10.12.9 and passed both health checks. After restart a
+second refresh found no upgrades. The nested desktop passed panel reload,
+Task Manager fullscreen and restore, Settings, notification service and
+silent audio endpoint checks. Physical USB tests are still pending.
+
+**Phase 4, Core 0.10.12.11 Clear Glass update.**
+Moving and resizing a floating window temporarily skips background blur
+for that window. Tint and opacity remain active. The controls process
+reuses i3 geometry and checks for release after 150 ms of quiet. A held
+button can extend the pause for up to one second after the last change.
+There is no timer while idle.
+
+A private 960 × 640 Xvfb display ran i3 and Picom 13 with XRender.
+Each run moved a 700 × 460 GTK test window through the same 120 pointer
+positions over three seconds. The two fixtures exercised native RGBA and
+external app opacity rules. CPU seconds include the X server, i3, Picom,
+window controls and test client. Each row records one paired run.
+
+| Redraw mode | Window policy | 0.10.12.10 | 0.10.12.11 |
+| --- | --- | ---: | ---: |
+| Partial | Native | 2.66 | 1.19 |
+| Partial | External | 2.62 | 1.29 |
+| Full | Native | 3.17 | 1.70 |
+| Full | External | 3.15 | 1.59 |
+
+All four settled captures were byte-identical to their baselines. The drag
+marker cleared after release. Paper and Graphite did not set the marker.
+These CPU measurements cover software rendering only. Check real GPU
+load, frame pacing and overlapping windows on the [USB pass](hardware-regression-checklist.md).
+
 ## December 29, 2026
 
 Core 0.10.12.10 is a local recovery candidate. The original ISO and the

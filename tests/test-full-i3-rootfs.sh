@@ -1064,10 +1064,13 @@ assert_contains "$picom_cfg" 'blur-method = "kernel"'
 assert_contains "$picom_cfg" "_OOONANA_GLASS@ = '1'"
 assert_contains "$picom_cfg" "_OOONANA_GLASS_APP@ = '1' && !fullscreen && !override_redirect"
 assert_contains "$picom_cfg" "_NET_WM_WINDOW_OPACITY || _NET_WM_WINDOW_OPACITY@"
+assert_contains "$picom_cfg" "_OOONANA_GLASS_MOVING@ = '1'"
+assert_contains "$picom_cfg" "blur-background = false;"
 picom_wsl_cfg="$(<"$rootfs/etc/ooonana/picom-wsl-default.conf")"
 assert_contains "$picom_wsl_cfg" "use-damage = false"
 assert_contains "$picom_wsl_cfg" "unredir-if-possible = false"
 assert_contains "$picom_wsl_cfg" 'blur-method = "kernel"'
+assert_contains "$picom_wsl_cfg" "_OOONANA_GLASS_MOVING@ = '1'"
 assert_contains "$picom_cfg" "corner-radius = 14"
 assert_contains "$picom_cfg" "corner-radius = 0"
 assert_contains "$picom_cfg" "class_g = 'OoonanaWindowControls'"
