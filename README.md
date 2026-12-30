@@ -24,11 +24,12 @@ a package manager and a [bootable PDF tour](https://github.com/Ooonana/Ooonana-O
 | --- | --- |
 | Try the published 0.10.12.1 image | [Join the two downloads, verify SHA-256 and prepare a USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md) |
 | Update an existing installation | [Preview packages and recover interrupted updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) |
-| Build Core 0.10.12.10 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
+| Build Core 0.10.12.11 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
 | Open the Ooonana WSL desktop | [Nested desktop and workspace guide](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/workspace-layout.md) |
 
-Core 0.10.12.10 fixes rollback on full storage, incomplete backup scans and
-panel startup on long runtime paths. Existing 0.10.12 USBs can keep their image.
+Core 0.10.12.11 reduces CPU work when moving or resizing Clear Glass windows.
+Blur returns when the window settles. Existing 0.10.12 USBs can keep their image.
+[See the drag measurements](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
 On an installed or persistent 0.10 system with the candidate feed enabled, run
 `ooonana update && ooonana upgrade` and review the plan. [Version numbers and USB compatibility](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md#version-numbers-and-usb-compatibility)
 
