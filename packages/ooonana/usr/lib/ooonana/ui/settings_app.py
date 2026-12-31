@@ -8,13 +8,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from glass_blur import refresh_blur
 from ui_preferences import (
-    DEFAULT_THEME, IDLE_LOCK_MINUTES, THEMES, config_path, load_preferences,
+    DEFAULT_THEME, GLASS_BLUR, IDLE_LOCK_MINUTES, THEMES, config_path, load_preferences,
     resolved_theme, save_preferences, transition_ms,
 )
 from storage_health import storage_health
 from common import (  # noqa: E402
     Gdk,
+    GLib,
     Gtk,
     Pango,
     apply_theme,
@@ -50,7 +52,7 @@ class SettingsWindow(Gtk.Window):
     def __init__(self):
         super().__init__(title="Ooonana Settings")
         self.set_default_size(1000, 620)
-        self.set_size_request(820, 540)
+        self.set_size_request(480, 360)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.status_widgets = {}
         self.closed = False
@@ -183,6 +185,17 @@ class SettingsWindow(Gtk.Window):
         if (compact, narrow) == self.compact_layout:
             return
         self.compact_layout = (compact, narrow)
+        # GTK can discard resize requests inside size-allocate. Reflow once
+        # after crossing a breakpoint so a hidden sidebar leaves no gutter.
+        if self.get_realized():
+            GLib.idle_add(self.reflow)
+        else:
+            self.reflow()
+
+    def reflow(self):
+        if self.closed:
+            return False
+        compact, narrow = self.compact_layout
         self.sidebar.set_no_show_all(narrow)
         if not narrow:
             self.sidebar.show_all()
@@ -200,6 +213,7 @@ class SettingsWindow(Gtk.Window):
                 grid.child_set_property(child, "left-attach", 0 if compact else left)
                 grid.child_set_property(child, "top-attach", top * 2 + left if compact else top)
                 grid.child_set_property(child, "width", 1 if compact else width)
+        return False
 
     def build_overview(self):
         page = self.page("Overview", "Desktop, services, account, and Ooonana health.")
@@ -356,12 +370,11 @@ class SettingsWindow(Gtk.Window):
         page = self.page("Appearance", "Choose your theme and wallpaper.")
         page.set_spacing(16)
         page.set_border_width(20)
-        theme = section("Color theme", "Glass blurs the backdrop behind app windows, panels and menus.", "preferences-desktop-theme-symbolic")
+        theme = section("Color theme", "", "preferences-desktop-theme-symbolic")
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.theme_combo = Gtk.ComboBoxText()
         self.theme_combo.get_accessible().set_name("Color theme")
         self.appearance_actions.append(self.theme_combo)
-        self.appearance_rows.append(row)
         for mode, name in THEMES.items():
             self.theme_combo.append(mode, name)
         self.theme_combo.set_active_id(self.current_theme())
@@ -370,6 +383,28 @@ class SettingsWindow(Gtk.Window):
         self.appearance_actions.append(theme_apply)
         row.pack_start(theme_apply, False, False, 0)
         theme.pack_start(row, False, False, 0)
+        self.blur_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        title = label("Background blur")
+        copy.pack_start(title, False, False, 0)
+        self.blur_hint = label("", "muted")
+        copy.pack_start(self.blur_hint, False, False, 0)
+        self.blur_row.pack_start(copy, True, True, 0)
+        self.blur_combo = Gtk.ComboBoxText()
+        title.set_mnemonic_widget(self.blur_combo)
+        self.blur_combo.get_accessible().set_name("Glass background blur")
+        self.blur_combo.set_valign(Gtk.Align.CENTER)
+        for level, name in GLASS_BLUR.items():
+            self.blur_combo.append(level, name)
+        self.blur_combo.set_active_id(load_preferences()["glass_blur"])
+        self.blur_handler = self.blur_combo.connect("changed", self.blur_changed)
+        self.appearance_actions.append(self.blur_combo)
+        self.blur_row.pack_start(self.blur_combo, False, False, 0)
+        self.blur_row.show_all()
+        self.blur_row.set_no_show_all(True)
+        theme.pack_start(self.blur_row, False, False, 0)
+        self.theme_combo.connect("changed", self.sync_blur_row)
+        self.sync_blur_row()
         page.pack_start(theme, False, False, 0)
 
         motion = section("Motion", "Control animations across the desktop.", "media-playback-start-symbolic")
@@ -752,6 +787,38 @@ class SettingsWindow(Gtk.Window):
         if rc:
             message(self, title + " failed", output or f"Exit status {rc}", Gtk.MessageType.ERROR)
 
+    def sync_blur_row(self, *_args):
+        self.blur_row.set_visible(self.theme_combo.get_active_id() == "glass" and self.current_theme() == "glass")
+        self.blur_hint.set_text({
+            "off": "Keeps the tint and transparency.",
+            "low": "Light blur with lower graphics usage.",
+            "balanced": "Moderate blur for everyday use.",
+            "strong": "Deeper blur uses more graphics power.",
+        }[self.blur_combo.get_active_id()])
+
+    def blur_changed(self, widget):
+        level = widget.get_active_id()
+        if level not in GLASS_BLUR or self.closed or self.appearance_pending:
+            return
+        previous = load_preferences()["glass_blur"]
+        try:
+            save_preferences(glass_blur=level)
+        except OSError as error:
+            with widget.handler_block(self.blur_handler):
+                widget.set_active_id(previous)
+            self.blur_hint.set_text("Couldn’t save blur. Check your settings folder and try again.")
+            self.blur_hint.set_tooltip_text(str(error))
+            return
+        self.blur_hint.set_tooltip_text(None)
+        self.sync_blur_row()
+        try:
+            applied = refresh_blur(level)
+        except (OSError, ValueError) as error:
+            self.blur_hint.set_tooltip_text(str(error))
+            applied = False
+        if not applied:
+            self.blur_hint.set_text("Saved for the next Ooonana desktop session.")
+
     def apply_selected_theme(self, *_args):
         selected = self.theme_combo.get_active_id() or DEFAULT_THEME
         if not self.appearance_busy("Applying theme..."):
@@ -775,6 +842,7 @@ class SettingsWindow(Gtk.Window):
                 os.environ["OOONANA_THEME_INHERITED"] = selected
                 os.environ.pop("OOONANA_THEME_OVERRIDE", None)
                 apply_theme()
+                self.sync_blur_row()
             self.appearance_done(rc, output, "Theme")
         run_async_task(task, done)
 

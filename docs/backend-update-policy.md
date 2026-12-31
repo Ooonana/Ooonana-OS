@@ -54,7 +54,7 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.12.12 is a package update on the existing 0.10 base. The package builder
+Core 0.10.12.13 is a package update on the existing 0.10 base. The package builder
 records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
 Mixed APK branches fail validation. Installation and repair also reject
 payloads that conflict with the declared base.

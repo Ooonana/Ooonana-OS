@@ -8,7 +8,9 @@ import tempfile
 IDLE_LOCK_MINUTES = (0, 1, 5, 10, 15, 30)
 THEMES = {"glass": "Glass", "dark": "Graphite", "light": "Paper"}
 DEFAULT_THEME = "glass"
-DEFAULTS = {"reduce_motion": False, "remember_notifications": False, "idle_lock_minutes": 0}
+GLASS_BLUR = {"off": "Off", "low": "Low", "balanced": "Balanced", "strong": "Strong"}
+DEFAULTS = {"reduce_motion": False, "remember_notifications": False, "idle_lock_minutes": 0,
+            "glass_blur": "balanced"}
 
 
 def config_path():
@@ -79,6 +81,8 @@ def load_preferences():
 
 
 def valid_preference(key, value):
+    if key == "glass_blur":
+        return isinstance(value, str) and value in GLASS_BLUR
     return (type(value) is int and value in IDLE_LOCK_MINUTES if key == "idle_lock_minutes" else
             key in DEFAULTS and isinstance(value, bool))
 

@@ -544,8 +544,10 @@ i3_config="$(<"$rootfs/etc/i3/config")"
 assert_contains "$i3_config" 'bindsym $mod+Shift+a exec ooonana-ai-launch'
 assert_contains "$i3_config" 'bindsym $mod+Shift+o exec ooonana-packages-app'
 assert_contains "$i3_config" "ooonana-panel-start"
-assert_contains "$i3_config" "picom --backend glx --config /etc/ooonana/picom.conf"
-assert_contains "$i3_config" "picom --backend xrender --config /etc/ooonana/picom.conf"
+[[ -f "$rootfs/usr/lib/ooonana/ui/glass_blur.py" ]] || fail "missing blur settings helper"
+assert_contains "$i3_config" 'glass_blur.py native) || cfg=/etc/ooonana/picom.conf'
+assert_contains "$i3_config" 'picom --backend glx --config "$cfg"'
+assert_contains "$i3_config" 'picom --backend xrender --config "$cfg"'
 assert_contains "$i3_config" "ooonana-theme-env wsl-compositor"
 assert_contains "$i3_config" "--backend glx"
 assert_contains "$i3_config" "--backend xrender"
@@ -1067,7 +1069,7 @@ assert_contains "$picom_cfg" "_NET_WM_WINDOW_OPACITY || _NET_WM_WINDOW_OPACITY@"
 assert_contains "$picom_cfg" "_OOONANA_GLASS_MOVING@ = '1'"
 assert_contains "$picom_cfg" "blur-background = false;"
 picom_wsl_cfg="$(<"$rootfs/etc/ooonana/picom-wsl-default.conf")"
-assert_contains "$picom_cfg" 'blur-kern = "13,1,'
+assert_contains "$picom_cfg" 'blur-kern = "7,1,1,1,1,1,1,1;1,7,1,1,1,1,1,1";'
 assert_contains "$picom_wsl_cfg" 'blur-kern = "7,1,1,1,1,1,1,1;1,7,1,1,1,1,1,1";'
 assert_contains "$picom_wsl_cfg" "use-damage = false"
 assert_contains "$picom_wsl_cfg" "unredir-if-possible = false"

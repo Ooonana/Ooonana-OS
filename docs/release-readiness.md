@@ -1,13 +1,14 @@
-# Core 0.10.12.12 performance candidate and 0.10.12.8 ISO checks
+# Core 0.10.12.13 performance candidate and 0.10.12.8 ISO checks
 
-**December 30, 2026 · Local ISO verified · Physical testing and stable promotion pending**
+**December 31, 2026 · Local ISO verified · Physical testing and stable promotion pending**
 
 The full-i3 build finished on December 27. The local ISO and matching
 checksum are in `C:\Ooonana\ooonana-os\release-current`. The
 [published USB candidate](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1)
 has a different version and checksum.
 
-Core 0.10.12.12 improves package refreshes, hidden-window sampling and the
+Core 0.10.12.13 adds adjustable Glass blur and reduces default blur cost
+on native desktops. Core 0.10.12.12 improves package refreshes, hidden-window sampling and the
 audio indicator. It includes the Clear Glass window motion optimization,
 the
 [0.10.12.10 recovery fixes](#core-0101210-recovery-candidate) and
@@ -35,6 +36,16 @@ retain upgrades. See [version numbers and USB compatibility](backend-update-poli
 - Signed generation `b62bf853f1502ed32c141f1a1af7090d4716410d0e48a8b01de502df11d911cd`
 - Portable input digest `58920ea6856499f8975b0ad9613012fa04270722885c8282cd791bb2ae54df0e`
 - Final local ISO, 2,685,210,624 bytes, SHA-256 `0d83064e7f0ec0f55d68c9cb27993ff02977e95a2c84aafad06574c5593d609c`
+
+## Core 0.10.12.13 adjustable blur
+
+Upgrade the 0.10.12 desktop and sign out and in once. Select Glass in
+Settings → Appearance, then try Off, Low, Balanced and Strong. Check that
+the tint remains with blur off, the desktop stays responsive and the
+choice survives the next persistent login. See the
+[software rendering results](current-work.md) and [USB checklist](hardware-regression-checklist.md).
+Locally edited i3 or Picom files may need a manual merge with their
+`.ooonana-new` defaults.
 
 ## Core 0.10.12.12 performance candidate
 

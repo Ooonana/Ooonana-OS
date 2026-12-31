@@ -1,6 +1,6 @@
 # Hardware regression gate
 
-## USB test order for the 0.10.12.8 image and Core 0.10.12.12
+## USB test order for the 0.10.12.8 image and Core 0.10.12.13
 
 Keep the USB connected until shutdown finishes. Leave the installer and
 unrelated drives alone. If the expected saved storage is missing, stop
@@ -24,7 +24,10 @@ before creating, formatting or repairing anything.
 4. **Clear Glass and windows.** Compare Clear Glass, Graphite and Paper
    at the same resolution. Drag and resize Settings and Chromium for
    ten seconds each over wallpaper and another window. Note stutter,
-   CPU use and whether blur returns after release. Check panel, dock,
+   CPU use and whether blur returns after release. In Settings → Appearance
+   compare Balanced with Strong, Low and Off. Verify Off keeps the tint,
+   the preference survives a persistent reboot, and Graphite and Paper
+   hide the blur control. Check panel, dock,
    right-click, minimize, exact restore, fullscreen and workspace changes.
    Compare with Core 0.10.12.10 if you recorded a baseline before upgrading.
 5. **Devices and sleep.** Check touchpad gestures, keyboard and Korean

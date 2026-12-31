@@ -10,11 +10,17 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "packages/ooonana/usr/lib/ooonana/ui"))
 from ui_preferences import config_path, load_preferences, save_preferences, transition_ms
 from notification_utils import NotificationState
+import glass_blur
 import notification_utils
 
 with tempfile.TemporaryDirectory() as directory:
     os.environ["XDG_CONFIG_HOME"] = directory + "/config"
-    assert load_preferences() == {"reduce_motion": False, "remember_notifications": False, "idle_lock_minutes": 0}
+    assert load_preferences() == {"reduce_motion": False, "remember_notifications": False,
+                                  "idle_lock_minutes": 0, "glass_blur": "balanced"}
+    save_preferences(glass_blur="low")
+    for invalid in ("auto", 1, None, True, {}, []):
+        save_preferences(glass_blur=invalid)
+        assert load_preferences()["glass_blur"] == "low"
     assert transition_ms() == 180
     save_preferences(reduce_motion=True)
     assert transition_ms() == 0
@@ -23,6 +29,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert load_preferences()["remember_notifications"]
     save_preferences(idle_lock_minutes=10)
     assert load_preferences()["idle_lock_minutes"] == 10
+    assert load_preferences()["glass_blur"] == "low"
     for invalid in (True, False, -1, 2, 3600, "10", None):
         save_preferences(idle_lock_minutes=invalid)
         assert load_preferences()["idle_lock_minutes"] == 10
@@ -42,6 +49,44 @@ with tempfile.TemporaryDirectory() as directory:
     assert not state.merge([message], True)[0]["archived"]
     assert stat.S_IMODE(state.archive_path.stat().st_mode) == 0o600
     from unittest.mock import patch
+    builder = (root / "scripts/build-full-i3-rootfs.sh").read_text()
+    template = builder.split('''"$ROOTFS/etc/ooonana/picom.conf" <<'EOF'\n''', 1)[1].split("\nEOF", 1)[0] + "\n"
+    source = Path(directory) / "picom.conf"
+    source.write_text(template)
+    previous = template.replace(glass_blur.kernel(7), glass_blur.kernel(13))
+    assert glass_blur.render(previous, "balanced") == template
+    with patch.dict(os.environ, DISPLAY=":92", XDG_RUNTIME_DIR=directory), \
+            patch.dict(glass_blur.TEMPLATES, native=source):
+        target = glass_blur.runtime_path()
+        assert not glass_blur.refresh_blur("low")
+        glass_blur.write_config("native", "balanced", target)
+        assert target.read_text() == "# Ooonana Glass native\n" + template
+        assert target.stat().st_mode & 0o777 == 0o600
+        os.environ["DISPLAY"] = ":92.0"
+        assert target == glass_blur.runtime_path()
+        with patch("glass_blur.os.replace") as replace_config:
+            assert glass_blur.refresh_blur("balanced")
+            replace_config.assert_not_called()
+        for level, taps in (("strong", 13), ("low", 3), ("off", 0), ("balanced", 7)):
+            assert glass_blur.refresh_blur(level)
+            actual = target.read_text()
+            assert "use-damage = true;" in actual and "vsync = true;" in actual
+            assert "opacity = 0.96;" in actual and "_OOONANA_GLASS_MOVING@" in actual
+            if taps:
+                assert glass_blur.kernel(taps) in actual and actual.count("blur-background = true;") == 2
+            else:
+                assert 'blur-method = "none";' in actual and "blur-kern" not in actual
+                assert "blur-background = true;" not in actual
+        assert source.read_text() == template
+        os.environ["DISPLAY"] = ":93"
+        assert target != glass_blur.runtime_path() and not glass_blur.refresh_blur("off")
+        for edited in (template + '@include "local.conf"\n', template.replace('7,1,', '5,1,')):
+            try:
+                glass_blur.render(edited, "balanced")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Custom compositor policy overwritten")
     with patch.object(notification_utils, "write_json", side_effect=PermissionError("owned fixture storage denied")) as writer:
         preview = state.snapshot([changed], True)
         assert len(preview) == 2 and not preview[0]["archived"] and preview[1]["archived"]

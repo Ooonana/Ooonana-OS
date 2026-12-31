@@ -142,10 +142,15 @@ awk -v wrapper="$compositor" -v policy="$policy" '
   inside {
     gsub(/\/usr\/local\/bin\/picom/, wrapper)
     gsub(/\/etc\/ooonana/, policy)
+    gsub(/\/usr\/lib\/ooonana\/ui\/glass_blur.py/, policy "/glass_blur.py")
     if ($1 == "exec") print "printf %s \"$config\""
     else print
   }
 ' "$ROOT/scripts/build-full-i3-rootfs.sh" >"$work/compositor-route"
+[ "$(PATH="${compositor%/*}:$PATH" sh -e "$work/compositor-route")" = "$policy/picom-wsl-default.conf" ]
+printf '%s\n' 'import sys' 'assert sys.argv[1:] == ["wsl"]' 'print("session config")' >"$policy/glass_blur.py"
+[ "$(PATH="${compositor%/*}:$PATH" sh -e "$work/compositor-route")" = "session config" ]
+printf '%s\n' 'raise SystemExit(1)' >"$policy/glass_blur.py"
 [ "$(PATH="${compositor%/*}:$PATH" sh -e "$work/compositor-route")" = "$policy/picom-wsl-default.conf" ]
 # A WSL import on Core 0.10.10 copied this earlier Glass policy.
 awk '

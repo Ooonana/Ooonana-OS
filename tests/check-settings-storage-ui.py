@@ -66,6 +66,8 @@ def appearance_result(window, name, fails=False):
 with tempfile.TemporaryDirectory(prefix="ooonana-settings-storage-") as temporary:
     fixture = Path(temporary)
     os.environ["XDG_CONFIG_HOME"] = str(fixture / "config")
+    config_path().parent.mkdir(parents=True)
+    config_path().with_name("theme").write_text("glass\n")
     config = fixture / "i3.conf"
     config.write_text("\n".join(line for line in (ROOT / "branding/i3/config").read_text().splitlines()
                                if not line.startswith("exec")) + "\n")
@@ -89,10 +91,16 @@ with tempfile.TemporaryDirectory(prefix="ooonana-settings-storage-") as temporar
         window.show_all()
         window.sidebar.select_row(window.sidebar.get_row_at_index(3))
         assert window.reduce_motion.get_active(), "Reopened Settings lost persisted choice"
+        assert window.blur_row.get_visible() and window.blur_combo.get_active_id() == "balanced"
+        window.blur_combo.set_active_id("low")
+        assert load_preferences()["glass_blur"] == "low"
         window.reduce_motion.set_active(False)
         before = path.read_bytes()
         blocked = path.parent
         blocked.chmod(0o500)
+        window.blur_combo.set_active_id("strong")
+        assert window.blur_combo.get_active_id() == "low" and path.read_bytes() == before
+        assert "save blur" in window.blur_hint.get_text()
         failures = []
         seen = []
 
@@ -121,6 +129,8 @@ with tempfile.TemporaryDirectory(prefix="ooonana-settings-storage-") as temporar
         assert not window.reduce_motion.get_active() and path.read_bytes() == before
         blocked.chmod(0o700)
         blocked = None
+        window.blur_combo.set_active_id("off")
+        assert load_preferences()["glass_blur"] == "off"
         window.reduce_motion.set_active(True)
         assert load_preferences()["reduce_motion"], "Actual preference retry did not persist"
         window.destroy()
@@ -128,6 +138,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-settings-storage-") as temporar
         window.show_all()
         window.sidebar.select_row(window.sidebar.get_row_at_index(3))
         assert window.reduce_motion.get_active()
+        assert window.blur_combo.get_active_id() == "off"
         capture("preference-reopened")
         # Current helper and actual UI callbacks; every write stays private.
         theme = config_path().with_name("theme")
@@ -142,6 +153,7 @@ with tempfile.TemporaryDirectory(prefix="ooonana-settings-storage-") as temporar
             window.show_all()
             window.sidebar.select_row(window.sidebar.get_row_at_index(3))
             assert window.theme_combo.get_active_id() == selected, "Theme choice lost on reopen"
+            assert not window.blur_row.get_visible() and load_preferences()["glass_blur"] == "off"
 
         managed = fixture / "managed-theme"
         managed.write_text("dark\n")

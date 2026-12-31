@@ -1,5 +1,29 @@
 # Current work and Core patch notes
 
+## Core 0.10.12.13 adjustable Glass blur
+
+The native GLX compositor and its XRender fallback now default to the same
+seven-sample filter per pass as the nested desktop. Native sessions keep
+their existing redraw and sync policies. Moving and resizing still pause
+blur on the moving window. Glass users can change the strength in
+**Settings → Appearance → Background blur**. The preference is per user.
+Picom watches a separate generated config for each display. A desktop
+restart loads the new startup command after an upgrade.
+
+| Choice | Samples per pass | Software GLX | XRender fallback |
+| --- | ---: | ---: | ---: |
+| Off | 0 | 810 ms | 120 ms |
+| Low | 3 | 1,605 ms | 810 ms |
+| Balanced | 7 | 1,810 ms | 1,685 ms |
+| Strong | 13 | 2,045 ms | 2,200 ms |
+
+Numbers are combined Picom and Xvfb CPU time for 16 timed redraws of a
+760 × 470 translucent surface on a 1280 × 800 virtual display. Each
+enabled level was sampled twice in reverse order around one Off sample.
+The test used the native config with software rendering. Xvfb has no
+hardware vertical sync. The results measure redraw cost only. Physical
+USB graphics performance still needs testing.
+
 ## Core 0.10.12.12 performance checks
 
 - On a nested Ooonana i3 desktop, a minimized Task Manager continued
@@ -11,8 +35,8 @@
 - Xephyr needs full repaints to avoid stale menus. With Task Manager open
   at 1280 × 800, two 14-second samples measured Xephyr at 15.57% of one
   core with the old blur and 9.00% with the smaller filter. These are
-  short software rendering measurements. The physical compositor keeps
-  its original blur and damage tracking.
+  short software rendering measurements. In 0.10.12.12 the physical
+  compositor retained its original blur and damage tracking.
 - The audio label listens to Pulse and ALSA streams without loading GIO.
   Tests use disposable event streams and cover burst filtering, disconnect,
   fallback, reconnection and child cleanup. Actual device routing needs USB testing.

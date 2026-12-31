@@ -646,9 +646,12 @@ PY_QTERMINAL_DEFAULTS
        [ ! -L "$legacy" ] && [ -f "$legacy" ] && [ -s "$packaged" ] &&
        [ "$(sha256sum "$compositor" | cut -d' ' -f1)" = 119c7b014d2d4851c9163ddb3b53ea448583b1318f4e79c40abb04e66e2d0675 ]; then
       case "$(sha256sum "$legacy" | cut -d' ' -f1)" in
-        20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c|eef3d0b55873d4a34b14795ebd363fcf952c0f12783d58774262ddd7720108a7|cf02dbb4418029f563fef2db2d07a5f4504e064412d391a74df3cd4ec66dbb60)
+        20ff16141b2aedea30ece1fceb054540d394397c58b2a4e98e61040e0b36e028|3e7cdda75f620c17217a9dc9f7d618e4e340f3c75306da64e8942c54786f2d6c|e2b0e8eab098497506299102e309a889d5f7faf8d9a109616e34a8a30739315c|eef3d0b55873d4a34b14795ebd363fcf952c0f12783d58774262ddd7720108a7|cf02dbb4418029f563fef2db2d07a5f4504e064412d391a74df3cd4ec66dbb60|a6bfc3b902bc073a65068d7fd99d885748f096c0e0066ffcf0fb4fe202189727)
           config="$packaged" ;;
       esac
+    fi
+    if [ "$config" = "$packaged" ] && [ -f /usr/lib/ooonana/ui/glass_blur.py ]; then
+      config="$(python3 -B /usr/lib/ooonana/ui/glass_blur.py wsl)" || config="$packaged"
     fi
     exec "$compositor" --backend xrender --config "$config"
     ;;
@@ -3298,7 +3301,7 @@ shadow = false;
 fading = false;
 # Separable convolution works with both GLX and the WSL XRender backend.
 blur-method = "kernel";
-blur-kern = "13,1,1,1,1,1,1,1,1,1,1,1,1,1;1,13,1,1,1,1,1,1,1,1,1,1,1,1";
+blur-kern = "7,1,1,1,1,1,1,1;1,7,1,1,1,1,1,1";
 detect-client-opacity = true;
 corner-radius = 14;
 rules = (
@@ -4752,7 +4755,7 @@ install_current_backend_checks() {
     install -D -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/$file" \
       "$ROOTFS/usr/lib/ooonana/$file"
   done
-  for file in chat_store.py common.py installer_app.py installer_backend.py memory_status.py notification_utils.py signal_map.py task_manager_app.py theme_watch.py tray_app.py ui_preferences.py window_controls.py window_menu.py touchpad_gestures.py shell_flyout.py shell_pointer.py shell_client.py launcher_app.py notifications_app.py controls_app.py wifi_app.py bluetooth_app.py setup_app.py; do
+  for file in chat_store.py common.py glass_blur.py installer_app.py installer_backend.py memory_status.py notification_utils.py signal_map.py task_manager_app.py theme_watch.py tray_app.py ui_preferences.py window_controls.py window_menu.py touchpad_gestures.py shell_flyout.py shell_pointer.py shell_client.py launcher_app.py notifications_app.py controls_app.py wifi_app.py bluetooth_app.py setup_app.py; do
     install -D -m 0644 "$ROOT/packages/ooonana/usr/lib/ooonana/ui/$file" \
       "$ROOTFS/usr/lib/ooonana/ui/$file"
   done
