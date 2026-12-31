@@ -6,8 +6,8 @@ The files in this `main` checkout accompany the older 0.10.0 source.
 [Project overview](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/README.md) · [Field guide PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-guide.pdf) ·
 [Interactive PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana.pdf) · [Legacy lite PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-lite.pdf)
 
-**Core 0.10.12.12 candidate.** [Package updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) deliver the
-[desktop and refresh improvements](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
+**Core 0.10.12.13 candidate.** [Package updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) deliver the
+[Glass controls and desktop improvements](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
 and earlier [recovery and panel fixes](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md#core-0101210-recovery-candidate).
 The local 0.10.12.8 ISO passed automated boot checks. To use a
 published USB image, start with [download and verification](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#download-and-verify).
