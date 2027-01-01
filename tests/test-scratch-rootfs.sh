@@ -50,6 +50,7 @@ bash "$SCRIPT" --work-dir "$tmp/build" --busybox "$fake_busybox" --no-image --fo
 
 rootfs="$tmp/build/scratch-rootfs"
 [[ -x "$rootfs/bin/busybox" ]] || fail "missing busybox"
+[[ -L "$rootfs/bin/id" && -L "$rootfs/sbin/reboot" && -L "$rootfs/sbin/poweroff" ]] || fail "missing bunana applet links"
 [[ -L "$rootfs/bin/find" ]] || fail "missing BusyBox find applet link"
 [[ -L "$rootfs/bin/basename" ]] || fail "missing basename applet"
 [[ -L "$rootfs/bin/dirname" ]] || fail "missing dirname applet"
@@ -101,7 +102,8 @@ wsl_conf="$(<"$rootfs/etc/wsl.conf")"
 passwd="$(<"$rootfs/etc/passwd")"
 assert_contains "$init_script" 'exec /bin/busybox init'
 assert_contains "$(<"$rootfs/etc/inittab")" '::sysinit:/etc/init.d/rcS'
-assert_contains "$(<"$rootfs/etc/inittab")" 'tty1::respawn:/bin/sh -l'
+assert_contains "$(<"$rootfs/etc/inittab")" 'tty1::respawn:/usr/bin/ooonana-live-console'
+[[ -x "$rootfs/usr/bin/ooonana-live-console" ]] || fail "missing tty1 console"
 assert_contains "$(<"$rootfs/etc/inittab")" '::shutdown:/usr/bin/ooonana-shutdown-cleanup --from-init'
 assert_contains "$wsl_conf" "[boot]"
 assert_contains "$wsl_conf" "systemd=false"
@@ -114,7 +116,9 @@ assert_contains "$wsl_conf" "[automount]"
 assert_contains "$wsl_conf" "mountFsTab=false"
 assert_contains "$(<"$rootfs/etc/profile")" "/etc/profile.d"
 assert_contains "$(<"$rootfs/etc/profile.d/ooonana-shell.sh")" "bunana()"
-assert_contains "$(<"$rootfs/etc/profile.d/ooonana-shell.sh")" '/usr/bin/bunana --shutdown'
+assert_contains "$(<"$rootfs/etc/profile.d/ooonana-shell.sh")" '/usr/bin/bunana "$@"'
+assert_contains "$(<"$rootfs/usr/bin/bunana")" '/sbin/poweroff && exit 0'
+assert_contains "$(<"$rootfs/usr/bin/bunana")" '/sbin/reboot && exit 0'
 assert_contains "$(<"$rootfs/etc/neofetch/config.conf")" 'ascii_distro="Ooonana"'
 assert_contains "$passwd" "root:x:0:0:root:/root:/bin/sh"
 assert_contains "$rcs" "OOONANA_BOOT_OK"
@@ -138,7 +142,7 @@ assert_contains "$rcs" "cmdline_value 'ooonana.install.image'"
 assert_contains "$rcs" "detect_install_target()"
 assert_contains "$rcs" '/dev/vd[a-z] /dev/sd[a-z] /dev/xvd[a-z] /dev/nvme[0-9]n[0-9]'
 assert_contains "$rcs" "fallback_shell()"
-assert_contains "$rcs" 'exec /bin/sh -l <"$console_device" >"$console_device" 2>&1'
+[[ "$rcs" != *'exec /bin/sh -l'* ]] || fail "sysinit must return before the recovery shell"
 assert_contains "$rcs" "OOONANA_INSTALL_WAIT"
 assert_contains "$rcs" "Install failed. Shell open."
 assert_contains "$rcs" "cat /usr/share/ooonana/logo.txt"

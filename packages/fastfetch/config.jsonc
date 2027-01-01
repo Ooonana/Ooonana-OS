@@ -1,0 +1,44 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/fastfetch/ooonana.txt",
+    "color": {
+      "1": "yellow"
+    }
+  },
+  "display": {
+    "color": {
+      "keys": "yellow",
+      "title": "yellow"
+    }
+  },
+  "modules": [
+    "title",
+    "separator",
+    {
+      "type": "os",
+      "format": "{pretty-name} {arch}"
+    },
+    "host",
+    "kernel",
+    "uptime",
+    {
+      "type": "command",
+      "key": "Packages",
+      "shell": "/bin/sh",
+      "text": "set -- /var/lib/ooonana/packages/installed/*.pkg; if [ -f \"$1\" ]; then echo \"$# (ooonana)\"; else echo '0 (ooonana)'; fi"
+    },
+    "shell",
+    "display",
+    "wm",
+    "terminal",
+    "cpu",
+    "gpu",
+    "memory",
+    "swap",
+    { "type": "disk", "folders": "/" },
+    "battery",
+    "break",
+    "colors"
+  ]
+}

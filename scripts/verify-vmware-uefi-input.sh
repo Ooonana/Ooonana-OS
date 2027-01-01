@@ -71,11 +71,11 @@ xorriso -osirrox on -indev "$ISO" -extract /boot/grub/grub.cfg "$tmp/grub.cfg" >
   fail "could not extract GRUB config from ISO"
 need_contains "$tmp/grub.cfg" "terminal_input console serial"
 need_contains "$tmp/grub.cfg" "terminal_output console serial"
-need_contains "$tmp/grub.cfg" "console=tty0 console=ttyS0"
+need_contains "$tmp/grub.cfg" "console=ttyS0 console=tty0"
 done_item "VMware-visible GRUB and serial-readable release console"
 
-need_contains "$ROOT/scripts/build-scratch-rootfs.sh" 'console_device="/dev/tty1"'
-need_contains "$ROOT/scripts/build-scratch-rootfs.sh" 'console_device="/dev/ttyS0"'
+need_contains "$ROOT/scripts/build-scratch-rootfs.sh" 'tty1::respawn:/usr/bin/ooonana-live-console'
+need_contains "$ROOT/scripts/build-full-i3-iso.sh" 'console_args="console=tty0 console=ttyS0"'
 need_contains "$ROOT/scripts/build-scratch-rootfs.sh" "mount -t proc proc /proc"
 done_item "init chooses tty1 for humans and ttyS0 for smoke"
 
@@ -87,9 +87,9 @@ need_contains "$ROOT/scripts/build-full-i3-rootfs.sh" 'MatchIsKeyboard "on"'
 need_contains "$ROOT/scripts/build-full-i3-rootfs.sh" 'MatchIsPointer "on"'
 done_item "full-i3 input stack"
 
-need_contains "$ROOT/README.md" "full-i3 VM RAM         2048 MB boot smoke only"
-need_contains "$ROOT/README.md" "ooonana-full-i3-live-rootfs.ext4"
-need_contains "$ROOT/README.md" "EFI/simple framebuffer"
+need_contains "$ROOT/scripts/rebuild-full-i3-release.sh" 'BOOT_MEMORY=2048'
+need_contains "$ROOT/scripts/build-full-i3-live-initramfs.sh" 'LIVE_IMAGE="/images/ooonana-full-i3-live-rootfs.ext4"'
+need_contains "$ROOT/scripts/build-full-i3-rootfs.sh" 'Driver "fbdev"'
 done_item "VMware full-i3 2GB live-rootfs fix"
 
 need_contains "$UEFI_LOG" "OOONANA_INSTALL_OK"

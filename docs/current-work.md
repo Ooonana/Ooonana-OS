@@ -1,5 +1,20 @@
 # Current work and Core patch notes
 
+## Core 0.10.13.0 live startup, power controls and Fastfetch
+
+The live desktop and installer now run on tty1 after the system startup script
+returns. BusyBox init can respond to reboot and shutdown during a session.
+Early display failures get one retry and a log at `/run/ooonana/desktop.log`.
+On the live recovery console, `startx` selects Ooonana's unprivileged i3
+session and starts a fresh session bus. `ooonana doctor` checks that bus
+and reports whether package updates persist.
+
+Plain `bunana` explains why a new prompt appears. Use `bunana --help` to
+review [normal and emergency power actions](persistent-usb-safety.md#orderly-shutdown).
+Fastfetch uses the [upstream 2.74.0 musl build](https://github.com/fastfetch-cli/fastfetch/releases/tag/2.74.0)
+with an Ooonana system config. Run `fastfetch` or `fastfetch --logo none`.
+Your own `~/.config/fastfetch/config.jsonc` takes precedence.
+
 ## Core 0.10.12.13 adjustable Glass blur
 
 The native GLX compositor and its XRender fallback now default to the same

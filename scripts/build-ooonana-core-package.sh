@@ -172,7 +172,7 @@ cli="${prefix%/}/usr/bin/ooonana"
   echo 'core healthcheck: /var/tmp missing or unsafe permissions' >&2; exit 1;
 }
 [ "$("$cli" version)" = "ooonana ${OOONANA_PKG_VERSION}" ]
-for helper in ooonana-memory ooonana-panel-start ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-window-list ooonana-shutdown-cleanup ooonana-storage-watch ooonana-persistence start-ooonana-i3 ooonana-i3-session gzip gdbus; do
+for helper in ooonana-memory ooonana-panel-start ooonana-xsettings ooonana-lock ooonana-session ooonana-session-services ooonana-session-guard ooonana-input-method ooonana-tray ooonana-controls ooonana-shell ooonana-window-list ooonana-shutdown-cleanup ooonana-live-console ooonana-storage-watch ooonana-persistence start-ooonana-i3 ooonana-i3-session gzip gdbus; do
   [ -x "${prefix%/}/usr/bin/$helper" ] || { echo "core healthcheck: missing $helper" >&2; exit 1; }
 done
 for asset in usr/lib/ooonana/xsettings_session.py usr/lib/ooonana/legacy_gtk_style.py usr/lib/ooonana/lock_screen.py usr/lib/ooonana/lock_readiness.py \
@@ -197,8 +197,36 @@ if [ -f "$pam_helper" ] && [ ! -L "$pam_helper" ] && [ -f "$shadow" ] && [ ! -L 
    [ "$(stat -c '%u:%g:%a' "$shadow")" = 0:0:600 ]; then
   chmod 4755 "$pam_helper"
 fi
-# Only single known legacy action changes; installed getty/custom actions stay.
+# The 0.10.12.8 image did not have a runtime config baseline. Its first
+# upgrade preserves even unmodified files. Adopt only a known factory file
+# paired with the exact replacement from this signed runtime.
+adopt_factory_file() {
+  file="${prefix%/}/$1"
+  candidate="$file.ooonana-new"
+  [ -f "$file" ] && [ ! -L "$file" ] && [ -f "$candidate" ] && [ ! -L "$candidate" ] || return 0
+  [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$2" ] || return 0
+  [ "$(sha256sum "$candidate" | cut -d' ' -f1)" = "$3" ] || return 0
+  mv -f "$candidate" "$file"
+  echo "Updated factory default /$1"
+}
+adopt_factory_file etc/profile.d/ooonana-shell.sh 2c97b1aad9425fe0829cf4056cc14fd06bfa1995a53d7f8a102a65a0920965f9 @PROFILE_SHA@
+# Only migrate stock entries. Never replace installed getty or custom actions.
 inittab="${prefix%/}/etc/inittab"
+stock_console() {
+  [ ! -e "${prefix%/}/etc/ooonana/system-mode" ] &&
+    [ "$(grep -c '^tty1:' "$inittab" || true)" = 1 ] &&
+    grep -Eq '^tty1::respawn:(/bin/sh -l|/usr/bin/ooonana-live-console)$' "$inittab"
+}
+if [ -f "$inittab" ] && [ ! -L "$inittab" ] &&
+   grep -qx '::sysinit:/etc/init.d/rcS' "$inittab"; then
+  if stock_console || grep -qx installed "${prefix%/}/etc/ooonana/system-mode" 2>/dev/null; then
+    adopt_factory_file etc/init.d/rcS b4f769290f9ca6b50d74d05b725ce1101ea941e76f035e6907970ebd569d2d34 @RCS_SHA@
+  fi
+  if stock_console && grep -qx 'tty1::respawn:/bin/sh -l' "$inittab" &&
+     grep -qx ': >/run/ooonana/desktop-pending' "${prefix%/}/etc/init.d/rcS"; then
+    sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$inittab"
+  fi
+fi
 if [ -f "$inittab" ] && [ ! -L "$inittab" ] &&
    [ "$(grep -c '^::shutdown:' "$inittab" || true)" = 1 ] &&
    grep -qx '::shutdown:/bin/umount -a -r' "$inittab"; then
@@ -215,6 +243,9 @@ if [ "$prefix" = / ] && [ -d /usr/lib/gio/modules ] && command -v gio-querymodul
 fi
 echo 'OOONANA_CORE_HEALTHCHECK_OK'
 CHECK
+sed -i -e "s/@PROFILE_SHA@/$(sha256sum "$staging/etc/profile.d/ooonana-shell.sh" | cut -d' ' -f1)/" \
+  -e "s/@RCS_SHA@/$(sha256sum "$staging/etc/init.d/rcS" | cut -d' ' -f1)/" \
+  "$OUT_DIR/hooks/$runtime_id.healthcheck"
 chmod 0755 "$OUT_DIR/hooks/$runtime_id.healthcheck"
 # Runtime resets legacy core ownership before bundle migration. Bundle
 # replacement removes that empty manifest; recreate it for runtime checks.
@@ -235,7 +266,7 @@ OOONANA_PKG_VERSION="$VERSION"
 OOONANA_PKG_KIND="archive"
 OOONANA_PKG_REBOOT=1
 OOONANA_PKG_SUMMARY="Ooonana OS native CLI, desktop apps, services, game, and defaults"
-OOONANA_PKG_DEPS="dbus-daemon-launch-helper openssl glib libxscrnsaver fcitx5 fcitx5-hangul fcitx5-gtk3 fcitx5-qt lsblk findmnt blkid losetup mount umount coreutils elogind polkit-elogind"
+OOONANA_PKG_DEPS="dbus-daemon-launch-helper openssl glib libxscrnsaver fcitx5 fcitx5-hangul fcitx5-gtk3 fcitx5-qt lsblk findmnt blkid losetup mount umount coreutils elogind polkit-elogind fastfetch"
 OOONANA_PKG_ARCHIVE="$archive_rel"
 OOONANA_PKG_SHA256="$archive_sha"
 OOONANA_PKG_NOTES="Native Ooonana system payload; archives download only during install or upgrade"

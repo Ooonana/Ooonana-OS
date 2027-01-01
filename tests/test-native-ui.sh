@@ -304,7 +304,9 @@ bunana="$(<"$ROOT/packages/ooonana/usr/bin/bunana")"
 assert_contains "$bunana" 'echo "bunana: shutdown failed"'
 assert_contains "$bunana" 'echo "bunana: restart failed"'
 assert_contains "$bunana" '/sbin/poweroff && exit 0'
-[[ "$bunana" != *'poweroff -f'* && "$bunana" != *'reboot -f'* ]] || fail "power actions bypass orderly shutdown"
+assert_contains "$power_window" 'self.confirm("reboot", force=True)'
+assert_contains "$power_window" 'self.confirm("shutdown", force=True)'
+assert_contains "$power_window" 'command.append("--force")'
 [[ "$bunana" != *'|| exit 0'* ]] || fail "bunana must report failed power actions"
 
 printf 'ok native-ui\n'

@@ -2,6 +2,7 @@
 """Fresh directory fixtures only; never mount, signal services or open host disks."""
 import ast
 import errno
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -211,7 +212,7 @@ with tempfile.TemporaryDirectory() as temporary:
     (prefix / "var/tmp").chmod(0o1777)
     for helper in ("ooonana", "ooonana-memory", "ooonana-panel-start", "ooonana-xsettings",
                    "ooonana-lock", "ooonana-session", "ooonana-session-services", "ooonana-session-guard", "ooonana-input-method", "ooonana-tray", "ooonana-controls", "ooonana-shell", "ooonana-window-list", "ooonana-shutdown-cleanup",
-                   "ooonana-storage-watch", "ooonana-persistence", "start-ooonana-i3",
+                   "ooonana-live-console", "ooonana-storage-watch", "ooonana-persistence", "start-ooonana-i3",
                    "ooonana-i3-session", "gzip", "gdbus"):
         path = prefix / "usr/bin" / helper
         path.write_text('#!/bin/sh\necho "ooonana 0.9.9"\n')
@@ -245,6 +246,7 @@ with tempfile.TemporaryDirectory() as temporary:
         if error is None:
             assert result.returncode == 0, (result.stdout, result.stderr)
             assert "OOONANA_CORE_HEALTHCHECK_OK" in result.stdout
+            assert "missing ]" not in result.stderr, result.stderr
         else:
             assert result.returncode != 0 and error in result.stderr, (result.stdout, result.stderr)
             assert "OOONANA_CORE_HEALTHCHECK_OK" not in result.stdout
@@ -253,7 +255,7 @@ with tempfile.TemporaryDirectory() as temporary:
     # Keep production guards strict: absent/non-executable helpers and absent/
     # empty assets must still fail. Only this disposable fixture changed.
     for helper in ("ooonana-xsettings", "ooonana-lock", "ooonana-tray", "ooonana-controls",
-                   "start-ooonana-i3", "ooonana-i3-session"):
+                   "start-ooonana-i3", "ooonana-i3-session", "ooonana-live-console"):
         path = prefix / "usr/bin" / helper
         saved = path.read_bytes()
         path.unlink()
@@ -271,6 +273,33 @@ with tempfile.TemporaryDirectory() as temporary:
         check_healthcheck("core healthcheck: missing " + asset)
         path.write_bytes(saved)
     check_healthcheck()
+    (prefix / "etc/init.d").mkdir()
+    rcs = prefix / "etc/init.d/rcS"
+    old = "factory boot script\n"
+    new = ": >/run/ooonana/desktop-pending\n"
+    hook = hook.replace("b4f769290f9ca6b50d74d05b725ce1101ea941e76f035e6907970ebd569d2d34",
+                        hashlib.sha256(old.encode()).hexdigest())
+    hook = hook.replace("@RCS_SHA@", hashlib.sha256(new.encode()).hexdigest())
+    proposed = rcs.with_name("rcS.ooonana-new")
+    inittab = prefix / "etc/inittab"
+    legacy = "::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\n"
+    inittab.write_text(legacy)
+    rcs.write_text("local changes\n")
+    proposed.write_text(new)
+    check_healthcheck()
+    assert rcs.read_text() == "local changes\n" and inittab.read_text() == legacy
+    rcs.write_text(old)
+    proposed.write_text("different file\n")
+    check_healthcheck()
+    assert rcs.read_text() == old and inittab.read_text() == legacy
+    proposed.write_text(new)
+    check_healthcheck()
+    assert rcs.read_text() == new
+    assert "tty1::respawn:/usr/bin/ooonana-live-console" in inittab.read_text()
+    custom = legacy + "tty1::once:/custom\n"
+    inittab.write_text(custom)
+    check_healthcheck()
+    assert inittab.read_text() == custom
     auth = "tty1::respawn:/bin/busybox getty 38400 tty1\n"
     for shutdown, changed in (("::shutdown:/bin/umount -a -r\n", True),
                               ("::shutdown:/custom/shutdown\n", False),
@@ -281,7 +310,9 @@ with tempfile.TemporaryDirectory() as temporary:
         assert inittab.read_text().startswith(auth)
         assert ("ooonana-shutdown-cleanup --from-init" in inittab.read_text()) == changed
 
-assert "poweroff -f" not in (root / "packages/ooonana/usr/bin/bunana").read_text()
+bunana = (root / "packages/ooonana/usr/bin/bunana").read_text()
+normal = bunana.split('if [ "$force" = 1 ]; then', 1)[1].split("\nfi\n", 1)[1]
+assert "poweroff -f" not in normal and "reboot -f" not in normal
 assert "reboot -f" not in (root / "packages/ooonana/etc/profile.d/ooonana-shell.sh").read_text()
 assert "--from-init" in (root / "scripts/build-scratch-rootfs.sh").read_text()
 cleanup = (root / "packages/ooonana/usr/bin/ooonana-shutdown-cleanup").read_text()

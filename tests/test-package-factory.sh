@@ -339,7 +339,7 @@ OOONANA_PKG_DEPS=""
 OOONANA_PKG_ARCHIVE=""
 OOONANA_PKG_SHA256=""
 PKG
-for package in bubblewrap xz curl ca-certificates coreutils nodejs flatpak openssl elogind polkit-elogind $packages; do
+for package in bubblewrap xz curl ca-certificates coreutils nodejs flatpak openssl elogind polkit-elogind musl $packages; do
   cat > "$out/$package.pkg" <<PKG
 OOONANA_PKG_ID="$package"
 OOONANA_PKG_VERSION="1.0"
@@ -391,7 +391,7 @@ while IFS= read -r package; do
 done < "$ROOT/configs/packages/common-tools.list"
 assert_contains "$(<"$tmp/repo/ooonana-core.pkg")" 'OOONANA_PKG_DEPS="ooonana-core-runtime"'
 core_runtime_deps="$( (source "$tmp/repo/ooonana-core-runtime.pkg"; printf ' %s ' "$OOONANA_PKG_DEPS") )"
-for dependency in dbus-daemon-launch-helper openssl glib lsblk findmnt blkid losetup mount umount coreutils elogind polkit-elogind; do
+for dependency in dbus-daemon-launch-helper openssl glib lsblk findmnt blkid losetup mount umount coreutils elogind polkit-elogind fastfetch; do
   assert_contains "$core_runtime_deps" " $dependency "
 done
 assert_contains "$(<"$tmp/repo/ooonana-core.pkg")" 'OOONANA_PKG_ARCHIVE=""'
@@ -483,6 +483,9 @@ chmod 1777 "$core_upgrade_root/var/tmp"
 [[ -f "$core_upgrade_state/files/ooonana-core.list" && ! -s "$core_upgrade_state/files/ooonana-core.list" ]] ||
   fail "core migration removed empty legacy manifest guard"
 [[ -x "$core_upgrade_root/usr/bin/ooonana" ]] || fail "core migration removed upgraded CLI"
+[[ -x "$core_upgrade_root/usr/bin/fastfetch" && -s "$core_upgrade_root/usr/share/fastfetch/ooonana.txt" ]] ||
+  fail "core upgrade did not install native Fastfetch and artwork"
+assert_contains "$(<"$core_upgrade_root/etc/xdg/fastfetch/config.jsonc")" "/var/lib/ooonana/packages/installed"
 assert_contains "$(OOONANA_ROOT="$core_upgrade_root" "$core_upgrade_root/usr/bin/ooonana" version)" "ooonana $core_version"
 # A runtime-only repair must restore the matching bundle record, and a normal
 # upgrade must run both health checks even when the runtime is listed first.

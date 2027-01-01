@@ -99,6 +99,24 @@ export OOONANA_STATE_DIR="$tmp/state"
 export OOONANA_CACHE_DIR="$tmp/cache"
 export OOONANA_ROOT="$tmp/root"
 
+mkdir -p "$tmp/probes"
+cat >"$tmp/probes/gdbus" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$2" >>"$OOONANA_STATE_DIR.probes"
+[ "$2" = --system ]
+EOF
+chmod +x "$tmp/probes/gdbus"
+offline="$(PATH="$tmp/probes:$PATH" "$CLI" doctor)"
+assert_contains "$offline" "Offline root"
+[[ ! -e "$tmp/state.probes" ]] || fail "doctor queried the host for an offline root"
+console="$(PATH="$tmp/probes:$PATH" OOONANA_ROOT=/ DISPLAY= DBUS_SESSION_BUS_ADDRESS= "$CLI" doctor)"
+assert_contains "$console" "system bus: ready"
+assert_contains "$console" "session bus: no address in this shell"
+assert_not_contains "$console" "systemd: missing"
+[[ "$(<"$tmp/state.probes")" == --system ]] || fail "doctor tried to activate a session bus"
+desktop="$(PATH="$tmp/probes:$PATH" OOONANA_ROOT=/ DBUS_SESSION_BUS_ADDRESS=unix:path=/missing "$CLI" doctor)"
+assert_contains "$desktop" "session bus: unreachable"
+
 help="$("$CLI" help)"
 assert_contains "$help" "$("$CLI" version)"
 assert_contains "$help" "Usage: ooonana [options] command"

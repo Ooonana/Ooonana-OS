@@ -7,9 +7,8 @@ Starting with 0.10.12.10, use `0.10.<image>.<patch>` for Core releases.
 - Keep the third number when an existing USB can receive the complete fix
   through the package manager. Increment the fourth number, as in
   `0.10.12.9` to `0.10.12.10`. A restart alone does not require a new image.
-- Increment the third number and reset the fourth to zero when the update
-  requires a freshly flashed ISO. For example, reserve `0.10.13.0` for the
-  next change that requires replacement boot files or a new live base.
+- Increment the third number and reset the fourth to zero when part of the
+  update requires new boot files. Core `0.10.13.0` starts this image series.
 - An optional ISO refresh or stable promotion alone keeps the image number.
   The release channel and version number are separate decisions.
 
@@ -54,7 +53,14 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.12.13 is a package update on the existing 0.10 base. The package builder
+Core 0.10.13.0 keeps the Alpine v3.24 base. On installed systems and persistent
+USB, upgrade and reboot to activate the new startup scripts. An old session
+continues to use the original init actions until the next boot. Check local
+changes to `/etc/init.d/rcS` and `/etc/inittab` if the updater preserves
+custom files. The new GRUB console order and early persistence setup require
+the new image. Back up persistent data before replacing a USB.
+
+The package builder
 records `OOONANA_PKG_BASE` and a userland marker in the source manifest.
 Mixed APK branches fail validation. Installation and repair also reject
 payloads that conflict with the declared base.

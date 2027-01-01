@@ -1,6 +1,11 @@
 # Hardware regression gate
 
-## USB test order for the 0.10.12.8 image and Core 0.10.12.13
+## USB test order for the 0.10.13.0 image series
+
+Record the USB image and the installed Core version separately. Test the
+normal power buttons and `bunana --restart` with the desktop running.
+Check that `fastfetch` shows Ooonana OS and its installed package count.
+Review both force dialogs with **Cancel** to keep the storage intact.
 
 Keep the USB connected until shutdown finishes. Leave the installer and
 unrelated drives alone. If the expected saved storage is missing, stop

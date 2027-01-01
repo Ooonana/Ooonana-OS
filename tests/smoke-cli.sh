@@ -34,7 +34,8 @@ sh_version="$(sh "$CLI" version)"
 
 doctor="$("$CLI" doctor || true)"
 [[ "$doctor" == *"kernel:"* ]] || fail "doctor missing kernel"
-[[ "$doctor" == *"apt:"* ]] || fail "doctor missing apt"
+[[ "$doctor" == *"system bus:"* ]] || fail "doctor missing system bus"
+[[ "$doctor" == *"session bus:"* ]] || fail "doctor missing session bus"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -81,7 +82,14 @@ wsl="$("$CLI" wsl status)"
 [[ "$wsl" == *"qemu:"* ]] || fail "wsl missing qemu"
 
 bunana_help="$("$BUNANA" --help)"
+python3 "$ROOT/tests/test-bunana.py"
 [[ "$bunana_help" == *"bunana --restart"* ]] || fail "bunana help missing restart"
+[[ "$("$BUNANA")" == "$bunana_help" ]] || fail "bare bunana must explain the power options"
+shell_exit="$(sh -c '. "$1"; bunana; echo still-running' sh "$ROOT/packages/ooonana/etc/profile.d/ooonana-shell.sh")"
+[[ "$shell_exit" == *"Leaving this shell"* && "$shell_exit" == *"--shutdown"* && "$shell_exit" != *"still-running"* ]] ||
+  fail "login-shell bunana must explain the exit and leave the shell"
+if "$BUNANA" --typo >/dev/null 2>&1; then fail "bunana accepted an unknown option"; fi
+if "$BUNANA" --typo extra >/dev/null 2>&1; then fail "bunana ignored extra arguments"; fi
 game_help="$("$OONANA_GAME" --help)"
 [[ "$game_help" == "$readonly_game_help" ]] || fail "game wrapper selected stale host copy instead of local source"
 [[ "$game_help" == *"Ooonana brickout"* ]] || fail "oonana game help missing"

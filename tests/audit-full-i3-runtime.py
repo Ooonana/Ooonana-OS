@@ -149,6 +149,8 @@ def main() -> int:
         "dbus-run-session",
         "gdbus",
         "start-ooonana-i3",
+        "ooonana-live-console",
+        "fastfetch",
         "ooonana-i3-session",
         "startx",
         "Xorg",

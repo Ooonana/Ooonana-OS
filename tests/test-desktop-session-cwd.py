@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Run actual session prefix only: no display, bus, audio or system writes."""
+"""Exercise the session prefix and live console handoff without a real X server."""
 import os
 from pathlib import Path
+import pty
 import subprocess
 import tempfile
 import unittest
@@ -50,6 +51,53 @@ class SessionDirectory(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("desktop home unavailable", result.stderr)
                 self.assertEqual(result.stdout, "")
+
+
+class LiveDesktop(unittest.TestCase):
+    def handoff(self, client, extra=""):
+        # Limit execution to the desktop branch, with a private terminal and
+        # a fake X client. xinit can return 0 for an early client failure.
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            master, slave = pty.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, slave)
+            (base / "cmdline").write_text(f"console=tty0 console=ttyS0 ooonana.live=1 {extra}\n")
+            launcher = base / "launcher"
+            launcher.write_text('#!/bin/sh\n[ -t 0 ] && echo "VT $*"\n' + client)
+            launcher.chmod(0o755)
+            handoff = builder.split("record_boot_stage login-handoff\n", 1)[1].split("\nEOF", 1)[0]
+            self.assertNotIn("start-ooonana-i3", handoff)
+            self.assertNotIn("exec /bin/sh", handoff)
+            handoff = handoff.replace("/etc/ooonana", "./etc").replace("/run/ooonana/", "./")
+            subprocess.run(["/bin/sh", "-c", handoff], cwd=base, timeout=5, check=True)
+            code = (ROOT / "packages/ooonana/usr/bin/ooonana-live-console").read_text()
+            code = code.replace("/proc/cmdline", "./cmdline").replace("/etc/ooonana", "./etc")
+            code = code.replace("/usr/bin/start-ooonana-i3", "./launcher").replace("/run/ooonana/", "./")
+            code = code.replace("exec /bin/sh -l", 'echo shell; exit 0')
+            def console():
+                return subprocess.run(["/bin/sh", "-c", "sleep() { :; }\n" + code], cwd=base,
+                                      stdin=slave, capture_output=True, timeout=5, check=True).stdout
+            self.assertTrue(console().endswith(b"shell\n"))
+            log = base / "desktop.log"
+            self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(console(), b"shell\n")  # A respawn must not restart X.
+            return log.read_text()
+
+    def test_logout_does_not_relaunch(self):
+        log = self.handoff('echo "Ooonana desktop: Starting session bus"\necho "Ooonana desktop: Desktop ready"')
+        self.assertEqual(log.count("VT --user ooonana"), 1)
+        self.assertNotIn("attempt 2", log)
+
+    def test_early_failure_retries_once_and_keeps_both_results(self):
+        log = self.handoff('echo "display failed"\nexit 0', "ooonana.persistence=1")
+        self.assertEqual(log.count("VT --user ooonana"), 2)
+        self.assertEqual(log.count("display failed"), 2)
+
+    def test_session_retry_belongs_to_supervisor(self):
+        log = self.handoff('echo "Ooonana desktop: Starting session bus"\nexit 1')
+        self.assertEqual(log.count("VT --user ooonana"), 1)
+        self.assertIn("Launcher exit status 1", log)
 
 
 if __name__ == "__main__":

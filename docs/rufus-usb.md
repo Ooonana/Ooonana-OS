@@ -56,6 +56,10 @@ exactly. The minimum is 256 MiB. Setup reserves 256 MiB outside the file
 and limits FAT32 files to 4095 MiB. It creates `ooonana-persistence.ext4`
 on that USB. You do not need a separate partition for this path.
 
+Keep the USB connected and the computer powered on until **Storage ready**
+appears. The byte count marks the end of allocation. Formatting, verification
+and flushing writes can take several more minutes.
+
 For the partition alternative, use an existing suitable ext4 partition
 labeled `OOONANA_PERSIST` on the same USB. Keep only one storage method.
 Ambiguous identity, a mismatched base or inaccessible storage needs
@@ -65,6 +69,29 @@ as a troubleshooting step.
 Check `ooonana-persistence status`, save a small file, shut down cleanly
 and boot the same menu choice again. Persistent writes happen during use.
 Normal Live never creates a store and cannot be used as a secure erase.
+
+## If Live opens a root console
+
+At `root@ooonana`, check the boot attempt before starting X again. Each
+new X server rotates the previous log to `/var/log/Xorg.0.log.old`.
+
+```sh
+test ! -f /run/ooonana/desktop.log || tail -n 30 /run/ooonana/desktop.log
+tail -n 30 /var/log/Xorg.0.log
+start-ooonana-i3 --user ooonana
+```
+
+The launcher starts X, switches to the live user and creates a desktop
+D-Bus session. On 0.10.12.8, plain `startx` can open a root terminal.
+If you started i3 there, save your work, run `i3-msg exit` in a terminal
+inside that session and exit the original X terminal to return to the
+console. Starting i3 directly skips the session setup.
+
+The original 0.10.12.8 image lacks the desktop boot log. Its `ooonana doctor`
+checks for apt and systemd even though the live image uses BusyBox init and
+the Ooonana package manager. Run `ooonana-service-status` to check system
+services. A console outside the graphical session can have no session bus
+even when NetworkManager is working.
 
 ## Inspect a finished image in Ubuntu
 

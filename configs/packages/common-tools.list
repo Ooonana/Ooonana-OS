@@ -1,5 +1,5 @@
-# Optional catalog; not part of the full-i3 boot/install dependency closure.
-# Neofetch uses the Ooonana package recipe.
+# Common tools. Fastfetch ships with Core. Neofetch remains optional.
+# Both use the Ooonana package recipes.
 neofetch
 fastfetch
 nano

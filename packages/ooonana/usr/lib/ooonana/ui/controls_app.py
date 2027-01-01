@@ -915,16 +915,20 @@ class PowerWindow(Gtk.Window):
         self.status = label("", "muted")
         self.status.set_max_width_chars(36)
         restart = button("Restart i3", "view-refresh-symbolic")
-        more = more_actions([restart], "Desktop session tools")
+        force_restart = button("Force reboot", "system-reboot-symbolic", style="destructive-action")
+        force_off = button("Force shut down", "system-shutdown-symbolic", style="destructive-action")
+        more = more_actions([restart, force_restart, force_off], "More power options")
         restart.connect_after("clicked", self.restart_i3)
-        for control in (restart, more):
+        force_restart.connect_after("clicked", lambda *_: self.confirm("reboot", force=True))
+        force_off.connect_after("clicked", lambda *_: self.confirm("shutdown", force=True))
+        for control in (restart, force_restart, force_off, more):
             control.set_size_request(-1, 40)
         footer = Gtk.Box(spacing=8)
         footer.pack_start(self.status, True, True, 0)
         footer.pack_end(more, False, False, 0)
         root.pack_start(footer, False, False, 0)
         self.cancel_button = self.actions[-1]
-        self.actions[-1:-1] = [restart, more]
+        self.actions[-1:-1] = [restart, force_restart, force_off, more]
         self.cancel_button.set_can_default(True)
         self.set_default(self.cancel_button)
         self.set_focus(self.cancel_button)
@@ -975,7 +979,7 @@ class PowerWindow(Gtk.Window):
     def restart_i3(self, *_args):
         self.request(["i3-msg", "restart"], "Restart i3")
 
-    def confirm(self, action):
+    def confirm(self, action, *, force=False):
         if self.closed or self.pending:
             return
         title, command = {"reboot": ("Reboot", ["bunana", "--restart"]),
@@ -984,6 +988,13 @@ class PowerWindow(Gtk.Window):
                           "logout": ("Log out", ["ooonana-session", "--logout"])}[action]
         detail = ("Locks this desktop before sleep. Unsupported or unauthorized suspend requests are refused. Unlock normally after wake."
                   if action == "suspend" else "Unsaved work will be lost.")
+        if force:
+            if action not in ("reboot", "shutdown"):
+                return
+            title = "Force " + title.lower()
+            command.append("--force")
+            detail = ("Only use this if normal shutdown is stuck. Apps will close immediately "
+                      "and drives will stay mounted. Unsaved work and USB data may be lost.")
         dialog = confirmation_dialog(self, f"{title} Ooonana OS?", detail, title)
         header(dialog, title, "", "system-shutdown-symbolic")
         dialog.show_all()

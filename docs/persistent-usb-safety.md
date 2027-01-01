@@ -181,8 +181,22 @@ OOONANA_QEMU_ACCEL=kvm bash tests/qemu-live-iso-uuid.sh \
 
 ## Orderly shutdown
 
-Fresh full-i3 and minimal images run BusyBox init. `bunana --shutdown` and
-`--restart` signal init normally. The guarded shutdown action gives writers
+Fresh full-i3 and minimal images run BusyBox init. On a live full-i3 boot,
+`rcS` starts system services and returns. The tty1 console starts the desktop
+once per boot so init can process power requests throughout the session.
+
+Use `bunana --shutdown` to power off or `bunana --restart` to reboot.
+Plain `bunana` exits a login shell. On the live console a fresh prompt appears
+immediately. Running the standalone command without options prints help.
+
+**Emergency only.** If normal power actions are stuck, `bunana --restart -f`
+or `bunana --shutdown --force` asks BusyBox to act directly after syncing.
+Both flags work with either action, including the `--reboot` alias. The Power
+menu also offers **Force reboot** and **Force shut down** under More.
+These actions bypass init and the storage cleanup below. Unsaved work and
+USB data can be lost. Use the regular buttons whenever possible.
+
+Keep the USB connected until shutdown completes. The guarded shutdown action gives writers
 two seconds to exit, stops stragglers, disables disk-backed swap, and flushes
 and unmounts storage. Live shutdown can discard RAM-only zram on poweroff.
 Direct host/WSL invocation of cleanup is refused. QEMU persistence fixtures
@@ -202,9 +216,10 @@ own loop and restores read-only boot storage before entering recovery.
 Unmount warnings remain visible; hardware write-cache/power-loss behavior needs
 physical testing. Applications may lose unsaved in-memory work at shutdown.
 
-Upgrade changes only the single exact known legacy shutdown action; other lines,
-including installed getty/login entries, remain unchanged. Custom shutdown actions
-are not rewritten. Review `.ooonana-new` without importing live root-shell lines.
+The core upgrade recognizes the stock legacy shutdown action. On live systems
+with the updated `rcS` it also migrates the stock tty1 shell to
+`ooonana-live-console`. It preserves installed getty entries and custom actions.
+Review `.ooonana-new` without importing live root-shell lines.
 Keep installed getty/login lines and replace only legacy
 `::shutdown:/bin/umount -a -r` with:
 

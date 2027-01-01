@@ -34,7 +34,7 @@ EOF
 cat > "$tmp/fake-grub.cfg" <<'EOF'
 terminal_input console serial
 terminal_output console serial
-linux /boot/vmlinuz console=tty0 console=ttyS0 panic=1
+linux /boot/vmlinuz console=ttyS0 console=tty0 panic=1
 EOF
 
 cat > "$tmp/bin/xorriso" <<'EOF'

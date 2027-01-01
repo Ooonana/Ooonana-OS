@@ -3,7 +3,7 @@
 # shellcheck disable=SC1090,SC3043
 set -eu
 
-VERSION="0.10.12.13"
+VERSION="0.10.13.0"
 case "${1:-}" in
   version|--version|-v) printf 'ooonana %s\n' "$VERSION"; exit 0 ;;
 esac
@@ -125,6 +125,7 @@ Most used commands:
   purge - remove packages and Ooonana config
   update - update list of available packages
   upgrade - upgrade installed packages
+  doctor - check the system bus and the current desktop session
   kernel - list installed kernels and choose the GRUB default
   fix - repair missing or damaged package files
   recover - restore interrupted package replacement checkpoints
@@ -2309,17 +2310,40 @@ cmd_version() {
   printf 'ooonana %s\n' "$VERSION"
 }
 
-cmd_doctor() {
-  printf 'kernel: %s\n' "$(uname -r)"
-  if have apt-get; then
-    printf 'apt: ok\n'
+doctor_bus() {
+  if ! have gdbus || ! have timeout; then
+    printf '%s bus: probe unavailable\n' "$1"
+  elif timeout 3 gdbus call "--$1" --dest org.freedesktop.DBus \
+    --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetId >/dev/null 2>&1; then
+    printf '%s bus: ready\n' "$1"
   else
-    printf 'apt: missing\n'
+    printf '%s bus: unreachable\n' "$1"
   fi
-  if have systemctl; then
-    printf 'systemd: present\n'
+}
+
+cmd_doctor() {
+  local LIVE_PACKAGE_MODE
+  printf 'kernel: %s\n' "$(uname -r)"
+  LIVE_PACKAGE_MODE="$(live_package_mode)"
+  show_package_storage
+  [ "$OOONANA_ROOT" = / ] || { printf 'Offline root. Runtime checks skipped.\n'; return 0; }
+  doctor_bus system
+  printf 'current shell: %s, display: %s\n' "$(id -un)" "${DISPLAY:-none}"
+  # Probing an unset session address can auto-start a different bus.
+  if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    doctor_bus session
   else
-    printf 'systemd: missing\n'
+    printf 'session bus: no address in this shell\n'
+  fi
+  if [ -r /run/ooonana/desktop.log ]; then
+    printf 'Boot log: /run/ooonana/desktop.log\n'
+  fi
+  if [ "$LIVE_PACKAGE_MODE" != installed ] && [ "$(id -u)" = 0 ] &&
+    [ -x /usr/bin/start-ooonana-i3 ] && ! grep -qw 'ooonana\.install=1' /proc/cmdline; then
+    if [ -n "${DISPLAY:-}" ]; then
+      printf 'Exit the root X session first.\n'
+    fi
+    printf 'From the live console, run start-ooonana-i3 --user ooonana\n'
   fi
 }
 

@@ -1,0 +1,47 @@
+#!/bin/sh
+# BusyBox starts this on tty1 after rcS returns. One foreground owner keeps
+# keyboard input away from a competing shell while X or the installer runs.
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
+if [ "$(cat /etc/ooonana/system-mode 2>/dev/null)" = installed ]; then
+  exec /bin/busybox getty 38400 tty1
+fi
+
+pending=/run/ooonana/desktop-pending
+if [ ! -f "$pending" ] || ! rm "$pending"; then
+  exec /bin/sh -l
+fi
+
+if grep -Eq '(^| )ooonana\.install=1( |$)' /proc/cmdline; then
+  /usr/bin/start-ooonana-i3
+elif grep -Eq '(^| )ooonana\.live=1( |$)' /proc/cmdline; then
+  desktop_log=/run/ooonana/desktop.log
+  (umask 077; : >"$desktop_log")
+  echo "Starting the Ooonana desktop..."
+  # xinit can exit successfully even if its first client failed. Retry once
+  # only before the supervisor took over. Never restart a closed desktop.
+  for attempt in 1 2; do
+    echo "Desktop launch attempt $attempt" >>"$desktop_log"
+    OOONANA_BOOT_DESKTOP=1 /usr/bin/start-ooonana-i3 --user ooonana >>"$desktop_log" 2>&1
+    echo "Launcher exit status $?" >>"$desktop_log"
+    grep -q '^Ooonana desktop: Starting session bus$' "$desktop_log" && break
+    [ "$attempt" = 1 ] || break
+    echo "Display startup stopped early. Retrying once..."
+    sleep 2
+  done
+  if ! grep -q '^Ooonana desktop: Desktop ready$' "$desktop_log"; then
+    echo "Desktop startup failed. Check $desktop_log and /var/log/Xorg.0.log."
+    tail -n 12 "$desktop_log"
+  fi
+  echo "To start the desktop, run start-ooonana-i3 --user ooonana"
+else
+  desktop_user=ooonana
+  if [ -s /etc/ooonana/default-user ]; then
+    read -r desktop_user </etc/ooonana/default-user || desktop_user=ooonana
+  fi
+  /usr/bin/start-ooonana-i3 --user "$desktop_user"
+fi
+
+echo "Ooonana full i3 fallback shell"
+exec /bin/sh -l

@@ -110,6 +110,27 @@ grep -q 'Creation not confirmed. No storage created.' "$tmp/prompt" || fail 'con
 grep -q 'Setup timed out or input closed.' "$tmp/prompt" || fail 'timeout state'
 grep -q 'Confirmation timed out or input closed.' "$tmp/prompt" || fail 'confirmation timeout state'
 
+# Simulate a formatter failure after all three binds. The trap must release
+# the mount table before /dev and the directory holding the new file.
+(
+  mkdir "$tmp/boot"
+  sed "s|/mnt/iso/|$tmp/boot/|g" "$ROOT/scripts/lib/live-persistence-file.sh" >"$tmp/formatter.sh"
+  . "$tmp/formatter.sh"
+  dd() { :; }
+  mount() { printf 'mount %s\n' "$3" >>"$tmp/mounts"; }
+  umount() { printf 'unmount %s\n' "$1" >>"$tmp/mounts"; }
+  chroot() { return 1; }
+  reject live_persistence_file_create 256 3>"$tmp/format-progress"
+)
+grep -q 'Formatting the storage file' "$tmp/format-progress" || fail 'missing progress before mke2fs'
+[ -z "$(ls -A "$tmp/boot")" ] || fail 'formatter left a temporary file'
+[ "$(cat "$tmp/mounts")" = 'mount /mnt/root-ro/mnt
+mount /mnt/root-ro/dev
+mount /mnt/root-ro/proc
+unmount /mnt/root-ro/proc
+unmount /mnt/root-ro/dev
+unmount /mnt/root-ro/mnt' ] || fail 'formatter mount cleanup'
+
 # Failure rollback touches only known initramfs mount paths/owned loop1.
 abort_log="$tmp/abort.log"
 sync() { printf 'sync\n' >>"$abort_log"; }

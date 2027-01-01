@@ -249,6 +249,7 @@ fi
 
 echo "Ooonana full-i3"
 echo "Missing startx or i3. Build/publish the full-i3 package repo, then run: ooonana get full-i3"
+[ -z "${OOONANA_BOOT_DESKTOP:-}" ] || exit 1
 exec /bin/sh -l
 EOF
 }
@@ -4061,6 +4062,12 @@ export LANG="${LANG:-C.UTF-8}"
 export LC_CTYPE="${LC_CTYPE:-C.UTF-8}"
 export PYTHONUTF8=1
 
+# Plain startx from the live recovery console selects this client via XINITRC.
+if [ "$#" = 0 ] && [ "$(id -u)" = 0 ] &&
+  grep -qw 'ooonana\.live=1' /proc/cmdline 2>/dev/null; then
+  set -- --user ooonana
+fi
+
 if [ "${1:-}" = "--user" ]; then
   desktop_user="${2:-}"
   [ -n "$desktop_user" ] || {
@@ -4081,6 +4088,7 @@ if [ "${1:-}" = "--user" ]; then
     }
     desktop_uid="$(printf '%s\n' "$desktop_line" | cut -d: -f3)"
     desktop_gid="$(printf '%s\n' "$desktop_line" | cut -d: -f4)"
+    [ "$desktop_uid" != 0 ] || { echo 'Refusing a root desktop' >&2; exit 1; }
     desktop_home="$(printf '%s\n' "$desktop_line" | cut -d: -f6)"
     [ -n "$desktop_home" ] || desktop_home="/home/$desktop_user"
     mkdir -p "$desktop_home" "/run/user/$desktop_uid"
@@ -4104,6 +4112,10 @@ if [ "${1:-}" = "--user" ]; then
     export XDG_CACHE_HOME="$desktop_home/.cache"
     export XDG_STATE_HOME="$desktop_home/.local/state"
     export XDG_RUNTIME_DIR="/run/user/$desktop_uid"
+    # su -m keeps DISPLAY and XAUTHORITY. The caller's bus and supervisor
+    # belong to a different uid, so let the desktop create its own.
+    unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID DBUS_SESSION_BUS_WINDOWID
+    unset OOONANA_DBUS_SESSION OOONANA_LAUNCH_STATUS OOONANA_LAUNCH_SOCKET I3SOCK
     exec /bin/busybox su -m -s /bin/sh "$desktop_user" -c 'exec /usr/bin/ooonana-i3-session --user-session'
   fi
   shift 2
@@ -4623,7 +4635,7 @@ if grep -q 'ooonana.smoke=1' /proc/cmdline 2>/dev/null; then
   version_output="$(/usr/bin/ooonana version 2>&1)" || cli_ok=0
   installed_output="$(/usr/bin/ooonana list --installed 2>&1)" || cli_ok=0
   if [ "$cli_ok" -eq 1 ] &&
-    printf '%s\n' "$version_output" | grep -Eq '^ooonana 0\.10\.[0-9]+$' &&
+    printf '%s\n' "$version_output" | grep -Eq '^ooonana 0\.10\.[0-9]+(\.[0-9]+)?$' &&
     printf '%s\n' "$installed_output" | grep -q 'full-i3'; then
     echo "OOONANA_CLI_OK"
   else
@@ -4654,22 +4666,14 @@ if [ "$(cat /etc/ooonana/system-mode 2>/dev/null)" = installed ]; then
   exit 0
 fi
 
-if [ -x /usr/bin/start-ooonana-i3 ]; then
-  desktop_user="ooonana"
-  if ! grep -q 'ooonana.live=1' /proc/cmdline 2>/dev/null &&
-    [ -s /etc/ooonana/default-user ]; then
-    read -r desktop_user </etc/ooonana/default-user || desktop_user="ooonana"
-  fi
-  if grep -q "^$desktop_user:" /etc/passwd 2>/dev/null; then
-    /usr/bin/start-ooonana-i3 --user "$desktop_user" || true
-  else
-    /usr/bin/start-ooonana-i3 || true
-  fi
-fi
-
-echo "Ooonana full i3 fallback shell"
-exec /bin/sh -l
+# BusyBox defers shutdown signals until sysinit returns. The tty1 respawn
+# action owns both the desktop and its recovery shell. /run is per boot.
+: >/run/ooonana/desktop-pending
 EOF
+  # A cached scratch tree can still contain the old direct login shell.
+  if [[ -f "$ROOTFS/etc/inittab" ]]; then
+    sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$ROOTFS/etc/inittab"
+  fi
 }
 
 install_branding() {
@@ -4806,7 +4810,7 @@ install_full_i3_packages() {
       OOONANA_SOURCES_DIR="$sources_dir" \
       OOONANA_STATE_DIR="$ROOTFS/var/lib/ooonana/packages" \
       OOONANA_CACHE_DIR="$ROOTFS/var/cache/ooonana" \
-      "$ROOT/packages/ooonana/usr/bin/ooonana" get openvino-chat >/dev/null
+      "$ROOT/packages/ooonana/usr/bin/ooonana" get openvino-chat fastfetch >/dev/null
   fi
 }
 
@@ -4828,6 +4832,8 @@ verify_full_i3_repo() {
   targets=("${INSTALL_TARGETS[@]}")
   if [[ "$PACKAGE_PROFILE" == "$ROOT/configs/packages/full-i3.list" ]]; then
     [[ -f "$REPO/openvino-chat.pkg" ]] || ooonana_die "full-i3 repo missing preinstalled OpenVINO Chat"
+    [[ -f "$REPO/fastfetch.pkg" ]] || ooonana_die "full-i3 repo missing Fastfetch"
+    targets+=(fastfetch)
     targets+=(openvino-chat)
   fi
   i3_deps="$(awk -F'"' '$1 == "OOONANA_PKG_DEPS=" { print $2; exit }' "$REPO/i3.pkg")"
@@ -5192,6 +5198,7 @@ main() {
     "$ROOTFS/usr/bin/ooonana-ai-app" \
     "$ROOTFS/usr/bin/ooonana-ai-launch" \
     "$ROOTFS/usr/bin/ooonana-setup" \
+    "$ROOTFS/usr/bin/ooonana-live-console" \
     "$ROOTFS/usr/bin/bunana" \
     "$ROOTFS/usr/bin/oonana" \
     "$ROOTFS/usr/bin/ooonana-game-launch" \

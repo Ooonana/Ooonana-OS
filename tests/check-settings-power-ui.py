@@ -192,6 +192,16 @@ with tempfile.TemporaryDirectory() as temporary:
         response(Gtk.ResponseType.CANCEL, action == "logout")
         power.confirm(action)
         assert not jobs, "Cancel submitted power request"
+    for title, flag in (("Force reboot", "--restart"), ("Force shut down", "--shutdown")):
+        control = next(widget for widget in power.actions if widget.get_label() == title)
+        response(Gtk.ResponseType.CANCEL)
+        control.clicked()
+        assert not jobs
+        response(Gtk.ResponseType.OK)
+        control.clicked()
+        command, done = jobs.pop()
+        assert command == ["bunana", flag, "--force"]
+        done(0, "")
     for action, expected in (("logout", ["ooonana-session", "--logout"]), ("reboot", ["bunana", "--restart"]),
                              ("shutdown", ["bunana", "--shutdown"]), ("suspend", ["ooonana-session", "--suspend"])):
         response(Gtk.ResponseType.OK)

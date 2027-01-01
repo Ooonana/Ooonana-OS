@@ -153,28 +153,37 @@ live_persistence_file_create() (
   live_pending="$(mktemp /mnt/iso/.ooonana-persistence.XXXXXX)" || return 1
   live_bound_mnt=0
   live_bound_dev=0
+  live_bound_proc=0
   live_file_cleanup() {
+    [ "$live_bound_proc" = 0 ] || umount /mnt/root-ro/proc
     [ "$live_bound_dev" = 0 ] || umount /mnt/root-ro/dev
     [ "$live_bound_mnt" = 0 ] || umount /mnt/root-ro/mnt
     # Only this newly owned temporary file, never an existing persistence image.
     rm -f "$live_pending"
   }
   trap live_file_cleanup 0
-  printf 'Allocating storage; slow USBs may take several minutes...\n' >&3
+  printf 'Allocating storage. Keep power and USB connected until Storage ready.\n' >&3
   # Fully allocate, not sparse: guest ext4 must not later exhaust outer storage.
   dd if=/dev/zero of="$live_pending" bs=1048576 count="$live_size_mib" >&3 2>&3 || return 1
   mount --bind /mnt/iso /mnt/root-ro/mnt || return 1
   live_bound_mnt=1
   mount --bind /dev /mnt/root-ro/dev || return 1
   live_bound_dev=1
+  # The image links /etc/mtab to /proc/self/mounts. Let mke2fs check it.
+  mount --bind /proc /mnt/root-ro/proc || return 1
+  live_bound_proc=1
+  printf 'Formatting the storage file. This can take several minutes.\n' >&3
   # Use bundled musl e2fsprogs/config/libs, not a host binary or user-supplied tool.
   chroot /mnt/root-ro /sbin/mke2fs -q -t ext4 -m 0 \
     -E lazy_itable_init=0,lazy_journal_init=0 -L OOONANA_PERSIST \
     "/mnt/${live_pending##*/}" >&3 2>&3 || return 1
+  umount /mnt/root-ro/proc || return 1
+  live_bound_proc=0
   umount /mnt/root-ro/dev || return 1
   live_bound_dev=0
   umount /mnt/root-ro/mnt || return 1
   live_bound_mnt=0
+  printf 'Verifying the storage file and flushing USB writes...\n' >&3
   [ "$(blkid_value TYPE "$live_pending")" = ext4 ] || return 1
   [ "$(blkid_value LABEL "$live_pending")" = OOONANA_PERSIST ] || return 1
   live_persistence_file_safe "$live_pending" || return 1

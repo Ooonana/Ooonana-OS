@@ -250,7 +250,7 @@ main() {
   package_list="$(normalize_package_list "$profile_packages" "$PACKAGES")"
   [[ -n "$package_list" ]] || ooonana_die "no packages requested"
   common_packages="$(sed 's/#.*//' "$COMMON_PROFILE" | xargs)"
-  common_apks="$(printf '%s\n' "$common_packages" | tr ' ' '\n' | awk '$0!="neofetch"' | xargs)"
+  common_apks="$(printf '%s\n' "$common_packages" | tr ' ' '\n' | awk '$0!="neofetch" && $0!="fastfetch"' | xargs)"
 
   repo_args=()
   for repo in $ALPINE_REPOS; do
@@ -293,6 +293,7 @@ main() {
     ooonana_print_command bash "$WINE_COMPAT_PACKAGE_SCRIPT" --out-dir "$OUT_DIR" --version "$WINE_COMPAT_PACKAGE_VERSION"
     ooonana_print_command bash "$IMPORT_APK_SCRIPT" "${repo_args[@]}" --out-dir "$OUT_DIR" --no-index $common_apks
     ooonana_print_command bash "$ROOT/scripts/build-neofetch-package.sh" --out-dir "$OUT_DIR"
+    ooonana_print_command bash "$ROOT/scripts/build-fastfetch-package.sh" --out-dir "$OUT_DIR"
     ooonana_print_command bash "$ROOT/scripts/build-firefox-package.sh" --out-dir "$OUT_DIR"
     if [[ -f "$WINDOWS_CHAT_SOURCE" ]]; then
       ooonana_print_command bash "$WINDOWS_CHAT_PACKAGE_SCRIPT" --out-dir "$OUT_DIR" --version "$WINDOWS_CHAT_PACKAGE_VERSION" --source "$WINDOWS_CHAT_SOURCE"
@@ -322,6 +323,7 @@ main() {
   # shellcheck disable=SC2086
   bash "$IMPORT_APK_SCRIPT" "${repo_args[@]}" --out-dir "$OUT_DIR" --no-index $common_apks
   bash "$ROOT/scripts/build-neofetch-package.sh" --out-dir "$OUT_DIR"
+  bash "$ROOT/scripts/build-fastfetch-package.sh" --out-dir "$OUT_DIR"
   bash "$ROOT/scripts/build-firefox-package.sh" --out-dir "$OUT_DIR"
   if [[ -n "$KERNEL_PACKAGE_PATH" || -n "$KERNEL_PACKAGE_URL" ]]; then
     kernel_source="$KERNEL_PACKAGE_PATH"

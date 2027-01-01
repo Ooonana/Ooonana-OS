@@ -90,10 +90,10 @@ create_base_dirs() {
 
 create_busybox_links() {
   local applet
-  for applet in adduser awk basename cat chmod clear cp cut date dd df dirname dmesg echo env find free grep hostname ifconfig ip killall login ls mkdir mktemp mount mv passwd ps pwd readlink rm rmdir route sed sh sha256sum sleep sort sync tar touch tr udhcpc umount uname wc wget; do
+  for applet in adduser awk basename cat chmod clear cp cut date dd df dirname dmesg echo env find free grep hostname id ifconfig ip killall login ls mkdir mktemp mount mv passwd ps pwd readlink rm rmdir route sed sh sha256sum sleep sort sync tar touch tr udhcpc umount uname wc wget; do
     ln -sf busybox "$ROOTFS/bin/$applet"
   done
-  for applet in mdev reboot; do
+  for applet in mdev reboot poweroff; do
     ln -sf ../bin/busybox "$ROOTFS/sbin/$applet"
   done
   ln -sf ../../bin/busybox "$ROOTFS/usr/bin/env"
@@ -116,6 +116,7 @@ install_ooonana_payload() {
   find "$ROOTFS/usr/lib/ooonana" -type d -name __pycache__ -prune -exec rm -rf -- {} +
   find "$ROOTFS/usr/lib/ooonana" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
   chmod 0755 "$ROOTFS/usr/bin/ooonana" "$ROOTFS/usr/bin/ooonana-setup" "$ROOTFS/usr/sbin/ooonana-install"
+  chmod 0755 "$ROOTFS/usr/bin/ooonana-live-console"
   chmod 0755 "$ROOTFS/usr/bin/bunana" "$ROOTFS/usr/bin/oonana" "$ROOTFS/usr/bin/clear" "$ROOTFS/usr/bin/neofetch" "$ROOTFS/usr/bin/ooonana-neofetch" "$ROOTFS/usr/bin/which" "$ROOTFS/usr/bin/strings"
   cp "$ROOTFS/usr/lib/ooonana/repo/base.pkg" "$ROOTFS/var/lib/ooonana/packages/installed/base.pkg"
 }
@@ -148,7 +149,7 @@ EOF
 
   write_file "$ROOTFS/etc/inittab" 0644 <<'EOF'
 ::sysinit:/etc/init.d/rcS
-tty1::respawn:/bin/sh -l
+tty1::respawn:/usr/bin/ooonana-live-console
 ttyS0::respawn:/bin/sh
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/usr/bin/ooonana-shutdown-cleanup --from-init
@@ -198,12 +199,8 @@ smoke_mode() {
 }
 
 fallback_shell() {
-  console_device="/dev/tty1"
-  if smoke_mode; then
-    console_device="/dev/ttyS0"
-  fi
-  [ -e "$console_device" ] || console_device="/dev/console"
-  exec /bin/sh -l <"$console_device" >"$console_device" 2>&1
+  # Return control to init so its tty1 action and shutdown handler can run.
+  exit 1
 }
 
 install_fail() {

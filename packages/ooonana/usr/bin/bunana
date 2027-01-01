@@ -5,56 +5,73 @@ export PATH
 
 usage() {
   cat <<'USAGE'
-bunana              exit current command
-bunana --shutdown   power off
-bunana --restart    reboot
-
-For real shell-exit behavior, use Ooonana login shell or run:
-  . bunana
+bunana                    exit the login shell or show this help when run directly
+bunana --shutdown [-f]     power off
+bunana --restart [-f]      reboot (also --reboot)
+-f, --force                bypass init and clean unmounts after sync
+                           Emergency use only. Unsaved work and USB data can be lost.
 USAGE
 }
 
-case "${1:-}" in
-  --shutdown)
-    if [ "$(id -u 2>/dev/null || echo 1)" != "0" ]; then
-      if command -v ooonana-run-admin >/dev/null 2>&1; then
-        exec ooonana-run-admin "$0" --shutdown
-      elif command -v doas >/dev/null 2>&1; then
-        exec doas "$0" --shutdown
-      elif command -v sudo >/dev/null 2>&1; then
-        exec sudo "$0" --shutdown
-      fi
-      echo "bunana: administrator helper missing" >&2
-      exit 126
+invalid() {
+  echo "bunana: $1" >&2
+  usage >&2
+  exit 2
+}
+
+case "$#" in
+  0) usage; exit 0 ;;
+  1) case "$1" in --help|-h) usage; exit 0 ;; esac ;;
+esac
+
+action=
+force=0
+for arg do
+  case "$arg" in
+    --shutdown|--restart|--reboot)
+      [ -z "$action" ] || invalid "choose just one power action"
+      case "$arg" in --shutdown) action=shutdown ;; *) action=restart ;; esac
+      ;;
+    -f|--force)
+      [ "$force" = 0 ] || invalid "duplicate force flag"
+      force=1
+      ;;
+    *) invalid "unknown option $arg" ;;
+  esac
+done
+[ -n "$action" ] || invalid "force requires --shutdown or --restart"
+
+if [ "$(id -u 2>/dev/null || echo 1)" != 0 ]; then
+  for helper in ooonana-run-admin doas sudo; do
+    if command -v "$helper" >/dev/null 2>&1; then
+      exec "$helper" "$0" "$@"
     fi
-    sync 2>/dev/null || true
+  done
+  echo "bunana: administrator helper missing" >&2
+  exit 126
+fi
+
+if [ "$force" = 1 ]; then
+  echo "Forcing $action after sync. Skipping clean unmounts can damage USB data." >&2
+  sync || { echo "bunana: sync failed, cancelling forced $action" >&2; exit 1; }
+  case "$action" in
+    shutdown) exec /bin/busybox poweroff -f ;;
+    restart) exec /bin/busybox reboot -f ;;
+  esac
+fi
+
+echo "Requesting an orderly $action. Keep USB storage connected."
+sync 2>/dev/null || true
+case "$action" in
+  shutdown)
     /sbin/poweroff && exit 0
     /bin/busybox poweroff && exit 0
     echo "bunana: shutdown failed" >&2
-    exit 1
     ;;
-  --restart|--reboot)
-    if [ "$(id -u 2>/dev/null || echo 1)" != "0" ]; then
-      if command -v ooonana-run-admin >/dev/null 2>&1; then
-        exec ooonana-run-admin "$0" --restart
-      elif command -v doas >/dev/null 2>&1; then
-        exec doas "$0" --restart
-      elif command -v sudo >/dev/null 2>&1; then
-        exec sudo "$0" --restart
-      fi
-      echo "bunana: administrator helper missing" >&2
-      exit 126
-    fi
-    sync 2>/dev/null || true
+  restart)
     /sbin/reboot && exit 0
     /bin/busybox reboot && exit 0
     echo "bunana: restart failed" >&2
-    exit 1
-    ;;
-  --help|-h)
-    usage
-    ;;
-  *)
-    exit 0
     ;;
 esac
+exit 1

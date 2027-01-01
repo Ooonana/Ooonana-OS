@@ -1,4 +1,17 @@
-# Core 0.10.12.13 performance candidate and 0.10.12.8 ISO checks
+# Core 0.10.13.0 candidate
+
+The system packages include the console launcher, init and session fixes,
+power controls and Fastfetch. The ISO source also updates GRUB's primary
+console and the persistence formatter. An upgrade leaves existing boot
+files in place. Back up any saved USB data before flashing new media.
+
+An isolated BusyBox init test reached the guarded shutdown hook from the
+desktop launcher, installer and recovery shell. The test intercepted the
+hook before storage cleanup. The GTK tests used mock power actions, including
+confirmation and cancellation of both force buttons. Physical boot, storage
+cleanup, power cycling and stable promotion remain pending.
+
+## Earlier 0.10.12.8 image
 
 **December 31, 2026 · Local ISO verified · Physical testing and stable promotion pending**
 

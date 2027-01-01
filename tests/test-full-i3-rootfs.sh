@@ -139,6 +139,8 @@ mkdir -p \
   "$scratch/usr/share/ooonana" \
   "$scratch/var/lib/ooonana/packages/installed" \
   "$repo"
+# A cached minimal build can predate the dedicated live console.
+printf '::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\n' > "$scratch/etc/inittab"
 cat > "$scratch/bin/sh" <<'EOF'
 #!/bin/sh
 exit 0
@@ -529,6 +531,8 @@ assert_contains "$audio_probe" "Kernel audio messages"
 assert_contains "$audio_probe" "wait_for_audio_card"
 assert_contains "$audio_probe" "OOONANA_AUDIO_WAIT_SECONDS"
 rcs="$(<"$rootfs/etc/init.d/rcS")"
+assert_contains "$(<"$rootfs/etc/inittab")" "tty1::respawn:/usr/bin/ooonana-live-console"
+assert_not_contains "$(<"$rootfs/etc/inittab")" "tty1::respawn:/bin/sh -l"
 assert_contains "$rcs" "ooonana-audio-hardware-reprobe --snapshot"
 assert_contains "$rcs" "/var/log/ooonana-audio-boot.log"
 assert_contains "$rcs" "OOONANA_AUDIO_WAIT_SECONDS=25"
@@ -1249,12 +1253,15 @@ assert_contains "$rcs" '[ -s "$theme/icon-theme.cache" ] && continue'
 assert_contains "$rcs" '/var/cache/fontconfig/*.cache-*'
 assert_not_contains "$rcs" 'fc-cache -r /usr/share/fonts'
 assert_contains "$rcs" "/usr/bin/start-ooonana-i3"
-assert_contains "$rcs" '/usr/bin/start-ooonana-i3 --user "$desktop_user"'
+assert_contains "$rcs" ': >/run/ooonana/desktop-pending'
+assert_not_contains "$rcs" 'exec /bin/sh -l'
+[[ -x "$rootfs/usr/bin/ooonana-live-console" ]] || fail "missing tty1 handoff"
+assert_contains "$(<"$rootfs/usr/bin/ooonana-live-console")" '/usr/bin/start-ooonana-i3 --user "$desktop_user"'
 assert_contains "$rcs" "OOONANA_FULL_I3_FAIL"
 assert_contains "$rcs" "OOONANA_BOOT_OK"
 assert_contains "$rcs" "OOONANA_DOWNLOADERS_OK"
 assert_contains "$rcs" "python3 curl wget"
-assert_contains "$rcs" "exec /bin/sh -l"
+assert_contains "$(<"$rootfs/usr/bin/ooonana-live-console")" "exec /bin/sh -l"
 
 contents="$(tar -tzf "$tmp/ooonana-full-i3-rootfs.tar.gz" | sort)"
 assert_contains "$contents" "./etc/init.d/rcS"

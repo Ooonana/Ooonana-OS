@@ -73,7 +73,9 @@ done
 write_grub_config() {
   local console_args="console=tty0 console=ttyS0"
   if [[ "$SMOKE" -eq 0 ]]; then
-    console_args="$console_args loglevel=6"
+    # Match the installed desktop. Keep the serial log, but give /dev/console
+    # and the interactive boot UI to the local virtual terminal.
+    console_args="console=ttyS0 console=tty0 loglevel=6"
   fi
   local boot_identity='ooonana.live.boot_uuid=$ooonana_boot_uuid'
   local live_append="$console_args panic=1 rdinit=/init ooonana.live=1 ooonana.edition=full-i3 $boot_identity"
