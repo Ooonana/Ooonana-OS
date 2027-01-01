@@ -53,7 +53,9 @@ first. Installed systems and WSL can retain ordinary package updates.
 
 ## Base changes and recovery
 
-Core 0.10.13.0 keeps the Alpine v3.24 base. On installed systems and persistent
+Core 0.10.13.1 keeps the Alpine v3.24 base. A 0.10.13.0 system can receive the
+audio and serial console fixes through the candidate feed without reflashing.
+On installed systems and persistent
 USB, upgrade and reboot to activate the new startup scripts. An old session
 continues to use the original init actions until the next boot. Check local
 changes to `/etc/init.d/rcS` and `/etc/inittab` if the updater preserves

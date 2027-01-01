@@ -1,6 +1,6 @@
 # Hardware regression gate
 
-## USB test order for the 0.10.13.0 image series
+## USB test order for the 0.10.13.x image series
 
 Record the USB image and the installed Core version separately. Test the
 normal power buttons and `bunana --restart` with the desktop running.
@@ -11,7 +11,11 @@ Keep the USB connected until shutdown finishes. Leave the installer and
 unrelated drives alone. If the expected saved storage is missing, stop
 before creating, formatting or repairing anything.
 
-1. **Normal Live.** Check GRUB, desktop startup and the display. Take the
+1. **Normal Live.** Choose **Try Ooonana** from a cold boot. Confirm i3
+   opens automatically. If a root prompt appears first, [capture the boot
+   logs](rufus-usb.md#if-live-opens-a-root-console). In a desktop terminal,
+   check that `id -un` prints `ooonana` and `ooonana doctor` reports a
+   working session bus. Check the display, keyboard and touchpad. Take the
    idle sample below after two minutes. Check that unrelated drives have
    no writable mounts. Create a uniquely named temporary file in Home.
    Shut down from the Power menu and confirm the laptop powers off.

@@ -30,7 +30,7 @@ assert_contains "$attributes" "packages/ooonana/usr/bin/* text eol=lf"
 assert_contains "$attributes" "packages/*/rootfs/usr/bin/* text eol=lf"
 patch_src="$(<"$ROOT/scripts/patch-full-i3-release-ui.sh")"
 full_i3_packages="$(<"$ROOT/configs/packages/full-i3.list")"
-assert_contains "$script_src" 'cp -a "$ROOT/packages/ooonana/." "$ROOTFS/"'
+assert_contains "$script_src" 'cp -a --no-preserve=ownership "$ROOT/packages/ooonana/." "$ROOTFS/"'
 assert_not_contains "$script_src" 'cp -a "$REPO/." "$ROOTFS/usr/lib/ooonana/repo/"'
 assert_contains "$script_src" 'ooonana" repo index "$REPO"'
 assert_contains "$script_src" '[[ ! -s "$REPO/index.tsv" || ! -s "$REPO/SHA256SUMS" ]]'
@@ -140,7 +140,7 @@ mkdir -p \
   "$scratch/var/lib/ooonana/packages/installed" \
   "$repo"
 # A cached minimal build can predate the dedicated live console.
-printf '::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\n' > "$scratch/etc/inittab"
+printf '::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\nttyS0::respawn:/bin/sh\n' > "$scratch/etc/inittab"
 cat > "$scratch/bin/sh" <<'EOF'
 #!/bin/sh
 exit 0
@@ -533,6 +533,8 @@ assert_contains "$audio_probe" "OOONANA_AUDIO_WAIT_SECONDS"
 rcs="$(<"$rootfs/etc/init.d/rcS")"
 assert_contains "$(<"$rootfs/etc/inittab")" "tty1::respawn:/usr/bin/ooonana-live-console"
 assert_not_contains "$(<"$rootfs/etc/inittab")" "tty1::respawn:/bin/sh -l"
+assert_contains "$(<"$rootfs/etc/inittab")" "::once:/usr/bin/ooonana-live-console --serial"
+assert_not_contains "$(<"$rootfs/etc/inittab")" "ttyS0::respawn:/bin/sh"
 assert_contains "$rcs" "ooonana-audio-hardware-reprobe --snapshot"
 assert_contains "$rcs" "/var/log/ooonana-audio-boot.log"
 assert_contains "$rcs" "OOONANA_AUDIO_WAIT_SECONDS=25"

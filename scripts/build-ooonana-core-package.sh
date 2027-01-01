@@ -222,9 +222,13 @@ if [ -f "$inittab" ] && [ ! -L "$inittab" ] &&
   if stock_console || grep -qx installed "${prefix%/}/etc/ooonana/system-mode" 2>/dev/null; then
     adopt_factory_file etc/init.d/rcS b4f769290f9ca6b50d74d05b725ce1101ea941e76f035e6907970ebd569d2d34 @RCS_SHA@
   fi
-  if stock_console && grep -qx 'tty1::respawn:/bin/sh -l' "$inittab" &&
-     grep -qx ': >/run/ooonana/desktop-pending' "${prefix%/}/etc/init.d/rcS"; then
-    sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$inittab"
+  if stock_console && grep -qx ': >/run/ooonana/desktop-pending' "${prefix%/}/etc/init.d/rcS"; then
+    if grep -qx 'tty1::respawn:/bin/sh -l' "$inittab"; then
+      sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$inittab"
+    fi
+    if [ "$(grep -c '^ttyS0:' "$inittab" || true)" = 1 ] && grep -qx 'ttyS0::respawn:/bin/sh' "$inittab"; then
+      sed -i 's|^ttyS0::respawn:/bin/sh$|::once:/usr/bin/ooonana-live-console --serial|' "$inittab"
+    fi
   fi
 fi
 if [ -f "$inittab" ] && [ ! -L "$inittab" ] &&

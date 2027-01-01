@@ -1,10 +1,23 @@
 #!/bin/sh
-# BusyBox starts this on tty1 after rcS returns. One foreground owner keeps
-# keyboard input away from a competing shell while X or the installer runs.
+# BusyBox starts the console actions after rcS returns.
 PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
-if [ "$(cat /etc/ooonana/system-mode 2>/dev/null)" = installed ]; then
+mode="$(cat /etc/ooonana/system-mode 2>/dev/null)"
+if [ "${1:-}" = --serial ]; then
+  # Normal GRUB entries list serial first for kernel messages, then tty0.
+  # Only a serial-primary live boot gets a shell. Never retry a missing port.
+  [ "$mode" != installed ] || exit 0
+  primary=
+  set -f
+  for arg in $(cat /proc/cmdline 2>/dev/null); do
+    case "$arg" in console=*) primary=${arg%%,*} ;; esac
+  done
+  [ "$primary" = console=ttyS0 ] && [ -c /dev/ttyS0 ] || exit 0
+  exec /bin/sh -l </dev/ttyS0 >/dev/ttyS0 2>&1
+fi
+
+if [ "$mode" = installed ]; then
   exec /bin/busybox getty 38400 tty1
 fi
 

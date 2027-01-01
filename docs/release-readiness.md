@@ -1,4 +1,18 @@
-# Core 0.10.13.0 candidate
+# Core 0.10.13.1 candidate
+
+This package update fixes two problems in automatic startup. A slow audio
+helper could use up the 20-second desktop setup timeout. BusyBox also retried
+a missing serial port and opened an extra shell when the port was present.
+Fresh builds now check root ownership of the console launcher and shell profile.
+
+In an isolated full-i3 filesystem, BusyBox init started the desktop with
+a simulated 35-second audio delay. Both D-Bus checks passed and the desktop
+ran as `ooonana`. A separate run recovered from a failed first display launch.
+The tests used Xvfb and simulated audio. The [hardware checklist](hardware-regression-checklist.md)
+covers USB boot, graphics, audio and power actions on a real laptop.
+The public ISO remains 0.10.12.1.
+
+## Core 0.10.13.0 candidate
 
 The system packages include the console launcher, init and session fixes,
 power controls and Fastfetch. The ISO source also updates GRUB's primary

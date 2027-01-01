@@ -350,6 +350,17 @@ def main() -> int:
         if "ooonana" not in members:
             fail(f"desktop user missing group: {group}")
 
+    for path in ("/etc/inittab", "/etc/init.d/rcS", "/etc/profile.d/ooonana-shell.sh",
+                 "/usr/bin/ooonana-live-console", "/usr/bin/start-ooonana-i3",
+                 "/usr/bin/ooonana-i3-session", "/usr/bin/ooonana-shutdown-cleanup"):
+        candidate = rooted(path)
+        if candidate.is_symlink() or not candidate.is_file():
+            fail(f"missing regular startup file: {path}")
+            continue
+        info = candidate.stat()
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            fail(f"startup file must be root-owned and writable only by root: {path}")
+
     for path in ("/usr/bin/doas", "/usr/bin/sudo", "/bin/su", "/usr/sbin/unix_chkpwd"):
         candidate = rooted(path)
         if candidate.exists() and not candidate.stat().st_mode & stat.S_ISUID:

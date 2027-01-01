@@ -44,9 +44,33 @@ if ($expected -notmatch '^[a-f0-9]{64}$' -or $actual -ne $expected) { throw 'ISO
 
 | GRUB choice | What happens |
 | --- | --- |
-| Live | A temporary session uses RAM if no verified storage exists. With existing storage it uses a separate scratch overlay cleared on the next normal boot. |
+| Try Ooonana (Live) | A temporary session uses RAM if no verified storage exists. With existing storage it uses a separate scratch overlay cleared on the next normal boot. |
 | Persistent USB | Files, settings, packages and pairings live in a saved overlay on the boot USB. |
-| Install or safe graphics install | The installer can change the selected destination disk. Check the full target path and preview before confirming. |
+| Install Ooonana or Install with safe graphics | Both start the installer. The installer can change the selected destination disk. Check the full target path and preview before confirming. |
+
+## How the live desktop starts
+
+Choose **Try Ooonana** to boot directly into i3. The normal full-i3 menu
+selects it after five seconds. **Persistent USB** uses the same desktop
+after it opens the saved storage. Neither choice needs a command at a prompt.
+
+On a fresh build from the 0.10.13.1 source, startup follows these steps.
+
+1. GRUB loads the kernel and live initramfs. Its `/init` locates the boot
+   medium and layers writable storage over the read-only system image.
+2. BusyBox init runs `/etc/init.d/rcS`. It starts system services, prepares
+   desktop caches, writes `/run/ooonana/desktop-pending` and returns.
+3. On tty1, `ooonana-live-console` consumes that marker once and calls
+   `start-ooonana-i3 --user ooonana`. The launcher starts X and hands the
+   session to the live user. The session starts its own D-Bus and i3.
+4. The supervisor records `Desktop ready` when i3 answers. Logging out
+   returns to the console. Installed systems with graphical sign-in enabled
+   use LightDM.
+
+If the **first screen after boot** is a root prompt, [capture the startup
+logs](#if-live-opens-a-root-console) before trying recovery. The
+[hardware checklist](hardware-regression-checklist.md) covers cold boot,
+input, persistence and shutdown.
 
 ## Create persistent storage
 

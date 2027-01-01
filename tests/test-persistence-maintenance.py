@@ -282,7 +282,7 @@ with tempfile.TemporaryDirectory() as temporary:
     hook = hook.replace("@RCS_SHA@", hashlib.sha256(new.encode()).hexdigest())
     proposed = rcs.with_name("rcS.ooonana-new")
     inittab = prefix / "etc/inittab"
-    legacy = "::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\n"
+    legacy = "::sysinit:/etc/init.d/rcS\ntty1::respawn:/bin/sh -l\nttyS0::respawn:/bin/sh\n"
     inittab.write_text(legacy)
     rcs.write_text("local changes\n")
     proposed.write_text(new)
@@ -296,6 +296,17 @@ with tempfile.TemporaryDirectory() as temporary:
     check_healthcheck()
     assert rcs.read_text() == new
     assert "tty1::respawn:/usr/bin/ooonana-live-console" in inittab.read_text()
+    migrated = inittab.read_text()
+    assert "::once:/usr/bin/ooonana-live-console --serial" in migrated and "ttyS0:" not in migrated
+    current = legacy.replace("/bin/sh -l", "/usr/bin/ooonana-live-console")
+    inittab.write_text(current)
+    check_healthcheck()
+    check_healthcheck()
+    assert inittab.read_text() == migrated
+    custom_serial = current.replace("ttyS0::respawn:/bin/sh", "ttyS0::respawn:/custom")
+    inittab.write_text(custom_serial)
+    check_healthcheck()
+    assert inittab.read_text() == custom_serial
     custom = legacy + "tty1::once:/custom\n"
     inittab.write_text(custom)
     check_healthcheck()

@@ -112,7 +112,8 @@ create_device_nodes() {
 }
 
 install_ooonana_payload() {
-  cp -a "$ROOT/packages/ooonana/." "$ROOTFS/"
+  # The checkout owner can have the same numeric UID as the live user.
+  cp -a --no-preserve=ownership "$ROOT/packages/ooonana/." "$ROOTFS/"
   find "$ROOTFS/usr/lib/ooonana" -type d -name __pycache__ -prune -exec rm -rf -- {} +
   find "$ROOTFS/usr/lib/ooonana" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
   chmod 0755 "$ROOTFS/usr/bin/ooonana" "$ROOTFS/usr/bin/ooonana-setup" "$ROOTFS/usr/sbin/ooonana-install"
@@ -150,7 +151,7 @@ EOF
   write_file "$ROOTFS/etc/inittab" 0644 <<'EOF'
 ::sysinit:/etc/init.d/rcS
 tty1::respawn:/usr/bin/ooonana-live-console
-ttyS0::respawn:/bin/sh
+::once:/usr/bin/ooonana-live-console --serial
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/usr/bin/ooonana-shutdown-cleanup --from-init
 EOF
@@ -308,7 +309,7 @@ if grep -q 'ooonana.smoke=1' /proc/cmdline 2>/dev/null; then
   list_output="$(/usr/bin/ooonana list 2>&1)" || cli_ok=0
   installed_output="$(/usr/bin/ooonana list --installed 2>&1)" || cli_ok=0
   if [ "$cli_ok" -eq 1 ] &&
-    printf '%s\n' "$version_output" | grep -Eq '^ooonana 0\.10\.[0-9]+$' &&
+    printf '%s\n' "$version_output" | grep -Eq '^ooonana 0\.10\.[0-9]+(\.[0-9]+)?$' &&
     printf '%s\n' "$me_output" | grep -q 'Ooonana OS' &&
     printf '%s\n' "$list_output" | grep -q 'gui' &&
     printf '%s\n' "$installed_output" | grep -q 'base'; then

@@ -227,12 +227,17 @@ patch_ext4() {
   local image="$1"
   local payload="$2"
 
-  # rcS returns before X starts. Migrate only the factory tty1 shell.
+  # rcS returns before X starts. Migrate only the factory live shells.
   debugfs -R 'cat /etc/inittab' "$image" >"$payload/inittab" 2>/dev/null
-  if grep -qx 'tty1::respawn:/bin/sh -l' "$payload/inittab" &&
+  if grep -Eq '^tty1::respawn:(/bin/sh -l|/usr/bin/ooonana-live-console)$' "$payload/inittab" &&
     [[ "$(grep -c '^tty1:' "$payload/inittab")" = 1 ]]; then
-    sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$payload/inittab"
-    write_debugfs_file "$image" "$payload/inittab" /etc/inittab 0100644
+    sed 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$payload/inittab" >"$payload/inittab.new"
+    if [[ "$(grep -c '^ttyS0:' "$payload/inittab" || true)" = 1 ]]; then
+      sed -i 's|^ttyS0::respawn:/bin/sh$|::once:/usr/bin/ooonana-live-console --serial|' "$payload/inittab.new"
+    fi
+    if ! cmp -s "$payload/inittab" "$payload/inittab.new"; then
+      write_debugfs_file "$image" "$payload/inittab.new" /etc/inittab 0100644
+    fi
   fi
 
   while IFS='|' read -r src dst mode; do

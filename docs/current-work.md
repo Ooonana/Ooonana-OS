@@ -1,5 +1,19 @@
 # Current work and Core patch notes
 
+## Core 0.10.13.1 automatic desktop startup
+
+Choose **Try Ooonana** to launch the desktop. Audio detection now runs in the
+background, so a slow device cannot consume the desktop setup timeout.
+BusyBox starts a live serial shell once when the last console option selects
+ttyS0. On other boots it leaves the serial port alone. Fresh builds keep the
+console launcher and shell profile owned by root even when the checkout
+belongs to the build user.
+
+On an installed system or persistent USB with candidate updates enabled, run
+`ooonana update && ooonana upgrade`, review the plan and reboot. See
+[how the live desktop starts](rufus-usb.md#how-the-live-desktop-starts)
+and the [checks for this patch](release-readiness.md).
+
 ## Core 0.10.13.0 live startup, power controls and Fastfetch
 
 The live desktop and installer now run on tty1 after the system startup script

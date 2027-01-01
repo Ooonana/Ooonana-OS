@@ -44,7 +44,8 @@ exec --no-startup-id ooonana-storage-watch
 exec_always --no-startup-id ooonana-session-guard --background
 exec --no-startup-id sh -c 'if command -v nm-applet >/dev/null 2>&1 && [ -S /run/dbus/system_bus_socket ]; then ooonana-tray --wait-ready >/dev/null 2>&1 || true; nm-applet --indicator & fi'
 exec --no-startup-id sh -c 'if command -v blueman-applet >/dev/null 2>&1 && [ -S /run/dbus/system_bus_socket ] && ls /sys/class/bluetooth/hci* >/dev/null 2>&1; then ooonana-tray --wait-ready >/dev/null 2>&1 || true; blueman-applet & fi'
-exec --no-startup-id sh -c '[ "${OOONANA_NO_AUDIO:-0}" = 1 ] || { command -v ooonana-audio-start >/dev/null 2>&1 && ooonana-audio-start >/dev/null 2>&1; } || true'
+# Plain i3 can also run without the Ooonana session launcher.
+exec --no-startup-id sh -c 'if [ "${OOONANA_NO_AUDIO:-0}" != 1 ] && [ "${OOONANA_AUDIO_STARTED:-0}" != 1 ] && command -v ooonana-audio-start >/dev/null 2>&1; then ooonana-audio-start >/dev/null 2>&1; fi'
 
 bindsym $mod+Return exec ooonana-theme-env xterm
 bindsym $mod+d exec ooonana-apps

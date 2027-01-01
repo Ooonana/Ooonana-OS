@@ -103,6 +103,8 @@ passwd="$(<"$rootfs/etc/passwd")"
 assert_contains "$init_script" 'exec /bin/busybox init'
 assert_contains "$(<"$rootfs/etc/inittab")" '::sysinit:/etc/init.d/rcS'
 assert_contains "$(<"$rootfs/etc/inittab")" 'tty1::respawn:/usr/bin/ooonana-live-console'
+assert_contains "$(<"$rootfs/etc/inittab")" '::once:/usr/bin/ooonana-live-console --serial'
+assert_not_contains "$(<"$rootfs/etc/inittab")" 'ttyS0::respawn:/bin/sh'
 [[ -x "$rootfs/usr/bin/ooonana-live-console" ]] || fail "missing tty1 console"
 assert_contains "$(<"$rootfs/etc/inittab")" '::shutdown:/usr/bin/ooonana-shutdown-cleanup --from-init'
 assert_contains "$wsl_conf" "[boot]"
@@ -123,6 +125,9 @@ assert_contains "$(<"$rootfs/etc/neofetch/config.conf")" 'ascii_distro="Ooonana"
 assert_contains "$passwd" "root:x:0:0:root:/root:/bin/sh"
 assert_contains "$rcs" "OOONANA_BOOT_OK"
 assert_contains "$rcs" "OOONANA_CLI_OK"
+version_pattern="$(awk -F"'" '/version_output.*grep -Eq/ {print $4}' "$rootfs/etc/init.d/rcS")"
+[[ -n "$version_pattern" && "ooonana $core_version" =~ $version_pattern ]] ||
+  fail "scratch boot rejects the packaged CLI version $core_version"
 assert_contains "$rcs" 'installed_output="$(/usr/bin/ooonana list --installed 2>&1)" || cli_ok=0'
 if grep -q $'\r' "$ROOT/packages/ooonana/var/lib/ooonana/packages/installed/ooonana-core.pkg"; then
   fail "ooonana-core metadata contains CRLF"

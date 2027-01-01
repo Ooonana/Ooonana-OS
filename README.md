@@ -26,7 +26,7 @@ lets you try a small RISC-V system without writing to a drive.
 | --- | --- | --- |
 | [Public USB download](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1) | 0.10.12.1 candidate | Download both parts and the checksum. [Join and verify them](docs/rufus-usb.md#download-and-verify) before flashing. |
 | Existing 0.10 installation, WSL or persistent USB | Depends on the enabled sources | Run `ooonana version` and review available updates below. |
-| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.13.0 candidate | Updated live startup, power controls and Fastfetch. [Check the image and package versions](docs/release-readiness.md). |
+| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.13.1 candidate | Updated live startup, power controls and Fastfetch. [Check the image and package versions](docs/release-readiness.md). |
 
 Stable promotion is pending. An installed Core version can be newer than the
 USB boot files. Package updates leave the live kernel, GRUB and initramfs alone.
@@ -75,12 +75,17 @@ Use `ooonana upgrade ooonana-core` for a targeted Core update. Check
 available in **Settings → System → Open Updates**. Normal Live loses upgrades
 when you reboot. [Update policy and recovery](docs/backend-update-policy.md)
 
-Core **0.10.13.0** lets BusyBox init handle power requests while the desktop
+Core **0.10.13.1** starts audio detection in the background so a slow or
+missing sound card cannot hold up the [live desktop](docs/rufus-usb.md#how-the-live-desktop-starts).
+The live serial shell opens once only when the boot options explicitly select
+ttyS0 as the primary console. After a package upgrade, reboot to pick up the changes.
+
+BusyBox init handles power requests while the desktop
 or recovery shell is open. Run `fastfetch` for a system report with the
 Ooonana logo and installed package count. Use `bunana --restart` or
 `bunana --shutdown` for normal power actions. [Force options](docs/persistent-usb-safety.md#orderly-shutdown)
 skip clean unmounts and can cause data loss. The new boot console order and
-early persistence changes require a USB built from 0.10.13.0.
+early persistence changes require a USB built from the 0.10.13.x series.
 
 Core 0.10.12.13 brings lighter blur to USB and installed desktops. After
 upgrading, restart the desktop once. With Glass active, open **Settings →

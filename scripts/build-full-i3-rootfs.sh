@@ -256,7 +256,7 @@ EOF
 
 write_theme_helpers() {
   mkdir -p "$ROOTFS/usr/share/themes"
-  cp -a "$ROOT/packages/ooonana/usr/share/themes/." "$ROOTFS/usr/share/themes/"
+  cp -a --no-preserve=ownership "$ROOT/packages/ooonana/usr/share/themes/." "$ROOTFS/usr/share/themes/"
   install -D -m 0755 /dev/stdin "$ROOTFS/usr/bin/ooonana-theme-env" <<'EOF'
 #!/bin/sh
 set -eu
@@ -4183,8 +4183,11 @@ mkdir -p "${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ooonana"
 if command -v ooonana-input-method >/dev/null 2>&1; then
   ooonana-input-method --start >"${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ooonana/input-method.log" 2>&1 || true
 fi
-if [ "${OOONANA_NO_AUDIO:-0}" != 1 ]; then
-  command -v ooonana-audio-start >/dev/null 2>&1 && ooonana-audio-start >/dev/null 2>&1 || true
+if [ "${OOONANA_NO_AUDIO:-0}" != 1 ] && command -v ooonana-audio-start >/dev/null 2>&1; then
+  # A missing sound card can consume the entire desktop preparation timeout.
+  # Keep discovery on the user's session bus without blocking i3.
+  ooonana-audio-start </dev/null >"${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ooonana/audio-start.log" 2>&1 &
+  export OOONANA_AUDIO_STARTED=1
 fi
 
 if [ "${OOONANA_SKIP_SETUP:-0}" != 1 ] && command -v ooonana-setup >/dev/null 2>&1; then
@@ -4670,9 +4673,10 @@ fi
 # action owns both the desktop and its recovery shell. /run is per boot.
 : >/run/ooonana/desktop-pending
 EOF
-  # A cached scratch tree can still contain the old direct login shell.
+  # A cached scratch tree can still contain the old direct login shells.
   if [[ -f "$ROOTFS/etc/inittab" ]]; then
-    sed -i 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' "$ROOTFS/etc/inittab"
+    sed -i -e 's|^tty1::respawn:/bin/sh -l$|tty1::respawn:/usr/bin/ooonana-live-console|' \
+      -e 's|^ttyS0::respawn:/bin/sh$|::once:/usr/bin/ooonana-live-console --serial|' "$ROOTFS/etc/inittab"
   fi
 }
 
@@ -4717,7 +4721,7 @@ install_personal_cursor() {
   [[ "$cursor_size" =~ ^[0-9]+$ ]] && ((cursor_size >= 16 && cursor_size <= 96)) ||
     ooonana_die "invalid personal cursor size: $cursor_size"
   mkdir -p "$ROOTFS/usr/share/icons/$cursor_name" "$ROOTFS/etc/ooonana"
-  cp -a "$cursor_dir/." "$ROOTFS/usr/share/icons/$cursor_name/"
+  cp -a --no-preserve=ownership "$cursor_dir/." "$ROOTFS/usr/share/icons/$cursor_name/"
   printf '%s\n' "$cursor_name" >"$ROOTFS/etc/ooonana/cursor-theme"
   printf '%s\n' "$cursor_size" >"$ROOTFS/etc/ooonana/cursor-size"
 }
@@ -4735,7 +4739,7 @@ install_current_backend_checks() {
   # Cached first-party archives must not mask current backend/desktop fixes.
   local app="$ROOTFS/usr/lib/ooonana/openvino-chat" file
   mkdir -p "$ROOTFS/usr/share/nemo/actions" "$ROOTFS/usr/share/glib-2.0/schemas"
-  cp -a "$ROOT/packages/ooonana/usr/share/nemo/actions/." "$ROOTFS/usr/share/nemo/actions/"
+  cp -a --no-preserve=ownership "$ROOT/packages/ooonana/usr/share/nemo/actions/." "$ROOTFS/usr/share/nemo/actions/"
   install -m 0644 "$ROOT/packages/ooonana/usr/share/glib-2.0/schemas/20_ooonana-nemo.gschema.override" \
     "$ROOTFS/usr/share/glib-2.0/schemas/20_ooonana-nemo.gschema.override"
   install -D -m 0644 "$ROOT/packages/ooonana/etc/elogind/logind.conf.d/90-ooonana.conf" \
@@ -5188,8 +5192,10 @@ main() {
   fi
 
   mkdir -p "$(dirname "$ROOTFS")"
-  cp -a "$SCRATCH_ROOTFS" "$ROOTFS"
-  cp -a "$ROOT/packages/ooonana/." "$ROOTFS/"
+  # Keep the live user's UID out of startup files even on a Windows checkout.
+  # Package accounts and the user's home get their own owners later.
+  cp -a --no-preserve=ownership "$SCRATCH_ROOTFS" "$ROOTFS"
+  cp -a --no-preserve=ownership "$ROOT/packages/ooonana/." "$ROOTFS/"
   find "$ROOTFS/usr/lib/ooonana" -type d -name __pycache__ -prune -exec rm -rf -- {} +
   find "$ROOTFS/usr/lib/ooonana" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
   chmod 0755 \
