@@ -24,13 +24,20 @@ a package manager and a [bootable PDF tour](https://github.com/Ooonana/Ooonana-O
 | --- | --- |
 | Try the published 0.10.12.1 image | [Join the two downloads, verify SHA-256 and prepare a USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md) |
 | Update an existing installation | [Preview packages and recover interrupted updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) |
-| Build Core 0.10.12.13 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
+| Build Core 0.10.13.0 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
 | Open the Ooonana WSL desktop | [Nested desktop and workspace guide](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/workspace-layout.md) |
 
-Core 0.10.12.13 reduces the default blur on native desktops. With Glass active,
-choose **Settings → Appearance → Background blur** to adjust it. Existing
-0.10.12 USBs can keep their image. Restart the desktop once after upgrading.
-[See the performance checks](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
+**Core 0.10.13.0** fixes live desktop startup and lets init respond to
+power requests during a session. Run `fastfetch` to see the Ooonana logo,
+OS version and installed package count. Use `bunana --restart` or
+`bunana --shutdown` for normal operation. [Emergency force options](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/persistent-usb-safety.md#orderly-shutdown)
+skip safe USB cleanup and can cause data loss.
+
+The system update includes the runtime, shell helpers and Fastfetch 2.74.0.
+The new boot console order and early persistence setup require new media.
+The public ISO linked above is still 0.10.12.1.
+[Read the release notes](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
+
 On an installed or persistent 0.10 system with the candidate feed enabled, run
 `ooonana update && ooonana upgrade` and review the plan. [Version numbers and USB compatibility](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md#version-numbers-and-usb-compatibility)
 

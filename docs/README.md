@@ -6,9 +6,9 @@ The files in this `main` checkout accompany the older 0.10.0 source.
 [Project overview](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/README.md) · [Field guide PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-guide.pdf) ·
 [Interactive PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana.pdf) · [Legacy lite PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-lite.pdf)
 
-**Core 0.10.12.13 candidate.** [Package updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) deliver the
-[Glass controls and desktop improvements](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
-and earlier [recovery and panel fixes](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md#core-0101210-recovery-candidate).
+**Core 0.10.13.0 candidate.** [System updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md)
+bring the live console and session fixes, [Bunana power controls](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/persistent-usb-safety.md#orderly-shutdown)
+and Fastfetch 2.74.0. [See which changes require a new USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md).
 The local 0.10.12.8 ISO passed automated boot checks. To use a
 published USB image, start with [download and verification](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#download-and-verify).
 The desktop, the bootable USB and the PDF guest can each have a different version.
