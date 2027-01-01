@@ -24,17 +24,22 @@ a package manager and a [bootable PDF tour](https://github.com/Ooonana/Ooonana-O
 | --- | --- |
 | Try the published 0.10.12.1 image | [Join the two downloads, verify SHA-256 and prepare a USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md) |
 | Update an existing installation | [Preview packages and recover interrupted updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md) |
-| Build Core 0.10.13.0 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
+| Build Core 0.10.13.1 | [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) and [C: build instructions](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/build-storage.md) |
 | Open the Ooonana WSL desktop | [Nested desktop and workspace guide](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/workspace-layout.md) |
 
-**Core 0.10.13.0** fixes live desktop startup and lets init respond to
-power requests during a session. Run `fastfetch` to see the Ooonana logo,
+**Core 0.10.13.1** lets the desktop open while audio devices are still
+starting. The live serial shell opens once only on serial-primary boots.
+Choose **Try Ooonana** for the [automatic desktop](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#how-the-live-desktop-starts).
+After upgrading from 0.10.13.0, reboot to activate the fixes.
+
+Run `fastfetch` to see the Ooonana logo,
 OS version and installed package count. Use `bunana --restart` or
 `bunana --shutdown` for normal operation. [Emergency force options](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/persistent-usb-safety.md#orderly-shutdown)
 skip safe USB cleanup and can cause data loss.
 
 The system update includes the runtime, shell helpers and Fastfetch 2.74.0.
-The new boot console order and early persistence setup require new media.
+The GRUB console order and early persistence setup introduced in 0.10.13.0
+require media built from the 0.10.13.x series.
 The public ISO linked above is still 0.10.12.1.
 [Read the release notes](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/current-work.md)
 
