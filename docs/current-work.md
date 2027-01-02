@@ -1,5 +1,17 @@
 # Current work and Core patch notes
 
+## Core 0.10.13.2 first-boot repository selection
+
+Setup now starts with the repository chosen in the installer. Accepting that
+address leaves the verification key intact. If you choose another mirror,
+the final completion step keeps it. The package update changes no boot files.
+[Update an existing system or persistent USB](backend-update-policy.md#first-boot-setup).
+
+The ISO builder now checks BIOS and UEFI with serial console priority in
+GRUB for the verification run. The saved image still uses the laptop screen
+as its primary console. The PowerShell panel identifies each firmware check
+and uses single-column characters.
+
 ## Core 0.10.13.1 automatic desktop startup
 
 Choose **Try Ooonana** to launch the desktop. Audio detection now runs in the

@@ -1,4 +1,18 @@
-# Core 0.10.13.1 candidate
+# Core 0.10.13.2 candidate
+
+The first-boot repository fix ships in the Core system packages.
+[Upgrade in place](backend-update-policy.md#first-boot-setup) on installed
+systems and persistent USB. A fresh image includes the corrected Setup
+before the first update.
+
+The local 0.10.13.1 full-i3 ISO passed the USB layout check, service smoke
+test and both BIOS and UEFI firmware checks on January 2, 2027. The headless
+checks used serial console priority. Physical laptop testing remains open.
+The local file is 2,690,701,312 bytes with SHA-256
+`3c4eb1daa34ee0068653f250ddce1587d3b9b3b219b2f63c12474e8765fe8644`.
+The public ISO remains 0.10.12.1 and has its own checksum.
+
+## Core 0.10.13.1 candidate
 
 This package update fixes two problems in automatic startup. A slow audio
 helper could use up the 20-second desktop setup timeout. BusyBox also retried

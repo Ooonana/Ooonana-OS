@@ -7,6 +7,7 @@ DRY_RUN=0
 FIRST_BOOT=0
 GUI=0
 DONE=0
+CONFIGURE=0
 USER_NAME=""
 PASSWORD_SETUP=0
 NETWORK_MODE=""
@@ -18,7 +19,6 @@ THEME=""
 ZRAM_PERCENT=""
 DISK_SWAP=""
 DEFAULT_CLOUD_REPO="${OOONANA_DEFAULT_CLOUD_REPO:-https://ooonana.gitlab.io/ooonana-repo}"
-CLOUD_REPO="$DEFAULT_CLOUD_REPO"
 
 usage() {
   cat <<'USAGE'
@@ -40,7 +40,7 @@ Options:
   --theme glass|dark|light    Write Ooonana UI theme
   --zram-percent N      Compressed swap: 0, 25, 50, 75, or 100 percent of RAM
   --disk-swap on|off    Activate only swap already listed in installed /etc/fstab
-  --cloud-repo URI      Add Ooonana cloud package repo (default: https://ooonana.gitlab.io/ooonana-repo)
+  --cloud-repo URI      Change package repo (keeps the installer choice by default)
   --done                Mark setup complete
   --dry-run             Print actions only
   -h, --help            Show help
@@ -96,6 +96,7 @@ run_gui_setup() {
     python3 -c 'import gi; gi.require_version("Gtk", "3.0")' >/dev/null 2>&1; then
     set -- python3 "$native_app"
     [ "$FIRST_BOOT" -eq 1 ] && set -- "$@" --first-boot
+    export OOONANA_SETUP_REPO="$CLOUD_REPO"
     exec "$@"
   fi
   have yad || return 1
@@ -420,6 +421,8 @@ set_password() {
 
 write_cloud_repo() {
   [ -n "$CLOUD_REPO" ] || return 0
+  # Keep any key and other settings when the wizard submits the same URI.
+  [ "$CLOUD_REPO" != "$saved_repo" ] || return 0
   case "$CLOUD_REPO" in
     http://*|https://*|file://*|/*) ;;
     *) die "bad cloud repo URI: $CLOUD_REPO" ;;
@@ -428,7 +431,6 @@ write_cloud_repo() {
     printf 'would add cloud repo %s\n' "$CLOUD_REPO"
     return 0
   fi
-  source_file="$(root_join /etc/ooonana/sources.d/cloud.repo)"
   mkdir -p "$(dirname "$source_file")"
   {
     printf 'OOONANA_REPO_NAME="cloud"\n'
@@ -496,7 +498,21 @@ prompt_first_boot() {
   DONE=1
 }
 
+source_file="$(root_join /etc/ooonana/sources.d/cloud.repo)"
+saved_repo=""
+if [ -r "$source_file" ]; then
+  # Read the installer's literal value without executing the repository file.
+  saved_repo="$(sed -n 's/^OOONANA_REPO_URI=//p' "$source_file" | tail -n 1 | sed 's/^"\(.*\)"$/\1/; s/\\\(["\\]\)/\1/g')"
+fi
+CLOUD_REPO="${saved_repo:-$DEFAULT_CLOUD_REPO}"
+
 while [ "$#" -gt 0 ]; do
+  # GTK calls --done separately after all setup operations have succeeded.
+  case "$1" in
+    --done) DONE=1; shift; continue ;;
+    --dry-run) DRY_RUN=1; shift; continue ;;
+  esac
+  CONFIGURE=1
   case "$1" in
     --first-boot) FIRST_BOOT=1; shift ;;
     --gui) GUI=1; shift ;;
@@ -511,8 +527,6 @@ while [ "$#" -gt 0 ]; do
     --zram-percent) ZRAM_PERCENT="$2"; shift 2 ;;
     --disk-swap) DISK_SWAP="$2"; shift 2 ;;
     --cloud-repo) CLOUD_REPO="$2"; shift 2 ;;
-    --done) DONE=1; shift ;;
-    --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
@@ -540,6 +554,8 @@ set_password
 write_network
 write_theme
 write_memory
-write_cloud_repo
+if [ "$CONFIGURE" -eq 1 ] || [ "$DONE" -eq 0 ]; then
+  write_cloud_repo
+fi
 mark_done
 printf 'OOONANA_SETUP_OK\n'

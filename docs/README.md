@@ -3,8 +3,10 @@
 [Project overview](../README.md) · [Field guide PDF](ooonana-guide.pdf) ·
 [Interactive PDF](ooonana.pdf) · [Legacy lite PDF](ooonana-lite.pdf)
 
-**Core 0.10.13.1 candidate.** [Package updates](backend-update-policy.md)
-deliver [live startup fixes](rufus-usb.md#how-the-live-desktop-starts), [power controls](persistent-usb-safety.md#orderly-shutdown)
+**Core 0.10.13.2 candidate.** [First-boot Setup](backend-update-policy.md#first-boot-setup)
+keeps your package repository when you finish. Installed systems and persistent
+USB sessions can update in place. Earlier updates include
+[live startup fixes](rufus-usb.md#how-the-live-desktop-starts), [power controls](persistent-usb-safety.md#orderly-shutdown)
 and Fastfetch 2.74.0. The new GRUB console order and early persistence
 changes require a new image.
 Follow the [hardware checklist](hardware-regression-checklist.md) next. To use a
@@ -29,7 +31,7 @@ The desktop, the bootable USB and the PDF guest can each have a different versio
 
 ## Release and testing
 
-- [Core 0.10.13.1 and earlier image checks](release-readiness.md)
+- [Core 0.10.13.2 and earlier image checks](release-readiness.md)
 - [Current work and Core patch notes](current-work.md)
 - [Hardware regression gate](hardware-regression-checklist.md)
 - [Ooonana OS roadmap](ooonana-roadmap.md)

@@ -89,7 +89,9 @@ with tempfile.TemporaryDirectory(prefix="ooonana-setup-details-") as temporary:
             assert time.monotonic() < until
             time.sleep(.03)
         setup.threading.Thread = DeferredWorker
+        os.environ["OOONANA_SETUP_REPO"] = "https://example.test/installer"
         window = setup.SetupWindow()
+        check(window.repo_entry.get_text() == os.environ["OOONANA_SETUP_REPO"], "Installer repository missing from Setup")
         window.show_all()
         window.network_combo.set_active_id("static")
         settle(.25)

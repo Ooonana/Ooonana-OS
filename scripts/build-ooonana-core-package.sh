@@ -176,6 +176,7 @@ for helper in ooonana-memory ooonana-panel-start ooonana-xsettings ooonana-lock 
   [ -x "${prefix%/}/usr/bin/$helper" ] || { echo "core healthcheck: missing $helper" >&2; exit 1; }
 done
 for asset in usr/lib/ooonana/xsettings_session.py usr/lib/ooonana/legacy_gtk_style.py usr/lib/ooonana/lock_screen.py usr/lib/ooonana/lock_readiness.py \
+  usr/lib/ooonana/ui/setup_app.py \
   usr/lib/ooonana/desktop_launch.py \
   usr/lib/ooonana/session_services.py etc/elogind/logind.conf.d/90-ooonana.conf \
   usr/lib/ooonana/session_control.py usr/lib/ooonana/input_method.py usr/share/ooonana/input-method-profile \
@@ -188,6 +189,7 @@ for asset in usr/lib/ooonana/xsettings_session.py usr/lib/ooonana/legacy_gtk_sty
   usr/share/themes/Ooonana/gtk-3.0/common.css; do
   [ -s "${prefix%/}/$asset" ] || { echo "core healthcheck: missing $asset" >&2; exit 1; }
 done
+[ -x "${prefix%/}/usr/bin/ooonana-setup" ] || { echo 'core healthcheck: missing setup command' >&2; exit 1; }
 # Migrate only our known broken legacy helper layout. Custom PAM/shadow
 # ownership/modes stay untouched; fresh linux-pam.ooonana1 carries this mode.
 pam_helper="${prefix%/}/usr/sbin/unix_chkpwd"

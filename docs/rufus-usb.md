@@ -54,7 +54,11 @@ Choose **Try Ooonana** to boot directly into i3. The normal full-i3 menu
 selects it after five seconds. **Persistent USB** uses the same desktop
 after it opens the saved storage. Neither choice needs a command at a prompt.
 
-On a fresh build from the 0.10.13.1 source, startup follows these steps.
+If you have the 0.10.13.1 ISO, [update Setup in place](backend-update-policy.md#first-boot-setup)
+in persistent mode to keep a custom package repository. A 0.10.13.2 build
+includes this fix from the first launch.
+
+On builds from the 0.10.13.1 and 0.10.13.2 sources, startup follows these steps.
 
 1. GRUB loads the kernel and live initramfs. Its `/init` locates the boot
    medium and layers writable storage over the read-only system image.

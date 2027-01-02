@@ -51,6 +51,23 @@ the next boot to keep changes in Persistent USB. Replacing the USB kernel,
 GRUB or initramfs requires [new media](rufus-usb.md). Back up saved data
 first. Installed systems and WSL can retain ordinary package updates.
 
+## First-boot setup
+
+Core 0.10.13.2 keeps the installer’s package repository in Setup and preserves
+its verification key when the address stays the same. Finishing Setup only
+marks it complete. The update cannot reconstruct a mirror or key that an
+earlier version already replaced. Check `ooonana sources` and restore your
+previous configuration from a trusted copy if needed.
+
+On an installation or persistent USB with the candidate feed enabled, close
+Setup, run `ooonana update && ooonana upgrade`, review the plan, then check
+`ooonana version`. Open `ooonana setup --gui` to configure the system.
+You do not need to rerun Setup if you have already finished it.
+
+The 0.10.13.1 ISO remains usable. Its original Setup runs until you update.
+Temporary live sessions lose the update on reboot. Build a fresh image if
+you want the fix available on first launch without downloading packages.
+
 ## Base changes and recovery
 
 Core 0.10.13.1 keeps the Alpine v3.24 base. A 0.10.13.0 system can receive the

@@ -168,7 +168,7 @@ class SetupWindow(Gtk.Window):
         self.theme_combo.set_active_id(resolved_theme() or DEFAULT_THEME)
         row = field_row(defaults_grid, 0, "Theme", self.theme_combo)
         self.repo_entry = Gtk.Entry()
-        self.repo_entry.set_text(DEFAULT_REPO)
+        self.repo_entry.set_text(os.environ.get("OOONANA_SETUP_REPO") or DEFAULT_REPO)
         self.repo_entry.set_hexpand(True)
         field_row(defaults_grid, row, "Package repo", self.repo_entry, "Used by ooonana update and ooonana upgrade.")
         defaults.pack_start(defaults_grid, False, False, 0)

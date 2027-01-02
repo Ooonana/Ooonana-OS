@@ -26,7 +26,7 @@ lets you try a small RISC-V system without writing to a drive.
 | --- | --- | --- |
 | [Public USB download](https://github.com/Ooonana/Ooonana-OS/releases/tag/candidate-iso-0.10.12.1) | 0.10.12.1 candidate | Download both parts and the checksum. [Join and verify them](docs/rufus-usb.md#download-and-verify) before flashing. |
 | Existing 0.10 installation, WSL or persistent USB | Depends on the enabled sources | Run `ooonana version` and review available updates below. |
-| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.13.1 candidate | Updated live startup, power controls and Fastfetch. [Check the image and package versions](docs/release-readiness.md). |
+| [Active source](https://github.com/Ooonana/Ooonana-OS/tree/codex/supported-base-0-10) | Core 0.10.13.2 candidate | First-boot Setup keeps your package repository. [Check image and package versions](docs/release-readiness.md). |
 
 Stable promotion is pending. An installed Core version can be newer than the
 USB boot files. Package updates leave the live kernel, GRUB and initramfs alone.
@@ -75,7 +75,12 @@ Use `ooonana upgrade ooonana-core` for a targeted Core update. Check
 available in **Settings → System → Open Updates**. Normal Live loses upgrades
 when you reboot. [Update policy and recovery](docs/backend-update-policy.md)
 
-Core **0.10.13.1** starts audio detection in the background so a slow or
+Core **0.10.13.2** keeps the repository you chose in the installer or Setup.
+An unchanged repository keeps its verification key. Existing installations and
+persistent USB sessions can upgrade without rebuilding. Close any open Setup
+window before upgrading. [Using the 0.10.13.1 ISO](docs/backend-update-policy.md#first-boot-setup)
+
+Core 0.10.13.1 starts audio detection in the background so a slow or
 missing sound card cannot hold up the [live desktop](docs/rufus-usb.md#how-the-live-desktop-starts).
 The live serial shell opens once only when the boot options explicitly select
 ttyS0 as the primary console. After a package upgrade, reboot to pick up the changes.

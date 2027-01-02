@@ -135,4 +135,39 @@ assert_contains "$(<"$default_root/etc/ooonana/sources.d/cloud.repo")" 'OOONANA_
 skip="$(OOONANA_ROOT="$rootfs" "$SETUP" --first-boot)"
 assert_contains "$skip" "setup: already complete"
 
+# The installer may already have selected a mirror with a verification key.
+wizard_root="$tmp/wizard"
+repo="$wizard_root/etc/ooonana/sources.d/cloud.repo"
+mkdir -p "$(dirname "$repo")"
+mirror=https://example.test/installer
+printf 'OOONANA_REPO_NAME="cloud"\nOOONANA_REPO_URI="%s"\nOOONANA_REPO_KEY="/etc/qa.pub"\n' "$mirror" > "$repo"
+cp "$repo" "$tmp/installer.repo"
+# Capture what the native app would receive without starting a real display.
+mkdir "$tmp/bin"
+cat >"$tmp/bin/python3" <<'EOF'
+#!/bin/sh
+[ "$1" = -c ] && exit 0
+printf '%s\n' "$OOONANA_SETUP_REPO"
+EOF
+chmod +x "$tmp/bin/python3"
+sed "s|^  native_app=.*|  native_app=\"$tmp/bin/python3\"|" "$SETUP" > "$tmp/gui-setup"
+gui_repo="$(PATH="$tmp/bin:$PATH" DISPLAY=:fixture OOONANA_ROOT="$wizard_root" sh "$tmp/gui-setup" --first-boot --gui)"
+[[ "$gui_repo" = "$mirror" ]] || fail "setup did not pass the installer mirror to GTK"
+OOONANA_ROOT="$wizard_root" "$SETUP" --theme dark >/dev/null
+OOONANA_ROOT="$wizard_root" "$SETUP" --cloud-repo "$mirror" >/dev/null
+cmp "$tmp/installer.repo" "$repo" || fail "setup replaced installer repository settings"
+
+# GTK applies the form and marks it complete in two separate calls.
+OOONANA_ROOT="$wizard_root" "$SETUP" --cloud-repo https://example.test/selected >/dev/null
+assert_contains "$(<"$repo")" 'OOONANA_REPO_URI="https://example.test/selected"'
+cp "$repo" "$tmp/selected.repo"
+[[ ! -f "$wizard_root/var/lib/ooonana/setup.done" ]] || fail "setup marked complete too early"
+OOONANA_ROOT="$wizard_root" "$SETUP" --done >/dev/null
+cmp "$tmp/selected.repo" "$repo" || fail "completion reset the selected repository"
+assert_contains "$(OOONANA_ROOT="$wizard_root" "$SETUP" --first-boot --gui)" "already complete"
+
+OOONANA_ROOT="$tmp/empty" "$SETUP" --done >/dev/null
+[[ -s "$tmp/empty/var/lib/ooonana/setup.done" ]] || fail "missing completion marker"
+[[ ! -e "$tmp/empty/etc/ooonana/sources.d/cloud.repo" ]] || fail "--done created a repository"
+
 printf 'ok ooonana-setup\n'
