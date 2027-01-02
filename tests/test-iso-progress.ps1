@@ -13,6 +13,7 @@ function Get-TestFrame($State, [int]$Width, [int]$Tick) {
         $plain = $row -replace '\x1b\[[0-9;]+m', ''
         Assert-Panel ($plain.Length -lt $Width) "Line wraps in $Width columns: $plain"
         Assert-Panel ($plain -notmatch '[\x00-\x1f]') 'Unexpected control sequence'
+        Assert-Panel ($plain -notmatch '[^\x20-\x7e]') 'Panel requires a specific console code page'
         $plain
     }
 }
@@ -44,6 +45,19 @@ $state.Done = $true
 $result = (Write-IsoBuildResult $state 'test.log' @('--without-chromium', '--personal-cursor') 6>&1) -join ' '
 Assert-Panel ($result -match '1 GiB.*--resume-after-iso --without-chromium --personal-cursor') 'Missing recovery hint'
 Assert-Panel ((Get-TestFrame $state 60 0)[4] -match 'Stopped') 'Failed build looked successful'
+
+$state = New-IsoBuildState @('--resume-after-iso')
+Update-IsoBuildState $state '[6/7] Verification'
+foreach ($firmware in 'BIOS', 'UEFI') {
+    Update-IsoBuildState $state "[verify] Testing $firmware startup in QEMU"
+    Update-IsoBuildState $state '[verify] Live kernel started, waiting for rootfs'
+    foreach ($tick in 0..3) {
+        $frame = Get-TestFrame $state 60 $tick
+        Assert-Panel ($frame[4].Contains("$firmware boot check") -and $frame[5].Contains("waiting for rootfs")) 'Missing firmware check detail'
+    }
+    Update-IsoBuildState $state "PASS: $firmware boot"
+    Assert-Panel (!$state.Firmware) 'Stale firmware status'
+}
 
 $state = New-IsoBuildState @('--resume-after-iso')
 Update-IsoBuildState $state '[2-5/7] Reusing completed ISO: /tmp/example'

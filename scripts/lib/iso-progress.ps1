@@ -17,6 +17,7 @@ function New-IsoBuildState([string[]]$Options) {
         Percent = $null
         Estimate = ''
         Failure = ''
+        Firmware = ''
         Tail = [Collections.Generic.Queue[string]]::new()
         Output = ''
         Digest = ''
@@ -37,6 +38,7 @@ function Update-IsoBuildState($State, [string]$Line) {
     switch -Regex ($text) {
         '^\[(?:2-)?([1-7])/7\] (.+)$' {
             $State.Stage = [int]$Matches[1]
+            $State.Firmware = ''
             $State.Since = $State.Watch.Elapsed
             $State.Percent = $null
             $State.Detail = @('', 'Checking packages, startup scripts and desktop tests',
@@ -69,6 +71,16 @@ function Update-IsoBuildState($State, [string]$Line) {
         '^([a-f0-9]{64})\s+.*\.iso$' { $State.Digest = $Matches[1]; return }
         '^OOONANA_RELEASE_PREFLIGHT_OK$' { $State.Preflight = $true; return }
         '^OOONANA_REBUILD_COMPLETE$' { $State.Complete = $true; return }
+        '^\[verify\] Testing (BIOS|UEFI) startup in QEMU' {
+            $State.Firmware = $Matches[1]
+            $State.Detail = 'Waiting for the GRUB live menu'
+            return
+        }
+        '^PASS: (bios|uefi) boot' {
+            $State.Firmware = ''
+            $State.Detail = $Matches[1].ToUpperInvariant() + ' boot passed'
+            return
+        }
         '^FAIL:' {
             # Preserve the specific first failure before a generic wrapper error.
             if (!$State.Failure) { $State.Failure = $text }
@@ -97,12 +109,14 @@ function Format-IsoBuildFrame($State, [int]$Width, [int]$Tick, [string]$Memory) 
     $green = "`e[92m"
     $dim = "`e[90m"
     $accent = $gold
-    $icon = '◐◓◑◒'[$Tick % 4]
+    # Fixed-width ASCII also works while wsl.exe changes the console code page.
+    $icon = '|/-\'[$Tick % 4]
     $elapsed = $State.Watch.Elapsed
     $stage = $State.Stage
     $title = @('Preparing build', 'Preflight', 'Building the base system', 'Building the i3 desktop',
         'Creating live images', 'Writing the ISO', 'Verifying the ISO', 'Saving the release')[$stage]
     $detail = $State.Detail
+    if ($State.Firmware) { $title = "$($State.Firmware) boot check" }
     if ($State.Done) {
         if ($State.ExitCode -ne 0) {
             $icon = '!'
@@ -110,7 +124,7 @@ function Format-IsoBuildFrame($State, [int]$Width, [int]$Tick, [string]$Memory) 
             $title = "Stopped  /  $title"
             if ($State.Failure -match 'free Windows RAM') { $detail = 'Windows had less than 1 GiB of free memory.' }
         } else {
-            $icon = '✓'
+            $icon = '+'
             $accent = $green
             $title = if ($State.Preflight) { 'Preflight passed' } elseif ($State.Complete) { 'ISO ready' } else { 'Finished' }
             if ($State.Preflight) { $detail = 'Checks passed. No ISO was built or replaced.' }
@@ -130,18 +144,18 @@ function Format-IsoBuildFrame($State, [int]$Width, [int]$Tick, [string]$Memory) 
     $names = 'Check', 'Base', 'Desktop', 'Images', 'ISO', 'Verify', 'Release'
     for ($i = 1; $i -le 7; $i++) {
         $tint = $dim
-        $bar = '─' * $cell
+        $bar = '-' * $cell
         if ($i -lt $stage) {
             $tint = $green
-            $bar = '━' * $cell
+            $bar = '=' * $cell
         } elseif ($i -eq $stage) {
             $tint = $accent
-            if ($State.Done) { $bar = '━' * $cell }
+            if ($State.Done) { $bar = '=' * $cell }
             elseif ($null -ne $State.Percent) {
-                $bar = ('━' * [int][math]::Floor($cell * $State.Percent / 100)).PadRight($cell, '─')
+                $bar = ('=' * [int][math]::Floor($cell * $State.Percent / 100)).PadRight($cell, '-')
             } else {
                 $offset = [math]::Abs(($Tick % (2 * ($cell - 3))) - ($cell - 3))
-                $bar = $bar.Remove($offset, 3).Insert($offset, '━━━')
+                $bar = $bar.Remove($offset, 3).Insert($offset, '===')
             }
         }
         $bars += "$tint$bar$reset"
@@ -158,7 +172,7 @@ function Format-IsoBuildFrame($State, [int]$Width, [int]$Tick, [string]$Memory) 
         $pct = '{0:F2}%' -f $State.Percent
         $length = $span - 11 - $State.Estimate.Length
         $filled = [int][math]::Floor($length * $State.Percent / 100)
-        "  $gold$('█' * $filled)$dim$('░' * ($length - $filled))$reset  $($pct.PadLeft(7))  $($State.Estimate)"
+        "  $gold$('=' * $filled)$dim$('-' * ($length - $filled))$reset  $($pct.PadLeft(7))  $($State.Estimate)"
     } else {
         # A full-width character can wrap the line on a CJK console.
         $detail = $detail -replace '[^\x20-\x7e]', '?'
@@ -166,8 +180,10 @@ function Format-IsoBuildFrame($State, [int]$Width, [int]$Tick, [string]$Memory) 
         "  $detail"
     }
     $facts = @(@($State.Mode, $State.Packages, $Memory, $State.Size) | Where-Object { $_ })
-    if (($facts -join '  ·  ').Length -gt $span) { $facts = $facts[1..($facts.Count - 1)] }
-    "  $dim$($facts -join '  ·  ')$reset"
+    while ($facts.Count -gt 1 -and ($facts -join '  |  ').Length -gt $span) {
+        $facts = @($facts[1..($facts.Count - 1)])
+    }
+    "  $dim$($facts -join '  |  ')$reset"
 }
 
 function Show-IsoBuildProgress($State) {
@@ -199,7 +215,7 @@ function Show-IsoBuildProgress($State) {
             for ($row = 0; $row -lt $lines.Count; $row++) {
                 if ($previous[$row] -ceq $lines[$row]) { continue }
                 $up = $lines.Count - $row
-                $paint += "`e[${up}F$($lines[$row])`e[K`e[${up}E"
+                $paint += "`r`e[${up}A$($lines[$row])`e[K`r`e[${up}B"
             }
             [Console]::Write($paint)
         }
