@@ -340,6 +340,7 @@ release_inputs_match() {
 
 verify_iso_resume_inputs() {
   local expected
+  printf '[resume] Comparing the saved build inputs with the current source\n'
   kernel_cache_matches_fragment || die "ISO resume kernel cache/config differs from requested inputs"
   [[ -s "$STAGE_DIR/.release-inputs.sha256" &&
      -f "$STAGE_DIR/.ooonana-rootfs-complete" ]] ||
@@ -362,6 +363,7 @@ verify_pending_iso() {
   # Pre-migration checkpoints may predate the image digest.
   local pending_sha
   if [[ -e "$STAGE_DIR/.release-iso.sha256" ]]; then
+    printf '[resume] Checking the saved ISO checksum\n'
     pending_sha="$(<"$STAGE_DIR/.release-iso.sha256")"
     [[ "$pending_sha" =~ ^[0-9a-f]{64}$ ]] || die 'malformed pending ISO checksum'
     printf '%s  %s\n' "$pending_sha" "$VERIFY_ISO" | sha256sum -c - >/dev/null ||
@@ -393,6 +395,7 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
     *' dbus-daemon-launch-helper '*) ;;
     *) die "stale i3.pkg dependency bundle; run import-i3-package-set.sh --metadata-only" ;;
   esac
+  printf '[verify] Checking signed packages and desktop dependencies\n'
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
     "${browser_options[@]}" \
@@ -417,6 +420,7 @@ if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
 else
   check_stage_space
   verify_iso_resume_inputs
+  printf '[verify] Checking signed packages and desktop dependencies\n'
   python3 "$ROOT/scripts/check-release-repo.py" --repo "$REPO" \
     --profile "$ROOT/configs/packages/full-i3.list" --core-version "$source_core_version" --require-native-controls \
     "${browser_options[@]}" \
@@ -433,11 +437,13 @@ fi
 
 printf '[1/7] Preflight\n'
 if [[ "$RESUME_AFTER_ISO" -eq 0 ]]; then
+  printf '[verify] Checking package archive checksums\n'
   (
     cd "$REPO"
     sha256sum -c SHA256SUMS >"$WORK/repo-check.log"
   )
 fi
+printf '[verify] Checking startup scripts and running desktop tests\n'
 find "$ROOT/scripts" "$ROOT/tests" -type f -name '*.sh' -print0 |
   xargs -0 -n1 bash -n
 grep -q 'GENERAL.NM-MANAGED' "$ROOT/packages/ooonana/usr/lib/ooonana/ui/wifi_app.py"
@@ -661,6 +667,7 @@ if [[ "$VERIFY_ISO" != "$DISK_MEDIA_ISO" &&
     die "verification ISO copy is incomplete"
   sync "$VERIFY_ISO"
 fi
+printf '[verify] Checking USB layout and boot files\n'
 bash "$ROOT/scripts/verify-rufus-iso.sh" --iso "$VERIFY_ISO" --edition full-i3
 bash "$ROOT/tests/qemu-service-smoke.sh" --iso-runtime "${browser_options[@]}" "$VERIFY_ISO"
 
@@ -671,6 +678,7 @@ boot_check() {
   local status=0
   local deadline=$((SECONDS + 300))
 
+  printf '[verify] Testing %s startup in QEMU\n' "${name^^}"
   : >"$log"
   qemu-system-x86_64 \
     -accel "$QEMU_ACCEL" -machine q35 -m "$BOOT_MEMORY" -smp 2 \

@@ -73,6 +73,17 @@ New Qt builds still need the exact current source inputs.
 Run these from the source checkout in PowerShell. On the prepared workstation
 `C:\Ooonana\ooonana-os\Build-ISO.ps1` forwards to the same tracked launcher.
 
+In an interactive PowerShell 7 terminal, the launcher shows the current
+stage, total and stage time, free Windows RAM and the latest activity.
+The seven segments track stages of different lengths. During ISO writing,
+the percentage and estimated finish time come from xorriso. A completed
+write still needs verification before the release file changes.
+
+The live display saves the full output in `logs\iso-*.log` under the build
+storage directory. Use `--plain` to print each line instead, including when
+redirecting to your own log. The launcher also uses plain output for pipes,
+small terminals, Windows PowerShell 5.1 and sessions with `NO_COLOR` set.
+
 ```powershell
 # Validate inputs for a new build. This does not construct an ISO.
 & '.\scripts\Build-ISO.ps1' --preflight-only
