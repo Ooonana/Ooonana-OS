@@ -6,11 +6,14 @@ The files in this `main` checkout accompany the older 0.10.0 source.
 [Project overview](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/README.md) · [Field guide PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-guide.pdf) ·
 [Interactive PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana.pdf) · [Legacy lite PDF](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/ooonana-lite.pdf)
 
-**Core 0.10.13.1 candidate.** [System updates](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md)
-keep audio detection from delaying the [live desktop](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#how-the-live-desktop-starts)
-and avoid repeated serial console errors. They include [Bunana power controls](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/persistent-usb-safety.md#orderly-shutdown)
-and Fastfetch 2.74.0. [See which changes require a new USB](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md).
-The local 0.10.12.8 ISO passed automated boot checks. To use a
+**Core 0.10.13.2 candidate.** First-boot Setup keeps your choice of package
+repository. Existing installations and persistent USB sessions can
+[upgrade without rebuilding the ISO](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/backend-update-policy.md#first-boot-setup).
+If an earlier version reset your custom mirror, restore its address and key
+from a trusted copy.
+
+The local 0.10.13.1 ISO passed [BIOS and UEFI checks](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/release-readiness.md).
+To use a
 published USB image, start with [download and verification](https://github.com/Ooonana/Ooonana-OS/blob/codex/supported-base-0-10/docs/rufus-usb.md#download-and-verify).
 The desktop, the bootable USB and the PDF guest can each have a different version.
 
