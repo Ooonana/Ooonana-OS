@@ -210,7 +210,7 @@ with tempfile.TemporaryDirectory() as temporary:
     (prefix / "etc").mkdir()
     (prefix / "var/tmp").mkdir(parents=True)
     (prefix / "var/tmp").chmod(0o1777)
-    for helper in ("ooonana", "ooonana-memory", "ooonana-panel-start", "ooonana-xsettings",
+    for helper in ("ooonana", "ooonana-setup", "ooonana-memory", "ooonana-panel-start", "ooonana-xsettings",
                    "ooonana-lock", "ooonana-session", "ooonana-session-services", "ooonana-session-guard", "ooonana-input-method", "ooonana-tray", "ooonana-controls", "ooonana-shell", "ooonana-window-list", "ooonana-shutdown-cleanup",
                    "ooonana-live-console", "ooonana-storage-watch", "ooonana-persistence", "start-ooonana-i3",
                    "ooonana-i3-session", "gzip", "gdbus"):
@@ -218,6 +218,7 @@ with tempfile.TemporaryDirectory() as temporary:
         path.write_text('#!/bin/sh\necho "ooonana 0.9.9"\n')
         path.chmod(0o755)
     assets = (
+        "usr/lib/ooonana/ui/setup_app.py",
         "usr/lib/ooonana/xsettings_session.py", "usr/lib/ooonana/legacy_gtk_style.py",
         "usr/lib/ooonana/lock_screen.py", "usr/lib/ooonana/lock_readiness.py",
         "usr/lib/ooonana/desktop_launch.py",
@@ -254,15 +255,16 @@ with tempfile.TemporaryDirectory() as temporary:
     check_healthcheck()
     # Keep production guards strict: absent/non-executable helpers and absent/
     # empty assets must still fail. Only this disposable fixture changed.
-    for helper in ("ooonana-xsettings", "ooonana-lock", "ooonana-tray", "ooonana-controls",
+    for helper in ("ooonana-setup", "ooonana-xsettings", "ooonana-lock", "ooonana-tray", "ooonana-controls",
                    "start-ooonana-i3", "ooonana-i3-session", "ooonana-live-console"):
         path = prefix / "usr/bin" / helper
+        missing = "core healthcheck: missing " + ("setup command" if helper == "ooonana-setup" else helper)
         saved = path.read_bytes()
         path.unlink()
-        check_healthcheck("core healthcheck: missing " + helper)
+        check_healthcheck(missing)
         path.write_bytes(saved)
         path.chmod(0o644)
-        check_healthcheck("core healthcheck: missing " + helper)
+        check_healthcheck(missing)
         path.chmod(0o755)
     for asset in assets:
         path = prefix / asset
