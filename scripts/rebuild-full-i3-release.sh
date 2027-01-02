@@ -6,6 +6,7 @@ ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/f-build-budget.sh"
 # shellcheck source=lib/verification-media.sh
 source "$ROOT/scripts/lib/verification-media.sh"
+source "$ROOT/scripts/lib/firmware-probe.sh"
 BUILD_DIR="${OOONANA_BUILD_DIR:-$OOONANA_STORAGE_ROOT/build}"
 REPO_OVERRIDE="${OOONANA_RELEASE_REPO:-}"
 RELEASE_DIR="${OOONANA_RELEASE_DIR:-$OOONANA_STORAGE_ROOT/release-current}"
@@ -675,17 +676,19 @@ boot_check() {
   local name="$1"
   shift
   local log="$WORK/$name.log"
-  local status=0
+  local status=0 serial_fd phase=menu timed_out=0
   local deadline=$((SECONDS + 300))
 
   printf '[verify] Testing %s startup in QEMU\n' "${name^^}"
   : >"$log"
+  mkfifo "$WORK/$name.in"
+  exec {serial_fd}<>"$WORK/$name.in"
   qemu-system-x86_64 \
     -accel "$QEMU_ACCEL" -machine q35 -m "$BOOT_MEMORY" -smp 2 \
     "$@" \
     -cdrom "$VERIFY_ISO" -boot d \
     -display none -serial stdio -monitor none -no-reboot \
-    >"$log" 2>&1 &
+    <&"$serial_fd" >"$log" 2>&1 &
   QEMU_PID=$!
 
   while kill -0 "$QEMU_PID" 2>/dev/null; do
@@ -693,37 +696,40 @@ boot_check() {
       tail -200 "$log" >&2
       die "$name guest storage/memory/kernel failure"
     fi
-    if grep -q 'Ooonana full i3 rootfs' "$log"; then
-      kill "$QEMU_PID" 2>/dev/null || true
-      wait "$QEMU_PID" 2>/dev/null || true
-      QEMU_PID=""
-      verification_guest_log_ok "$log" || die "$name guest storage/memory/kernel failure"
-      printf 'PASS: %s boot\n' "$name"
-      return 0
-    fi
+    firmware_probe_step "$log" "$serial_fd" || die "$name boot missed $(firmware_probe_target "$phase")"
+    if [[ "$phase" == ready ]]; then break; fi
     if (( SECONDS >= deadline )); then
-      kill "$QEMU_PID" 2>/dev/null || true
-      wait "$QEMU_PID" 2>/dev/null || status=$?
-      QEMU_PID=""
+      timed_out=1
       break
     fi
-    sleep 1
+    case "$phase" in menu|prompt) sleep 0.1 ;; *) sleep 1 ;; esac
   done
 
-  if [[ -n "$QEMU_PID" ]]; then
-    wait "$QEMU_PID" 2>/dev/null || status=$?
-    QEMU_PID=""
+  exec {serial_fd}>&-
+  if [[ "$phase" == ready || "$timed_out" == 1 ]]; then
+    kill "$QEMU_PID" 2>/dev/null || true
   fi
-
-  if ! grep -q 'Ooonana full i3 rootfs' "$log"; then
+  wait "$QEMU_PID" 2>/dev/null || status=$?
+  QEMU_PID=""
+  if ! verification_guest_log_ok "$log"; then
     tail -200 "$log" >&2
-    die "$name boot failed with status $status"
+    die "$name guest storage/memory/kernel failure"
   fi
-  verification_guest_log_ok "$log" || die "$name guest storage/memory/kernel failure"
+  if ! firmware_probe_ready "$log"; then
+    tail -200 "$log" >&2
+    if (( timed_out )); then
+      die "$name boot timed out after 300s waiting for $(firmware_probe_target "$phase")"
+    fi
+    die "$name QEMU exited (status $status) before $(firmware_probe_target "$phase")"
+  fi
   printf 'PASS: %s boot\n' "$name"
 }
 
 if [[ "$RUN_BOOT_MATRIX" -eq 1 ]]; then
+  xorriso -osirrox on -indev "$VERIFY_ISO" -extract /boot/grub/grub.cfg "$WORK/probe.cfg" \
+    >/dev/null 2>&1 || die "cannot read ISO boot menu for firmware checks"
+  probe_commands="$(firmware_probe_commands "$WORK/probe.cfg")" ||
+    die "unrecognized Try Ooonana boot entry; refusing to substitute boot commands"
   boot_check bios
 
   uefi_args=()
